@@ -304,7 +304,6 @@ static void RB_LightingPass( DrawItem* drawItem, const VertexBuffer* positionsBu
 		layer->constantBuffers[0] = backEnd.viewConstantsBuffer;
 		layer->stateGroup.stateBits = GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL;
 		layer->textures[0] = R_GetAnimatedImage(textureBundle);
-		layer->lightBits = tess.dlightBits;
 
 		// Draw the lit mesh
 		// Pass tess.dlightBits and backEnd.refdef.num_dlights - shader can loop over the lights
@@ -856,6 +855,11 @@ static void RB_IterateStagesGeneric( DrawItem* drawItem, shaderCommands_t *input
 		}
 	}
 
+	drawItem->fogMode = fogMode;
+	drawItem->fogStart = fogStart;
+	drawItem->fogEnd = fogEnd;
+	drawItem->fogDensity = fogDensity;
+
 	const bool distortionEffect = ((tess.shader == tr.distortionShader) ||
 		(backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DISTORTION)));
 
@@ -957,10 +961,6 @@ static void RB_IterateStagesGeneric( DrawItem* drawItem, shaderCommands_t *input
 		layer->alphaTestFunc = pStage->alphaTestFunc;
 		layer->alphaTestValue = pStage->alphaTestValue;
 
-		layer->fogMode = fogMode;
-		layer->fogStart = fogStart;
-		layer->fogEnd = fogEnd;
-		layer->fogDensity = fogDensity;
 		VectorCopy(fogColor, layer->fogColor);
 
 		if ( pStage->bundle[1].image != 0 )
@@ -1101,6 +1101,8 @@ void RB_StageIteratorGeneric( void )
 		}
 	}
 
+	drawItem.lightBits = tess.dlightBits;
+
 	const VertexBuffer positionsBuffer = GpuBuffers_AllocFrameVertexDataMemory(
 		input->xyz, sizeof(input->xyz[0]) * input->numVertexes);
 
@@ -1123,7 +1125,11 @@ void RB_StageIteratorGeneric( void )
 	//
 	// now do fog
 	//
-	if (tr.world && (tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) && r_drawfog->value && tess.fogNum && tess.shader->fogPass)
+	if (tr.world &&
+		(tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) &&
+		r_drawfog->value &&
+		tess.fogNum &&
+		tess.shader->fogPass)
 	{
 		RB_FogPass();
 	}

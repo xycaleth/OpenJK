@@ -178,11 +178,11 @@ static void RenderContext_Draw(const DrawItem* drawItem)
 
 			pushConstants[2] = layer->alphaTestValue;
 			pushConstants[3] = (float)layer->alphaTestFunc;
-			pushConstants[4] = (float)layer->lightBits;
-			pushConstants[5] = (float)layer->fogMode;
-			pushConstants[6] = layer->fogStart;
-			pushConstants[7] = layer->fogEnd;
-			pushConstants[8] = layer->fogDensity;
+			pushConstants[4] = (float)drawItem->lightBits;
+			pushConstants[5] = (float)drawItem->fogMode;
+			pushConstants[6] = drawItem->fogStart;
+			pushConstants[7] = drawItem->fogEnd;
+			pushConstants[8] = drawItem->fogDensity;
 			VectorCopy(layer->fogColor, &pushConstants[9]);
 
 			if (memcmp(s_context.pushConstants, pushConstants, sizeof(pushConstants)) != 0)
