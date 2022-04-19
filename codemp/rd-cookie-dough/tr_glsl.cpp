@@ -253,7 +253,7 @@ layout(location = 0) out vec4 out_FragColor;
 #define u_FogDensity (u_PushConstants[8])
 #define u_FogColor (vec3(u_PushConstants[9], u_PushConstants[10], u_PushConstants[11]))
 
-vec3 CalcFog(in vec3 color, in vec3 eye, in vec3 positionWS)
+vec3 CalcGlobalFog(in vec3 color, in vec3 eye, in vec3 positionWS)
 {
 	float f = 1.0;
 	float z = distance(eye, positionWS);
@@ -293,8 +293,6 @@ void main()
 			if (distSquared <= (radius * radius))
 			{
 				float factor = 1.0 - sqrt(distSquared) / radius;
-				//factor = factor * factor;
-				//factor = factor * factor;
 				color.rgb *= light.color.rgb * factor;
 			}
 			else
@@ -317,7 +315,7 @@ void main()
 
 		if (opt_RenderScene)
 		{
-			color.rgb = CalcFog(color.rgb, u_CameraPosition.xyz, in_PositionWS);
+			color.rgb = CalcGlobalFog(color.rgb, u_CameraPosition.xyz, in_PositionWS);
 		}
 
 		bool alphaTestPasses[4] = {
