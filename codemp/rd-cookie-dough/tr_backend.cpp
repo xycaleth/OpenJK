@@ -1042,6 +1042,13 @@ static void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		didShadowPass = true;
 	}
 
+	if (tess.numIndexes > 0)
+	{
+		RB_EndSurface();
+	}
+
+	RenderContext_Submit();
+
 	// add light flares on lights that aren't obscured
 
 	// rww - 9-13-01 [1-26-01-sof2]
