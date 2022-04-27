@@ -140,11 +140,24 @@ const bool opt_RenderLightsWithTexture = true;
 #else
 const bool opt_RenderLightsWithTexture = false;
 #endif
+#if defined(RENDER_FOG_PASS)
+const bool opt_RenderFogPass = true;
+#else
+const bool opt_RenderFogPass = false;
+#endif
 
 struct Light
 {
 	vec4 positionAndRadius;
 	vec4 color;
+};
+
+struct Fog
+{
+	vec4 plane;
+	vec4 color;
+	// r = depthForOpaque, g = hasSurface
+	vec4 depthForOpaqueAndHasSurface;
 };
 
 layout(std140, binding = 0) uniform View
@@ -153,6 +166,7 @@ layout(std140, binding = 0) uniform View
 	mat4 u_ProjectionMatrix;
 	vec4 u_CameraPosition;
 	Light u_Lights[32];
+	Fog u_Fogs[32];
 };
 
 layout(std430, binding = 0) buffer ModelMatrices
@@ -216,11 +230,24 @@ const bool opt_RenderLightsWithTexture = true;
 #else
 const bool opt_RenderLightsWithTexture = false;
 #endif
+#if defined(RENDER_FOG_PASS)
+const bool opt_RenderFogPass = true;
+#else
+const bool opt_RenderFogPass = false;
+#endif
 
 struct Light
 {
 	vec4 positionAndRadius;
 	vec4 color;
+};
+
+struct Fog
+{
+	vec4 plane;
+	vec4 color;
+	// r = depthForOpaque, g = hasSurface
+	vec4 depthForOpaqueAndHasSurface;
 };
 
 layout(std140, binding = 0) uniform View
@@ -229,6 +256,7 @@ layout(std140, binding = 0) uniform View
 	mat4 u_ProjectionMatrix;
 	vec4 u_CameraPosition;
 	Light u_Lights[32];
+	Fog u_Fogs[32];
 };
 
 layout(binding = 0) uniform sampler2D u_Texture0;
@@ -247,90 +275,150 @@ layout(location = 0) out vec4 out_FragColor;
 #define u_AlphaTestValue (u_PushConstants[2])
 #define u_AlphaTestFunc (int(u_PushConstants[3]))
 #define u_LightBits (uint(u_PushConstants[4]))
-#define u_FogMode (int(u_PushConstants[5]))
-#define u_FogStart (u_PushConstants[6])
-#define u_FogEnd (u_PushConstants[7])
-#define u_FogDensity (u_PushConstants[8])
-#define u_FogColor (vec3(u_PushConstants[9], u_PushConstants[10], u_PushConstants[11]))
+#define u_GlobalFogMode (int(u_PushConstants[5]))
+#define u_GlobalFogStart (u_PushConstants[6])
+#define u_GlobalFogEnd (u_PushConstants[7])
+#define u_GlobalFogDensity (u_PushConstants[8])
+#define u_GlobalFogColor (vec3(u_PushConstants[9], u_PushConstants[10], u_PushConstants[11]))
+#define u_FogIndex (int(u_PushConstants[12]))
 
 vec3 CalcGlobalFog(in vec3 color, in vec3 eye, in vec3 positionWS)
 {
 	float f = 1.0;
 	float z = distance(eye, positionWS);
 
-	switch (u_FogMode) {
+	switch (u_GlobalFogMode) {
 		case 1: // linear
-			f = (u_FogEnd - z) / (u_FogEnd - u_FogStart);
+			f = (u_GlobalFogEnd - z) / (u_GlobalFogEnd - u_GlobalFogStart);
 			break;
 		case 2: // exp2
 		{
-			float e = u_FogDensity * z;
+			float e = u_GlobalFogDensity * z;
 			f = exp(-(e * e));
 			break;
 		}
 	}
 
-	return mix(u_FogColor, color, clamp(f, 0.0, 1.0));
+	return mix(u_GlobalFogColor, color, clamp(f, 0.0, 1.0));
+}
+
+float CalcFogFactor(in vec3 eye, in vec3 positionWS, in Fog fog)
+{
+	vec3 V = positionWS - eye;
+
+	// fogPlane is inverted in tr_bsp for some reason.
+	//
+	// line: x = o + tv
+	// plane: (x . n) + d = 0
+	// intersects: dot(o + tv, n) + d = 0
+	//             dot(o + tv, n) = -d
+	//             dot(o, n) + t*dot(n, v) = -d
+	//             t = -(d + dot(o, n)) / dot(n, v)
+	float t = -(fog.plane.w + dot(eye, -fog.plane.xyz)) / dot(V, -fog.plane.xyz);
+
+	float distToVertexFromViewOrigin = length(V);
+	float distToIntersectionFromViewOrigin = max(t, 0.0) * distToVertexFromViewOrigin;
+
+	float depthForOpaque = fog.depthForOpaqueAndHasSurface.r;
+	bool fogHasSurface = bool(fog.depthForOpaqueAndHasSurface.g);
+
+	bool inFog = (dot(eye, fog.plane.xyz) - fog.plane.w >= 0.0) || !fogHasSurface;
+
+	float distOutsideFog = max(distToVertexFromViewOrigin - distToIntersectionFromViewOrigin, 0.0);
+	float distThroughFog = mix(distToVertexFromViewOrigin, distOutsideFog, !inFog);
+
+	float z = depthForOpaque * distThroughFog;
+	return 1.0 - clamp(exp(-(z * z)), 0.0, 1.0);
+}
+
+vec4 LightingPass()
+{
+	vec4 color = texture(u_Texture0, in_TexCoord0);
+
+	uint lightBits = u_LightBits;
+	while (lightBits != 0)
+	{
+		uint lightIndex = findLSB(lightBits);
+		Light light = u_Lights[lightIndex];
+
+		// add light
+		vec3 L = light.positionAndRadius.xyz - in_PositionWS;
+		float radius = light.positionAndRadius.w;
+		float distSquared = dot(L, L);
+
+		if (distSquared <= (radius * radius))
+		{
+			float factor = 1.0 - sqrt(distSquared) / radius;
+			color.rgb *= light.color.rgb * factor;
+		}
+		else
+		{
+			color.rgb = vec3(0.0);
+		}
+
+		lightBits &= ~(1 << lightIndex);
+	}
+
+	return color;
+}
+
+vec4 FogPass()
+{
+	float fogFactor = CalcFogFactor(
+		u_CameraPosition.xyz, in_PositionWS, u_Fogs[u_FogIndex]);
+
+	vec4 color = in_Color;
+	color.rgb = vec3(fogFactor);
+	
+	return color;
+}
+
+vec4 ForwardPass()
+{
+	vec4 color = texture(u_Texture0, in_TexCoord0);
+
+	if (opt_Multitexture)
+	{
+		vec4 color1 = texture(u_Texture1, in_TexCoord1);
+		color = mix(color + color1, color * color1, u_MultiplyTextures);
+	}
+
+	color *= in_Color;
+
+	if (opt_RenderScene)
+	{
+		color.rgb = CalcGlobalFog(
+			color.rgb, u_CameraPosition.xyz, in_PositionWS);
+	}
+
+	bool alphaTestPasses[4] = {
+		true,
+		color.a < u_AlphaTestValue,
+		color.a > u_AlphaTestValue,
+		color.a >= u_AlphaTestValue,
+	};
+	if (!alphaTestPasses[u_AlphaTestFunc])
+	{
+		discard;
+	}
+
+	return color;
 }
 
 void main()
 {
-	vec4 color = texture(u_Texture0, in_TexCoord0);
-
 	if (opt_RenderLightsWithTexture)
 	{
-		uint lightBits = u_LightBits;
-		while (lightBits != 0)
-		{
-			uint lightIndex = findLSB(lightBits);
-			Light light = u_Lights[lightIndex];
-
-			// add light
-			vec3 L = light.positionAndRadius.xyz - in_PositionWS;
-			float radius = light.positionAndRadius.w;
-			float distSquared = dot(L, L);
-
-			if (distSquared <= (radius * radius))
-			{
-				float factor = 1.0 - sqrt(distSquared) / radius;
-				color.rgb *= light.color.rgb * factor;
-			}
-			else
-			{
-				color.rgb = vec3(0.0);
-			}
-
-			lightBits &= ~(1 << lightIndex);
-		}
+		out_FragColor = LightingPass();
+	}
+	else if (opt_RenderFogPass)
+	{
+		out_FragColor = FogPass();
 	}
 	else
 	{
-		if (opt_Multitexture)
-		{
-			vec4 color1 = texture(u_Texture1, in_TexCoord1);
-			color = mix(color + color1, color * color1, u_MultiplyTextures);
-		}
-
-		color *= in_Color;
-
-		if (opt_RenderScene)
-		{
-			color.rgb = CalcGlobalFog(color.rgb, u_CameraPosition.xyz, in_PositionWS);
-		}
-
-		bool alphaTestPasses[4] = {
-			true,
-			color.a < u_AlphaTestValue,
-			color.a > u_AlphaTestValue,
-			color.a >= u_AlphaTestValue,
-		};
-		if (!alphaTestPasses[u_AlphaTestFunc])
-		{
-			discard;
-		}
+		out_FragColor = ForwardPass();
 	}
-
-	out_FragColor = color;
 }
 )";
 

@@ -864,6 +864,8 @@ void RB_CalcFogTexCoords( float *st ) {
 
 	fog = tr.world->fogs + tess.fogNum;
 
+	// vector to camera in model space?
+	// 
 	// all fogging distance is based on world Z units
 	VectorSubtract( backEnd.ori.origin, backEnd.viewParms.ori.origin, localVec );
 	fogDistanceVector[0] = -backEnd.ori.modelMatrix[2];
@@ -877,6 +879,8 @@ void RB_CalcFogTexCoords( float *st ) {
 	fogDistanceVector[2] *= fog->tcScale;
 	fogDistanceVector[3] *= fog->tcScale;
 
+	// fog plane in model space?
+	// 
 	// rotate the gradient vector for this orientation
 	if ( fog->hasSurface ) {
 		fogDepthVector[0] = fog->surface[0] * backEnd.ori.axis[0][0] +
@@ -887,6 +891,7 @@ void RB_CalcFogTexCoords( float *st ) {
 			fog->surface[1] * backEnd.ori.axis[2][1] + fog->surface[2] * backEnd.ori.axis[2][2];
 		fogDepthVector[3] = -fog->surface[3] + DotProduct( backEnd.ori.origin, fog->surface );
 
+		// distance from vertex to fog plane
 		eyeT = DotProduct( backEnd.ori.viewOrigin, fogDepthVector ) + fogDepthVector[3];
 	} else {
 		eyeT = 1;	// non-surface fog always has eye inside
@@ -898,6 +903,7 @@ void RB_CalcFogTexCoords( float *st ) {
 	// see if the viewpoint is outside
 	// this is needed for clipping distance even for constant fog
 
+	// fogDepthVector = vector into fog from camera pov
 	if ( eyeT < 0 ) {
 		eyeOutside = qtrue;
 	} else {
@@ -909,8 +915,8 @@ void RB_CalcFogTexCoords( float *st ) {
 	// calculate density for each point
 	for (i = 0, v = tess.xyz[0] ; i < tess.numVertexes ; i++, v += 4) {
 		// calculate the length in fog
-		s = DotProduct( v, fogDistanceVector ) + fogDistanceVector[3];
-		t = DotProduct( v, fogDepthVector ) + fogDepthVector[3];
+		s = DotProduct( v, fogDistanceVector ) + fogDistanceVector[3]; // distance to vertex
+		t = DotProduct( v, fogDepthVector ) + fogDepthVector[3];  // distance to fog?
 
 		// partially clipped fogs use the T axis
 		if ( eyeOutside ) {
