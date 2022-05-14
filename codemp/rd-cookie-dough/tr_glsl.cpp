@@ -333,7 +333,8 @@ float CalcFogFactor(in vec3 eye, in vec3 positionWS, in Fog fog)
 
 vec4 LightingPass()
 {
-	vec4 color = texture(u_Texture0, in_TexCoord0);
+	vec4 baseColor = texture(u_Texture0, in_TexCoord0);
+	vec3 color = vec3(0.0);
 
 	uint lightBits = u_LightBits;
 	while (lightBits != 0)
@@ -349,17 +350,13 @@ vec4 LightingPass()
 		if (distSquared <= (radius * radius))
 		{
 			float factor = 1.0 - sqrt(distSquared) / radius;
-			color.rgb *= light.color.rgb * factor;
-		}
-		else
-		{
-			color.rgb = vec3(0.0);
+			color += baseColor.rgb * light.color.rgb * factor;
 		}
 
 		lightBits &= ~(1 << lightIndex);
 	}
 
-	return color;
+	return vec4(color, baseColor.a);
 }
 
 vec4 FogPass()
