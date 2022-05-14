@@ -1147,14 +1147,6 @@ void RB_StageIteratorGeneric( void )
 			}
 		}
 	}
-
-	//don't disable the hardware fog til after we do surface sprites
-	if (r_drawfog->value == 2 &&
-		tess.fogNum && tess.shader->fogPass &&
-		(tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs))
-	{
-		qglDisable(GL_FOG);
-	}
 #endif
 }
 
