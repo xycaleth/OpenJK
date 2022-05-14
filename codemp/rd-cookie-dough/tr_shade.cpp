@@ -635,6 +635,7 @@ avoidGen:
 	//
 	if ( tess.fogNum )
 	{
+#if defined(COOKIE)
 		switch ( pStage->adjustColorsForFog )
 		{
 		case ACFF_MODULATE_RGB:
@@ -649,6 +650,7 @@ avoidGen:
 		case ACFF_NONE:
 			break;
 		}
+#endif
 	}
 }
 
