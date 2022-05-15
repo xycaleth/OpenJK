@@ -293,7 +293,7 @@ static void RB_LightingPass( DrawItem* drawItem, const VertexBuffer* positionsBu
 		DrawItem::Layer* layer = drawItem->layers + drawItem->layerCount++;
 
 		layer->shaderProgram = GLSL_MainShader_GetHandle();
-		layer->shaderOptions = MAIN_SHADER_RENDER_LIGHTS_WITH_TEXTURE;
+		layer->shaderOptions = MAIN_SHADER_RENDER_SCENE | MAIN_SHADER_LIGHTING_PASS;
 		layer->enabledVertexAttributes = 9;  // position = 1, texcoord0 = 8
 		layer->vertexBuffers[0] = *positionsBuffer;
 		layer->vertexBuffers[3] = GpuBuffers_AllocFrameVertexDataMemory(
@@ -335,34 +335,28 @@ RB_FogPass
 Blends a fog texture on top of everything else
 ===================
 */
-static void RB_FogPass( void ) {
-	fog_t		*fog;
-	int			i;
+static void RB_FogPass(  DrawItem* drawItem, const VertexBuffer* positionsBuffer ) {
+	const fog_t *fog = tr.world->fogs + tess.fogNum;
 
-	qglEnableClientState( GL_COLOR_ARRAY );
-	qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, tess.svars.colors );
+	DrawItem::Layer* layer = drawItem->layers + drawItem->layerCount++;
 
-	qglEnableClientState( GL_TEXTURE_COORD_ARRAY);
-	qglTexCoordPointer( 2, GL_FLOAT, 0, tess.svars.texcoords[0] );
+	layer->shaderProgram = GLSL_MainShader_GetHandle();
+	layer->shaderOptions = MAIN_SHADER_RENDER_SCENE | MAIN_SHADER_FOG_PASS;
+	layer->enabledVertexAttributes = 1;  // position = 1
+	layer->vertexBuffers[0] = *positionsBuffer;
+	layer->storageBuffersUsed = 1;
+	layer->storageBuffers[0] = backEnd.modelsStorageBuffer;
+	layer->constantBuffersUsed = 1;
+	layer->constantBuffers[0] = backEnd.viewConstantsBuffer;
 
-	fog = tr.world->fogs + tess.fogNum;
-
-	for ( i = 0; i < tess.numVertexes; i++ ) {
-		byteAlias_t *ba = (byteAlias_t *)&tess.svars.colors[i];
-		ba->i = fog->colorInt;
+	if (tess.shader->fogPass == FP_EQUAL)
+	{
+		layer->stateGroup.stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL;
 	}
-
-	RB_CalcFogTexCoords( ( float * ) tess.svars.texcoords[0] );
-
-	GL_Bind( tr.fogImage );
-
-	if ( tess.shader->fogPass == FP_EQUAL ) {
-		GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL );
-	} else {
-		GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
+	else
+	{
+		layer->stateGroup.stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
 	}
-
-	R_DrawElements( tess.numIndexes, tess.indexes );
 }
 
 /*
@@ -857,10 +851,10 @@ static void RB_IterateStagesGeneric( DrawItem* drawItem, shaderCommands_t *input
 		}
 	}
 
-	drawItem->fogMode = fogMode;
-	drawItem->fogStart = fogStart;
-	drawItem->fogEnd = fogEnd;
-	drawItem->fogDensity = fogDensity;
+	drawItem->globalFogMode = fogMode;
+	drawItem->globalFogStart = fogStart;
+	drawItem->globalFogEnd = fogEnd;
+	drawItem->globalFogDensity = fogDensity;
 
 	const bool distortionEffect = ((tess.shader == tr.distortionShader) ||
 		(backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DISTORTION)));
@@ -963,7 +957,7 @@ static void RB_IterateStagesGeneric( DrawItem* drawItem, shaderCommands_t *input
 		layer->alphaTestFunc = pStage->alphaTestFunc;
 		layer->alphaTestValue = pStage->alphaTestValue;
 
-		VectorCopy(fogColor, layer->fogColor);
+		VectorCopy(fogColor, layer->globalFogColor);
 
 		if ( pStage->bundle[1].image != 0 )
 		{
@@ -1104,6 +1098,7 @@ void RB_StageIteratorGeneric( void )
 	}
 
 	drawItem.lightBits = tess.dlightBits;
+	drawItem.fogNum = tess.fogNum;
 
 	const VertexBuffer positionsBuffer = GpuBuffers_AllocFrameVertexDataMemory(
 		input->xyz, sizeof(input->xyz[0]) * input->numVertexes);
@@ -1121,9 +1116,6 @@ void RB_StageIteratorGeneric( void )
 		RB_LightingPass(&drawItem, &positionsBuffer);
 	}
 
-	RenderContext_AddDrawItem(drawItem);
-
-#if defined(COOKIE)
 	//
 	// now do fog
 	//
@@ -1133,9 +1125,12 @@ void RB_StageIteratorGeneric( void )
 		tess.fogNum &&
 		tess.shader->fogPass)
 	{
-		RB_FogPass();
+		RB_FogPass(&drawItem, &positionsBuffer);
 	}
 
+	RenderContext_AddDrawItem(drawItem);
+
+#if defined(COOKIE)
 	// Now check for surfacesprites.
 	if (r_surfaceSprites->integer)
 	{

@@ -1743,6 +1743,12 @@ struct ViewBuffer {
 		vec3_t color;
 		float padding0;  // To keep 16-byte alignment
 	} lights[MAX_DLIGHTS];
+	struct
+	{
+		vec4_t plane;
+		vec4_t color;
+		vec4_t depthForOpaqueAndHasSurface;
+	} fogs[32];
 };
 
 /*

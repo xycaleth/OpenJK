@@ -193,7 +193,7 @@ void main()
 {
 	vec4 position = vec4(in_Position, 1.0);
 	vec4 positionWS = vec4(0.0);
-	if (opt_RenderScene || opt_RenderLightsWithTexture)
+	if (opt_RenderScene)
 	{
 		positionWS = u_ModelMatrix[u_EntityIndex] * position;
 		position = u_ViewMatrix * positionWS;
@@ -203,7 +203,7 @@ void main()
 	out_TexCoord0 = in_TexCoord0;
 
 	out_PositionWS = positionWS.xyz;
-	if (!opt_RenderLightsWithTexture)
+	if (!opt_RenderLightsWithTexture && !opt_RenderFogPass)
 	{
 		out_Color = in_Color;
 		if (opt_Multitexture)
@@ -327,7 +327,7 @@ float CalcFogFactor(in vec3 eye, in vec3 positionWS, in Fog fog)
 	float distOutsideFog = max(distToVertexFromViewOrigin - distToIntersectionFromViewOrigin, 0.0);
 	float distThroughFog = mix(distToVertexFromViewOrigin, distOutsideFog, !inFog);
 
-	float z = depthForOpaque * distThroughFog;
+	float z = distThroughFog / depthForOpaque;
 	return 1.0 - clamp(exp(-(z * z)), 0.0, 1.0);
 }
 
@@ -361,13 +361,11 @@ vec4 LightingPass()
 
 vec4 FogPass()
 {
+	Fog fog = u_Fogs[u_FogIndex];
 	float fogFactor = CalcFogFactor(
-		u_CameraPosition.xyz, in_PositionWS, u_Fogs[u_FogIndex]);
+		u_CameraPosition.xyz, in_PositionWS, fog);
 
-	vec4 color = in_Color;
-	color.rgb = vec3(fogFactor);
-	
-	return color;
+	return vec4(fog.color.rgb, fogFactor);
 }
 
 vec4 ForwardPass()
@@ -429,21 +427,27 @@ void main()
 	program->permutations[0] = GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER);
 
 	{
-		const char *defines[] = {"RENDER_SCENE"};
+		const char *defines[] = { "RENDER_SCENE" };
 		program->permutations[MAIN_SHADER_RENDER_SCENE] =
-			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, 1);
+			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, ARRAY_LEN(defines));
 	}
 
 	{
-		const char *defines[] = {"RENDER_SCENE", "MULTITEXTURE"};
+		const char *defines[] = { "RENDER_SCENE", "MULTITEXTURE" };
 		program->permutations[MAIN_SHADER_RENDER_SCENE | MAIN_SHADER_MULTITEXTURE] =
-			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, 2);
+			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, ARRAY_LEN(defines));
 	}
 
 	{
-		const char *defines[] = {"RENDER_LIGHTS_WITH_TEXTURE"};
-		program->permutations[MAIN_SHADER_RENDER_LIGHTS_WITH_TEXTURE] =
-			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, 1);
+		const char *defines[] = { "RENDER_SCENE", "RENDER_LIGHTS_WITH_TEXTURE" };
+		program->permutations[MAIN_SHADER_RENDER_SCENE | MAIN_SHADER_LIGHTING_PASS] =
+			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, ARRAY_LEN(defines));
+	}
+
+	{
+		const char *defines[] = { "RENDER_SCENE", "RENDER_FOG_PASS" };
+		program->permutations[MAIN_SHADER_RENDER_SCENE | MAIN_SHADER_FOG_PASS] =
+			GLSL_CreateProgram(VERTEX_SHADER, FRAGMENT_SHADER, defines, ARRAY_LEN(defines));
 	}
 }
 

@@ -702,43 +702,70 @@ static void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	RB_BeginDrawingView ();
 
 	ConstantBuffer view2DBuffer = backEnd.viewConstantsBuffer;
-	backEnd.viewConstantsBuffer = GpuBuffers_AllocFrameConstantDataMemory(nullptr, sizeof(ViewBuffer));
-	ViewBuffer* viewBufferData = reinterpret_cast<ViewBuffer*>(GpuBuffers_Map(&backEnd.viewConstantsBuffer));
-	Com_Memcpy(
-		viewBufferData->viewMatrix,
-		backEnd.viewParms.viewMatrix,
-		sizeof(viewBufferData->viewMatrix));
-	Com_Memcpy(
-		viewBufferData->projectionMatrix,
-		backEnd.viewParms.projectionMatrix,
-		sizeof(viewBufferData->projectionMatrix));
-	VectorCopy(backEnd.viewParms.ori.origin, viewBufferData->cameraPosition);
-	for (int i = 0; i < backEnd.refdef.num_dlights; ++i)
 	{
-		const dlight_t* dl = backEnd.refdef.dlights + i;
-		VectorSet4(
-			viewBufferData->lights[i].originAndRadius,
-			dl->origin[0],
-			dl->origin[1],
-			dl->origin[2],
-			dl->radius);
-		VectorCopy(dl->color, viewBufferData->lights[i].color);
+		backEnd.viewConstantsBuffer = GpuBuffers_AllocFrameConstantDataMemory(nullptr, sizeof(ViewBuffer));
+		ViewBuffer *viewBufferData = reinterpret_cast<ViewBuffer *>(GpuBuffers_Map(&backEnd.viewConstantsBuffer));
+
+		Com_Memcpy(
+			viewBufferData->viewMatrix,
+			backEnd.viewParms.viewMatrix,
+			sizeof(viewBufferData->viewMatrix));
+
+		Com_Memcpy(
+			viewBufferData->projectionMatrix,
+			backEnd.viewParms.projectionMatrix,
+			sizeof(viewBufferData->projectionMatrix));
+
+		VectorCopy(backEnd.viewParms.ori.origin, viewBufferData->cameraPosition);
+
+		for (int i = 0; i < backEnd.refdef.num_dlights; ++i)
+		{
+			const dlight_t *dl = backEnd.refdef.dlights + i;
+			VectorSet4(
+				viewBufferData->lights[i].originAndRadius,
+				dl->origin[0],
+				dl->origin[1],
+				dl->origin[2],
+				dl->radius);
+			VectorCopy(dl->color, viewBufferData->lights[i].color);
+		}
+
+		// TODO: Move fog into their own buffer
+		for (int i = 0; i < Q_min(tr.world->numfogs, 32); ++i)
+		{
+			const fog_t *fog = tr.world->fogs + i;
+			VectorCopy4(fog->surface, viewBufferData->fogs[i].plane);
+			VectorCopy(fog->parms.color, viewBufferData->fogs[i].color);
+
+			VectorSet4(
+				viewBufferData->fogs[i].depthForOpaqueAndHasSurface,
+				fog->parms.depthForOpaque,
+				fog->hasSurface ? 1.0f : 0.0f,
+				0.0f,
+				0.0f);
+		}
+
+		GpuBuffers_Unmap(&backEnd.viewConstantsBuffer);
 	}
-	GpuBuffers_Unmap(&backEnd.viewConstantsBuffer);
 
-	const size_t matricesSize = sizeof(float) * 16 * (MAX_REFENTITIES + 1);
-	backEnd.modelsStorageBuffer = GpuBuffers_AllocFrameStorageDataMemory(nullptr, matricesSize);
-	float* modelMatrices = reinterpret_cast<float*>(GpuBuffers_Map(&backEnd.modelsStorageBuffer));
-
-	for (int i = 0; i < backEnd.refdef.num_entities; ++i)
 	{
-		orientationr_t ori = {};
-		R_RotateForEntity(backEnd.refdef.entities + i, &backEnd.viewParms, &ori);
-		Com_Memcpy(modelMatrices + 16 * i, ori.modelMatrix, sizeof(ori.modelMatrix));
-	}
-	Com_Memcpy(modelMatrices + 16 * REFENTITYNUM_WORLD, backEnd.viewParms.world.modelMatrix, sizeof(float) * 16);
+		const size_t matricesSize = sizeof(float) * 16 * (MAX_REFENTITIES + 1);
+		backEnd.modelsStorageBuffer = GpuBuffers_AllocFrameStorageDataMemory(nullptr, matricesSize);
+		float *modelMatrices = reinterpret_cast<float *>(GpuBuffers_Map(&backEnd.modelsStorageBuffer));
 
-	GpuBuffers_Unmap(&backEnd.modelsStorageBuffer);
+		for (int i = 0; i < backEnd.refdef.num_entities; ++i)
+		{
+			orientationr_t ori = {};
+			R_RotateForEntity(backEnd.refdef.entities + i, &backEnd.viewParms, &ori);
+			Com_Memcpy(modelMatrices + 16 * i, ori.modelMatrix, sizeof(ori.modelMatrix));
+		}
+		Com_Memcpy(
+			modelMatrices + 16 * REFENTITYNUM_WORLD,
+			backEnd.viewParms.world.modelMatrix,
+			sizeof(float) * 16);
+
+		GpuBuffers_Unmap(&backEnd.modelsStorageBuffer);
+	}
 
 	float minDepthRange2D = backEnd.minDepthRange;
 	float maxDepthRange2D = backEnd.maxDepthRange;

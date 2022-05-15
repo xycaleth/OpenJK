@@ -45,7 +45,7 @@ struct DrawItem
 		float alphaTestValue;
 		AlphaTestFunc alphaTestFunc;
 
-		vec3_t fogColor;
+		vec3_t globalFogColor;
 	} layers[16];
 
 	float minDepthRange;
@@ -56,10 +56,11 @@ struct DrawItem
 
 	uint32_t lightBits;
 
-	int fogMode;
-	float fogStart;
-	float fogEnd;
-	float fogDensity;
+	int fogNum;
+	int globalFogMode;
+	float globalFogStart;
+	float globalFogEnd;
+	float globalFogDensity;
 
 	IndexBuffer indexBuffer;
 	DrawType drawType;
