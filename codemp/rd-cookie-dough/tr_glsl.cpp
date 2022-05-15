@@ -281,6 +281,7 @@ layout(location = 0) out vec4 out_FragColor;
 #define u_GlobalFogDensity (u_PushConstants[8])
 #define u_GlobalFogColor (vec3(u_PushConstants[9], u_PushConstants[10], u_PushConstants[11]))
 #define u_FogIndex (int(u_PushConstants[12]))
+#define u_FogMask (vec4(u_PushConstants[13], u_PushConstants[13], u_PushConstants[13], u_PushConstants[14]))
 
 vec3 CalcGlobalFog(in vec3 color, in vec3 eye, in vec3 positionWS)
 {
@@ -382,6 +383,13 @@ vec4 ForwardPass()
 
 	if (opt_RenderScene)
 	{
+		if (u_FogIndex != 0)
+		{
+			Fog fog = u_Fogs[u_FogIndex];
+			float fogFactor = CalcFogFactor(u_CameraPosition.xyz, in_PositionWS, fog);
+			color = mix(color, color * fogFactor, u_FogMask);
+		}
+
 		color.rgb = CalcGlobalFog(
 			color.rgb, u_CameraPosition.xyz, in_PositionWS);
 	}

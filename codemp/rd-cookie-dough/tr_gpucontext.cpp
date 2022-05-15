@@ -167,7 +167,7 @@ static void RenderContext_Draw(const DrawItem* drawItem)
 			s_context.shaderProgram = shaderProgram;
 		}
 		
-		float pushConstants[13] = {};
+		float pushConstants[15] = {};
 		if (drawItem->isEntity)
 		{
 			pushConstants[0] = (float)drawItem->entityNum;
@@ -185,6 +185,7 @@ static void RenderContext_Draw(const DrawItem* drawItem)
 			pushConstants[8] = drawItem->globalFogDensity;
 			VectorCopy(layer->globalFogColor, &pushConstants[9]);
 			pushConstants[12] = drawItem->fogNum;
+			VectorCopy2(layer->fogMask, &pushConstants[13]);
 
 			if (memcmp(s_context.pushConstants, pushConstants, sizeof(pushConstants)) != 0)
 			{

@@ -958,6 +958,24 @@ static void RB_IterateStagesGeneric( DrawItem* drawItem, shaderCommands_t *input
 		layer->alphaTestValue = pStage->alphaTestValue;
 
 		VectorCopy(fogColor, layer->globalFogColor);
+		if (input->fogNum != 0)
+		{
+			switch (pStage->adjustColorsForFog)
+			{
+			case ACFF_MODULATE_RGB:
+				VectorSet2(layer->fogMask, 1.0f, 0.0f);
+				break;
+			case ACFF_MODULATE_ALPHA:
+				VectorSet2(layer->fogMask, 0.0f, 1.0f);
+				break;
+			case ACFF_MODULATE_RGBA:
+				VectorSet2(layer->fogMask, 1.0f, 1.0f);
+				break;
+			case ACFF_NONE:
+				VectorClear2(layer->fogMask);
+				break;
+			}
+		}
 
 		if ( pStage->bundle[1].image != 0 )
 		{

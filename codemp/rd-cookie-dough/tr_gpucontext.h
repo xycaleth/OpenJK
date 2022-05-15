@@ -45,6 +45,7 @@ struct DrawItem
 		float alphaTestValue;
 		AlphaTestFunc alphaTestFunc;
 
+		vec2_t fogMask;
 		vec3_t globalFogColor;
 	} layers[16];
 
