@@ -1196,7 +1196,7 @@ void RE_UploadCinematic (int cols, int rows, const byte *data, int client, qbool
 	if (dirty) {
 		// otherwise, just subimage upload it so that drivers can tell we are going to be changing
 		// it and don't try and do a texture compression
-		qglTextureSubImage2D(cinematicImage->texnum, 0, 0, 0, cols, cols, GL_RGBA, GL_UNSIGNED_BYTE, data);
+		qglTextureSubImage2D(cinematicImage->texnum, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data);
 	}
 }
 
