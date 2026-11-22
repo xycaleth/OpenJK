@@ -563,7 +563,6 @@ static void InitOpenGL( void )
 		GLimp_InitExtensions( );
 
 		glCreateVertexArrays(1, &tr.globalVao);
-		glBindVertexArray(tr.globalVao);
 
 		// set default state
 		GL_SetDefaultState();
@@ -1087,6 +1086,8 @@ void GL_SetDefaultState( void )
 	qglEnable( GL_SCISSOR_TEST );
 	qglDisable( GL_CULL_FACE );
 	qglDisable( GL_BLEND );
+
+	//glBindVertexArray(tr.globalVao);
 }
 
 /*
