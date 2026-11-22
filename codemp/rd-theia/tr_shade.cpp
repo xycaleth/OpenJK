@@ -690,13 +690,24 @@ static void ProjectDlightTexture2( void ) {
 				GLimp_LogComment( "glUnlockArraysEXT\n" );
 			}
 		}
-		qglVertexPointer (3, GL_FLOAT, 16, vertCoordsArray);	// padded for SIMD
+
+		gpuAlloc_t indexBuffer = R_RingAlloc(numIndexes * sizeof(hitIndexes[0]), 16);
+		Com_Memcpy(indexBuffer.ptr, hitIndexes, numIndexes * sizeof(hitIndexes[0]));
+
+		// For some reason numIndexes is used to keep track of the number of vertices
+		gpuAlloc_t vertCoordsBuffer = R_RingAlloc(numIndexes * sizeof(vertCoordsArray[0]), 16);
+		Com_Memcpy(vertCoordsBuffer.ptr, vertCoordsArray, numIndexes * sizeof(vertCoordsArray[0]));
+		qglVertexPointer (3, GL_FLOAT, 16, BUFFER_OFFSET(vertCoordsBuffer.offset));	// padded for SIMD
 
 		if (dStage)
 		{
 			GL_SelectTexture( 0 );
 			GL_State(0);
-			qglTexCoordPointer( 2, GL_FLOAT, 0, oldTexCoordsArray[0] );
+
+			gpuAlloc_t oldTexCoordsBuffer = R_RingAlloc(numIndexes * sizeof(oldTexCoordsArray[0]), 16);
+			Com_Memcpy(oldTexCoordsBuffer.ptr, oldTexCoordsArray, numIndexes * sizeof(oldTexCoordsArray[0]));
+			qglTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(oldTexCoordsBuffer.offset));
+
 			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods && dStage->bundle[0].tcGen != TCGEN_ENVIRONMENT_MAPPED && dStage->bundle[0].tcGen != TCGEN_FOG)
 			{
 				R_BindAnimatedImage( &dStage->bundle[0] );
@@ -709,16 +720,22 @@ static void ProjectDlightTexture2( void ) {
 			GL_SelectTexture( 1 );
 			qglEnable( GL_TEXTURE_2D );
 			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglTexCoordPointer( 2, GL_FLOAT, 0, texCoordsArray[0] );
 			qglEnableClientState( GL_COLOR_ARRAY );
-			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, colorArray );
+
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numIndexes * sizeof(texCoordsArray[0]), 16);
+			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numIndexes * sizeof(texCoordsArray[0]));
+			qglTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
+
+			gpuAlloc_t colorBuffer = R_RingAlloc(numIndexes * sizeof(colorArray[0]), 16);
+			Com_Memcpy(colorBuffer.ptr, colorArray, numIndexes * sizeof(colorArray[0]));
+			qglColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset));
+
 			GL_Bind( tr.dlightImage );
 			GL_TexEnv( GL_MODULATE );
 
-
 			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
 
-			R_DrawElements( numIndexes, hitIndexes );
+			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 			qglDisable( GL_TEXTURE_2D );
 			GL_SelectTexture(0);
@@ -726,10 +743,15 @@ static void ProjectDlightTexture2( void ) {
 		else
 		{
 			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglTexCoordPointer( 2, GL_FLOAT, 0, texCoordsArray[0] );
-
 			qglEnableClientState( GL_COLOR_ARRAY );
-			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, colorArray );
+
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numIndexes * sizeof(texCoordsArray[0]), 16);
+			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numIndexes * sizeof(texCoordsArray[0]));
+			qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset) );
+
+			gpuAlloc_t colorBuffer = R_RingAlloc(numIndexes * sizeof(colorArray[0]), 16);
+			Com_Memcpy(colorBuffer.ptr, colorArray, numIndexes * sizeof(colorArray[0]));
+			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset) );
 
 			GL_Bind( tr.dlightImage );
 			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
@@ -741,7 +763,7 @@ static void ProjectDlightTexture2( void ) {
 				GL_State( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
 			}
 
-			R_DrawElements( numIndexes, hitIndexes );
+			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 		}
 
 		if (fogging)
@@ -1034,11 +1056,18 @@ static void ProjectDlightTexture( void ) {
 			}
 		}
 
+		gpuAlloc_t indexBuffer = R_RingAlloc(numIndexes * sizeof(hitIndexes[0]), 16);
+		Com_Memcpy(indexBuffer.ptr, hitIndexes, numIndexes * sizeof(hitIndexes[0]));
+
 		if (dStage)
 		{
 			GL_SelectTexture( 0 );
 			GL_State(0);
-			qglTexCoordPointer( 2, GL_FLOAT, 0, tess.svars.texcoords[0] );
+
+			gpuAlloc_t oldTexCoordsBuffer = R_RingAlloc(numIndexes * sizeof(tess.svars.texcoords[0]), 16);
+			Com_Memcpy(oldTexCoordsBuffer.ptr, tess.svars.texcoords[0], numIndexes * sizeof(tess.svars.texcoords[0]));
+			qglTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(oldTexCoordsBuffer.offset));
+
 			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods)
 			{
 				R_BindAnimatedImage( &dStage->bundle[0] );
@@ -1051,15 +1080,22 @@ static void ProjectDlightTexture( void ) {
 			GL_SelectTexture( 1 );
 			qglEnable( GL_TEXTURE_2D );
 			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglTexCoordPointer( 2, GL_FLOAT, 0, texCoordsArray[0] );
 			qglEnableClientState( GL_COLOR_ARRAY );
-			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, colorArray );
+
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numIndexes * sizeof(texCoordsArray[0]), 16);
+			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numIndexes * sizeof(texCoordsArray[0]));
+			qglTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
+
+			gpuAlloc_t colorBuffer = R_RingAlloc(numIndexes * sizeof(colorArray[0]), 16);
+			Com_Memcpy(colorBuffer.ptr, colorArray, numIndexes * sizeof(colorArray[0]));
+			qglColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset));
+
 			GL_Bind( tr.dlightImage );
 			GL_TexEnv( GL_MODULATE );
 
 			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
 
-			R_DrawElements( numIndexes, hitIndexes );
+			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 			qglDisable( GL_TEXTURE_2D );
 			GL_SelectTexture(0);
@@ -1067,10 +1103,15 @@ static void ProjectDlightTexture( void ) {
 		else
 		{
 			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglTexCoordPointer( 2, GL_FLOAT, 0, texCoordsArray[0] );
-
 			qglEnableClientState( GL_COLOR_ARRAY );
-			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, colorArray );
+
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numIndexes * sizeof(texCoordsArray[0]), 16);
+			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numIndexes * sizeof(texCoordsArray[0]));
+			qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset) );
+
+			gpuAlloc_t colorBuffer = R_RingAlloc(numIndexes * sizeof(colorArray[0]), 16);
+			Com_Memcpy(colorBuffer.ptr, colorArray, numIndexes * sizeof(colorArray[0]));
+			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset) );
 
 			GL_Bind( tr.dlightImage );
 			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
@@ -1082,7 +1123,7 @@ static void ProjectDlightTexture( void ) {
 				GL_State( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
 			}
 
-			R_DrawElements( numIndexes, hitIndexes );
+			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 		}
 
 		if (fogging)
@@ -1839,8 +1880,6 @@ void RB_StageIteratorGeneric( void )
 	//
 	RB_IterateStagesGeneric(input, ib);
 
-	/*
-	// THEIA: Disable for now
 	//
 	// now do any dynamic lighting needed
 	//
@@ -1849,13 +1888,13 @@ void RB_StageIteratorGeneric( void )
 		if (r_dlightStyle->integer>0)
 		{
 			ProjectDlightTexture2();
+			glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
 		}
 		else
 		{
 			ProjectDlightTexture();
 		}
 	}
-	*/
 
 	//
 	// now do fog
