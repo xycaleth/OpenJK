@@ -1103,15 +1103,12 @@ RB_FogPass
 Blends a fog texture on top of everything else
 ===================
 */
-static void RB_FogPass( void ) {
+static void RB_FogPass(const gpuAlloc_t& indexBuffer) {
 	fog_t		*fog;
 	int			i;
 
-	qglEnableClientState( GL_COLOR_ARRAY );
-	qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, tess.svars.colors );
-
-	qglEnableClientState( GL_TEXTURE_COORD_ARRAY);
-	qglTexCoordPointer( 2, GL_FLOAT, 0, tess.svars.texcoords[0] );
+	qglEnableClientState(GL_COLOR_ARRAY);
+	qglEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
 	fog = tr.world->fogs + tess.fogNum;
 
@@ -1122,6 +1119,14 @@ static void RB_FogPass( void ) {
 
 	RB_CalcFogTexCoords( ( float * ) tess.svars.texcoords[0] );
 
+	gpuAlloc_t colorBuffer = R_RingAlloc(tess.numVertexes * sizeof(tess.svars.colors[0]), 16);
+	Com_Memcpy(colorBuffer.ptr, tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
+	glColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset));
+
+	gpuAlloc_t texCoordsBuffer = R_RingAlloc(tess.numVertexes * sizeof(tess.svars.texcoords[0][0]), 16);
+	Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
+	glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
+
 	GL_Bind( tr.fogImage );
 
 	if ( tess.shader->fogPass == FP_EQUAL ) {
@@ -1130,7 +1135,7 @@ static void RB_FogPass( void ) {
 		GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
 	}
 
-	R_DrawElements( tess.numIndexes, tess.indexes );
+	qglDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 }
 
 /*
@@ -1851,15 +1856,15 @@ void RB_StageIteratorGeneric( void )
 			ProjectDlightTexture();
 		}
 	}
+	*/
 
 	//
 	// now do fog
 	//
 	if (tr.world && (tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) && r_drawfog->value && tess.fogNum && tess.shader->fogPass)
 	{
-		RB_FogPass();
+		RB_FogPass(ib);
 	}
-	*/
 
 	//
 	// reset polygon offset
