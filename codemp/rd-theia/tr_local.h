@@ -1095,6 +1095,7 @@ typedef struct trGlobals_s {
 // because R_Init clears tr on every renderer restart, while the context
 // survives restarts that don't destroy the window.
 #define RING_BUFFER_FRAMES 3
+#define BUFFER_OFFSET(offset) ((const GLvoid*)(uintptr_t)(offset))
 
 struct gpuGlobals_t
 {

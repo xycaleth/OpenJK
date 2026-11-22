@@ -384,7 +384,7 @@ t0 = most upstream according to spec
 t1 = most downstream according to spec
 ===================
 */
-static void DrawMultitextured( shaderCommands_t *input, int stage ) {
+static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc_t& indexBuffer) {
 	shaderStage_t	*pStage;
 
 	pStage = &tess.xstages[stage];
@@ -397,19 +397,25 @@ static void DrawMultitextured( shaderCommands_t *input, int stage ) {
 		qglPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 	}
 
+	const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
+	gpuAlloc_t texCoordsBuffer = R_RingAlloc(2 * texCoordsSize, 16);
+	Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
+	Com_Memcpy(texCoordsBuffer.ptr + texCoordsSize, tess.svars.texcoords[1], texCoordsSize);
+
+
 	//
 	// base
 	//
 	GL_SelectTexture( 0 );
-	qglTexCoordPointer( 2, GL_FLOAT, 0, input->svars.texcoords[0] );
+	glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
 	R_BindAnimatedImage( &pStage->bundle[0] );
 
 	//
 	// lightmap/secondary pass
 	//
 	GL_SelectTexture( 1 );
-	qglEnable( GL_TEXTURE_2D );
-	qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
+	glEnable(GL_TEXTURE_2D);
+	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
 	if ( r_lightmap->integer ) {
 		GL_TexEnv( GL_REPLACE );
@@ -417,11 +423,11 @@ static void DrawMultitextured( shaderCommands_t *input, int stage ) {
 		GL_TexEnv( tess.shader->multitextureEnv );
 	}
 
-	qglTexCoordPointer( 2, GL_FLOAT, 0, input->svars.texcoords[1] );
+	glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset + texCoordsSize));
 
 	R_BindAnimatedImage( &pStage->bundle[1] );
 
-	R_DrawElements( input->numIndexes, input->indexes );
+	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 	//
 	// disable texturing on TEXTURE1, then select TEXTURE0
@@ -1564,7 +1570,7 @@ static vec4_t	GLFogOverrideColors[GLFOGOVERRIDE_MAX] =
 
 static const float logtestExp2 = (sqrt( -log( 1.0 / 255.0 ) ));
 extern bool tr_stencilled; //tr_backend.cpp
-static void RB_IterateStagesGeneric( shaderCommands_t *input )
+static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& indexBuffer)
 {
 	int stage;
 	bool	UseGLFog = false;
@@ -1687,27 +1693,27 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input )
 		}
 		ComputeTexCoords( pStage );
 
-		if ( !setArraysOnce )
-		{
-			qglEnableClientState( GL_COLOR_ARRAY );
-			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, input->svars.colors );
-		}
+		gpuAlloc_t colorsBuffer = R_RingAlloc(tess.numVertexes * sizeof(tess.svars.colors[0]), 16);
+		Com_Memcpy(colorsBuffer.ptr, tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
+
+		glEnableClientState(GL_COLOR_ARRAY);
+		glColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorsBuffer.offset));
 
 		//
 		// do multitexture
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
-			DrawMultitextured( input, stage );
+			DrawMultitextured( input, stage, indexBuffer );
 		}
 		else
 		{
 			static bool lStencilled = false;
-
-			if ( !setArraysOnce )
-			{
-				qglTexCoordPointer( 2, GL_FLOAT, 0, input->svars.texcoords[0] );
-			}
+			
+			const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(texCoordsSize, 16);
+			Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
+			glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
 
 			//
 			// set state
@@ -1760,7 +1766,7 @@ static void RB_IterateStagesGeneric( shaderCommands_t *input )
 			//
 			// draw
 			//
-			R_DrawElements( input->numIndexes, input->indexes );
+			qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 			if (lStencilled)
 			{ //re-enable the color buffer, disable stencil test
@@ -1799,6 +1805,16 @@ void RB_StageIteratorGeneric( void )
 		GLimp_LogComment( va("--- RB_StageIteratorGeneric( %s ) ---\n", tess.shader->name) );
 	}
 
+	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+
+	gpuAlloc_t pb = R_RingAlloc(tess.numVertexes * sizeof(tess.xyz[0]), 16);
+	Com_Memcpy(pb.ptr, tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
+	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
+
+	gpuAlloc_t ib = R_RingAlloc(tess.numIndexes * sizeof(tess.indexes[0]), 16);
+	Com_Memcpy(ib.ptr, tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
+
 	//
 	// set face culling appropriately
 	//
@@ -1811,53 +1827,16 @@ void RB_StageIteratorGeneric( void )
 		qglPolygonOffset( r_offsetFactor->value, r_offsetUnits->value );
 	}
 
-	//
-	// if there is only a single pass then we can enable color
-	// and texture arrays before we compile, otherwise we need
-	// to avoid compiling those arrays since they will change
-	// during multipass rendering
-	//
-	if ( tess.numPasses > 1 || input->shader->multitextureEnv )
-	{
-		setArraysOnce = qfalse;
-		qglDisableClientState (GL_COLOR_ARRAY);
-		qglDisableClientState (GL_TEXTURE_COORD_ARRAY);
-	}
-	else
-	{
-		setArraysOnce = qtrue;
-
-		qglEnableClientState( GL_COLOR_ARRAY);
-		qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, tess.svars.colors );
-
-		qglEnableClientState( GL_TEXTURE_COORD_ARRAY);
-		qglTexCoordPointer( 2, GL_FLOAT, 0, tess.svars.texcoords[0] );
-	}
-
-	//
-	// lock XYZ
-	//
-	qglVertexPointer (3, GL_FLOAT, 16, input->xyz);	// padded for SIMD
-	if (qglLockArraysEXT)
-	{
-		qglLockArraysEXT(0, input->numVertexes);
-		GLimp_LogComment( "glLockArraysEXT\n" );
-	}
-
-	//
-	// enable color and texcoord arrays after the lock if necessary
-	//
-	if ( !setArraysOnce )
-	{
-		qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-		qglEnableClientState( GL_COLOR_ARRAY );
-	}
+	glEnableClientState(GL_COLOR_ARRAY);
+	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
 	//
 	// call shader function
 	//
-	RB_IterateStagesGeneric( input );
+	RB_IterateStagesGeneric(input, ib);
 
+	/*
+	// THEIA: Disable for now
 	//
 	// now do any dynamic lighting needed
 	//
@@ -1880,15 +1859,7 @@ void RB_StageIteratorGeneric( void )
 	{
 		RB_FogPass();
 	}
-
-	//
-	// unlock arrays
-	//
-	if (qglUnlockArraysEXT)
-	{
-		qglUnlockArraysEXT();
-		GLimp_LogComment( "glUnlockArraysEXT\n" );
-	}
+	*/
 
 	//
 	// reset polygon offset
@@ -1897,6 +1868,9 @@ void RB_StageIteratorGeneric( void )
 	{
 		qglDisable( GL_POLYGON_OFFSET_FILL );
 	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	// Now check for surfacesprites.
 	if (r_surfaceSprites->integer)
@@ -1993,10 +1967,12 @@ void RB_EndSurface( void ) {
 	// draw debugging stuff
 	//
 	if ( r_showtris->integer ) {
-		DrawTris (input);
+		// THEIA: Disable for now
+		//DrawTris (input);
 	}
 	if ( r_shownormals->integer ) {
-		DrawNormals (input);
+		// THEIA: Disable for now
+		//DrawNormals (input);
 	}
 	// clear shader so we can tell we don't have any unclosed surfaces
 	tess.numIndexes = 0;
