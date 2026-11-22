@@ -96,9 +96,7 @@ cvar_t	*r_ext_compressed_textures;
 cvar_t	*r_ext_compressed_lightmaps;
 cvar_t	*r_ext_preferred_tc_method;
 cvar_t	*r_ext_gamma_control;
-cvar_t	*r_ext_multitexture;
 cvar_t	*r_ext_compiled_vertex_array;
-cvar_t	*r_ext_texture_env_add;
 cvar_t	*r_ext_texture_filter_anisotropic;
 cvar_t	*r_gammaShaders;
 
@@ -218,58 +216,6 @@ cvar_t *r_screenshotJpegQuality;
 
 cvar_t	*r_patchStitching;
 
-#if !defined(__APPLE__)
-PFNGLSTENCILOPSEPARATEPROC qglStencilOpSeparate;
-#endif
-
-PFNGLACTIVETEXTUREARBPROC qglActiveTextureARB;
-PFNGLCLIENTACTIVETEXTUREARBPROC qglClientActiveTextureARB;
-PFNGLMULTITEXCOORD2FARBPROC qglMultiTexCoord2fARB;
-#if !defined(__APPLE__)
-PFNGLTEXIMAGE3DPROC qglTexImage3D;
-PFNGLTEXSUBIMAGE3DPROC qglTexSubImage3D;
-#endif
-
-PFNGLCOMBINERPARAMETERFVNVPROC qglCombinerParameterfvNV;
-PFNGLCOMBINERPARAMETERIVNVPROC qglCombinerParameterivNV;
-PFNGLCOMBINERPARAMETERFNVPROC qglCombinerParameterfNV;
-PFNGLCOMBINERPARAMETERINVPROC qglCombinerParameteriNV;
-PFNGLCOMBINERINPUTNVPROC qglCombinerInputNV;
-PFNGLCOMBINEROUTPUTNVPROC qglCombinerOutputNV;
-
-PFNGLFINALCOMBINERINPUTNVPROC qglFinalCombinerInputNV;
-PFNGLGETCOMBINERINPUTPARAMETERFVNVPROC qglGetCombinerInputParameterfvNV;
-PFNGLGETCOMBINERINPUTPARAMETERIVNVPROC qglGetCombinerInputParameterivNV;
-PFNGLGETCOMBINEROUTPUTPARAMETERFVNVPROC qglGetCombinerOutputParameterfvNV;
-PFNGLGETCOMBINEROUTPUTPARAMETERIVNVPROC qglGetCombinerOutputParameterivNV;
-PFNGLGETFINALCOMBINERINPUTPARAMETERFVNVPROC qglGetFinalCombinerInputParameterfvNV;
-PFNGLGETFINALCOMBINERINPUTPARAMETERIVNVPROC qglGetFinalCombinerInputParameterivNV;
-
-PFNGLPROGRAMSTRINGARBPROC qglProgramStringARB;
-PFNGLBINDPROGRAMARBPROC qglBindProgramARB;
-PFNGLDELETEPROGRAMSARBPROC qglDeleteProgramsARB;
-PFNGLGENPROGRAMSARBPROC qglGenProgramsARB;
-PFNGLPROGRAMENVPARAMETER4DARBPROC qglProgramEnvParameter4dARB;
-PFNGLPROGRAMENVPARAMETER4DVARBPROC qglProgramEnvParameter4dvARB;
-PFNGLPROGRAMENVPARAMETER4FARBPROC qglProgramEnvParameter4fARB;
-PFNGLPROGRAMENVPARAMETER4FVARBPROC qglProgramEnvParameter4fvARB;
-PFNGLPROGRAMLOCALPARAMETER4DARBPROC qglProgramLocalParameter4dARB;
-PFNGLPROGRAMLOCALPARAMETER4DVARBPROC qglProgramLocalParameter4dvARB;
-PFNGLPROGRAMLOCALPARAMETER4FARBPROC qglProgramLocalParameter4fARB;
-PFNGLPROGRAMLOCALPARAMETER4FVARBPROC qglProgramLocalParameter4fvARB;
-PFNGLGETPROGRAMENVPARAMETERDVARBPROC qglGetProgramEnvParameterdvARB;
-PFNGLGETPROGRAMENVPARAMETERFVARBPROC qglGetProgramEnvParameterfvARB;
-PFNGLGETPROGRAMLOCALPARAMETERDVARBPROC qglGetProgramLocalParameterdvARB;
-PFNGLGETPROGRAMLOCALPARAMETERFVARBPROC qglGetProgramLocalParameterfvARB;
-PFNGLGETPROGRAMIVARBPROC qglGetProgramivARB;
-PFNGLGETPROGRAMSTRINGARBPROC qglGetProgramStringARB;
-PFNGLISPROGRAMARBPROC qglIsProgramARB;
-
-PFNGLLOCKARRAYSEXTPROC qglLockArraysEXT;
-PFNGLUNLOCKARRAYSEXTPROC qglUnlockArraysEXT;
-
-bool g_bTextureRectangleHack = false;
-
 void RE_SetLightStyle(int style, int color);
 void RE_GetBModelVerts( int bmodelIndex, vec3_t *verts, vec3_t normal );
 
@@ -328,7 +274,7 @@ static void GLW_InitTextureCompression( void )
 	bool newer_tc, old_tc;
 
 	// Check for available tc methods.
-	newer_tc = ri.GL_ExtensionSupported("GL_ARB_texture_compression") && ri.GL_ExtensionSupported("GL_EXT_texture_compression_s3tc");
+	newer_tc = GLAD_GL_EXT_texture_compression_s3tc != 0;
 	old_tc = ri.GL_ExtensionSupported("GL_S3_s3tc");
 
 	if ( old_tc )
@@ -452,274 +398,55 @@ static void GLimp_InitExtensions( void )
 	// Select our tc scheme
 	GLW_InitTextureCompression();
 
-	// GL_EXT_texture_env_add
-	glConfig.textureEnvAddAvailable = qfalse;
-	if ( ri.GL_ExtensionSupported( "GL_EXT_texture_env_add" ) )
+	// GL_EXT_compiled_vertex_array (never promoted; glad leaves the pointers NULL
+	// without it, and the rest of the renderer checks qglLockArraysEXT)
+	if ( GLAD_GL_EXT_compiled_vertex_array && !r_ext_compiled_vertex_array->integer )
 	{
-		if ( r_ext_texture_env_add->integer )
-		{
-			glConfig.textureEnvAddAvailable = qtrue;
-			Com_Printf ("...using GL_EXT_texture_env_add\n" );
-		}
-		else
-		{
-			glConfig.textureEnvAddAvailable = qfalse;
-			Com_Printf ("...ignoring GL_EXT_texture_env_add\n" );
-		}
+		Com_Printf ("...ignoring GL_EXT_compiled_vertex_array\n" );
+		glad_glLockArraysEXT = NULL;
+		glad_glUnlockArraysEXT = NULL;
 	}
-	else
+	else if ( GLAD_GL_EXT_compiled_vertex_array )
 	{
-		Com_Printf ("...GL_EXT_texture_env_add not found\n" );
-	}
-
-	// GL_EXT_texture_filter_anisotropic
-	glConfig.maxTextureFilterAnisotropy = 0;
-	if ( ri.GL_ExtensionSupported( "GL_EXT_texture_filter_anisotropic" ) )
-	{
-		qglGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &glConfig.maxTextureFilterAnisotropy );
-		Com_Printf ("...GL_EXT_texture_filter_anisotropic available\n" );
-
-		if ( r_ext_texture_filter_anisotropic->integer > 1 )
-		{
-			Com_Printf ("...using GL_EXT_texture_filter_anisotropic\n" );
-		}
-		else
-		{
-			Com_Printf ("...ignoring GL_EXT_texture_filter_anisotropic\n" );
-		}
-		ri.Cvar_SetValue( "r_ext_texture_filter_anisotropic_avail", glConfig.maxTextureFilterAnisotropy );
-		if ( r_ext_texture_filter_anisotropic->value > glConfig.maxTextureFilterAnisotropy )
-		{
-			ri.Cvar_SetValue( "r_ext_texture_filter_anisotropic_avail", glConfig.maxTextureFilterAnisotropy );
-		}
-	}
-	else
-	{
-		Com_Printf ("...GL_EXT_texture_filter_anisotropic not found\n" );
-		ri.Cvar_Set( "r_ext_texture_filter_anisotropic_avail", "0" );
-	}
-
-	// GL_EXT_clamp_to_edge
-	glConfig.clampToEdgeAvailable = qtrue;
-	Com_Printf ("...using GL_EXT_texture_edge_clamp\n" );
-
-	// GL_ARB_multitexture
-	qglMultiTexCoord2fARB = NULL;
-	qglActiveTextureARB = NULL;
-	qglClientActiveTextureARB = NULL;
-	if ( ri.GL_ExtensionSupported( "GL_ARB_multitexture" ) )
-	{
-		if ( r_ext_multitexture->integer )
-		{
-			qglMultiTexCoord2fARB = ( PFNGLMULTITEXCOORD2FARBPROC ) ri.GL_GetProcAddress( "glMultiTexCoord2fARB" );
-			qglActiveTextureARB = ( PFNGLACTIVETEXTUREARBPROC ) ri.GL_GetProcAddress( "glActiveTextureARB" );
-			qglClientActiveTextureARB = ( PFNGLCLIENTACTIVETEXTUREARBPROC ) ri.GL_GetProcAddress( "glClientActiveTextureARB" );
-
-			if ( qglActiveTextureARB )
-			{
-				qglGetIntegerv( GL_MAX_TEXTURE_UNITS_ARB, &glConfig.maxActiveTextures );
-
-				if ( glConfig.maxActiveTextures > 1 )
-				{
-					Com_Printf ("...using GL_ARB_multitexture\n" );
-				}
-				else
-				{
-					qglMultiTexCoord2fARB = NULL;
-					qglActiveTextureARB = NULL;
-					qglClientActiveTextureARB = NULL;
-					Com_Printf ("...not using GL_ARB_multitexture, < 2 texture units\n" );
-				}
-			}
-		}
-		else
-		{
-			Com_Printf ("...ignoring GL_ARB_multitexture\n" );
-		}
-	}
-	else
-	{
-		Com_Printf ("...GL_ARB_multitexture not found\n" );
-	}
-
-	// GL_EXT_compiled_vertex_array
-	qglLockArraysEXT = NULL;
-	qglUnlockArraysEXT = NULL;
-	if ( ri.GL_ExtensionSupported( "GL_EXT_compiled_vertex_array" ) )
-	{
-		if ( r_ext_compiled_vertex_array->integer )
-		{
-			Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
-			qglLockArraysEXT = ( PFNGLLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glLockArraysEXT" );
-			qglUnlockArraysEXT = ( PFNGLUNLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glUnlockArraysEXT" );
-			if (!qglLockArraysEXT || !qglUnlockArraysEXT) {
-				Com_Error (ERR_FATAL, "bad getprocaddress");
-			}
-		}
-		else
-		{
-			Com_Printf ("...ignoring GL_EXT_compiled_vertex_array\n" );
-		}
+		Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
 	}
 	else
 	{
 		Com_Printf ("...GL_EXT_compiled_vertex_array not found\n" );
 	}
 
-	bool bNVRegisterCombiners = false;
-	// Register Combiners.
-	if ( ri.GL_ExtensionSupported( "GL_NV_register_combiners" ) )
+	// GL_NV_register_combiners
+	const bool bNVRegisterCombiners = GLAD_GL_NV_register_combiners != 0;
+	if ( !bNVRegisterCombiners )
 	{
-		// NOTE: This extension requires multitexture support (over 2 units).
-		if ( glConfig.maxActiveTextures >= 2 )
-		{
-			bNVRegisterCombiners = true;
-			// Register Combiners function pointer address load.	- AReis
-			// NOTE: VV guys will _definetly_ not be able to use regcoms. Pixel Shaders are just as good though :-)
-			// NOTE: Also, this is an nVidia specific extension (of course), so fragment shaders would serve the same purpose
-			// if we needed some kind of fragment/pixel manipulation support.
-			qglCombinerParameterfvNV = (PFNGLCOMBINERPARAMETERFVNVPROC)ri.GL_GetProcAddress( "glCombinerParameterfvNV" );
-			qglCombinerParameterivNV = (PFNGLCOMBINERPARAMETERIVNVPROC)ri.GL_GetProcAddress( "glCombinerParameterivNV" );
-			qglCombinerParameterfNV = (PFNGLCOMBINERPARAMETERFNVPROC)ri.GL_GetProcAddress( "glCombinerParameterfNV" );
-			qglCombinerParameteriNV = (PFNGLCOMBINERPARAMETERINVPROC)ri.GL_GetProcAddress( "glCombinerParameteriNV" );
-			qglCombinerInputNV = (PFNGLCOMBINERINPUTNVPROC)ri.GL_GetProcAddress( "glCombinerInputNV" );
-			qglCombinerOutputNV = (PFNGLCOMBINEROUTPUTNVPROC)ri.GL_GetProcAddress( "glCombinerOutputNV" );
-			qglFinalCombinerInputNV = (PFNGLFINALCOMBINERINPUTNVPROC)ri.GL_GetProcAddress( "glFinalCombinerInputNV" );
-			qglGetCombinerInputParameterfvNV	= (PFNGLGETCOMBINERINPUTPARAMETERFVNVPROC)ri.GL_GetProcAddress( "glGetCombinerInputParameterfvNV" );
-			qglGetCombinerInputParameterivNV	= (PFNGLGETCOMBINERINPUTPARAMETERIVNVPROC)ri.GL_GetProcAddress( "glGetCombinerInputParameterivNV" );
-			qglGetCombinerOutputParameterfvNV = (PFNGLGETCOMBINEROUTPUTPARAMETERFVNVPROC)ri.GL_GetProcAddress( "glGetCombinerOutputParameterfvNV" );
-			qglGetCombinerOutputParameterivNV = (PFNGLGETCOMBINEROUTPUTPARAMETERIVNVPROC)ri.GL_GetProcAddress( "glGetCombinerOutputParameterivNV" );
-			qglGetFinalCombinerInputParameterfvNV = (PFNGLGETFINALCOMBINERINPUTPARAMETERFVNVPROC)ri.GL_GetProcAddress( "glGetFinalCombinerInputParameterfvNV" );
-			qglGetFinalCombinerInputParameterivNV = (PFNGLGETFINALCOMBINERINPUTPARAMETERIVNVPROC)ri.GL_GetProcAddress( "glGetFinalCombinerInputParameterivNV" );
-
-			// Validate the functions we need.
-			if ( !qglCombinerParameterfvNV || !qglCombinerParameterivNV || !qglCombinerParameterfNV || !qglCombinerParameteriNV || !qglCombinerInputNV ||
-				 !qglCombinerOutputNV || !qglFinalCombinerInputNV || !qglGetCombinerInputParameterfvNV || !qglGetCombinerInputParameterivNV ||
-				 !qglGetCombinerOutputParameterfvNV || !qglGetCombinerOutputParameterivNV || !qglGetFinalCombinerInputParameterfvNV || !qglGetFinalCombinerInputParameterivNV )
-			{
-				bNVRegisterCombiners = false;
-				qglCombinerParameterfvNV = NULL;
-				qglCombinerParameteriNV = NULL;
-				Com_Printf ("...GL_NV_register_combiners failed\n" );
-			}
-		}
-		else
-		{
-			bNVRegisterCombiners = false;
-			Com_Printf ("...ignoring GL_NV_register_combiners\n" );
-		}
-	}
-	else
-	{
-		bNVRegisterCombiners = false;
 		Com_Printf ("...GL_NV_register_combiners not found\n" );
 	}
 
-	// NOTE: Vertex and Fragment Programs are very dependant on each other - this is actually a
-	// good thing! So, just check to see which we support (one or the other) and load the shared
-	// function pointers. ARB rocks!
-
-	// Vertex Programs.
-	bool bARBVertexProgram = false;
-	if ( ri.GL_ExtensionSupported( "GL_ARB_vertex_program" ) )
+	// GL_ARB_vertex_program / GL_ARB_fragment_program
+	const bool bARBVertexProgram = GLAD_GL_ARB_vertex_program != 0;
+	const bool bARBFragmentProgram = GLAD_GL_ARB_fragment_program != 0;
+	if ( !bARBVertexProgram )
 	{
-		bARBVertexProgram = true;
-	}
-	else
-	{
-		bARBVertexProgram = false;
 		Com_Printf ("...GL_ARB_vertex_program not found\n" );
 	}
-
-	// Fragment Programs.
-	bool bARBFragmentProgram = false;
-	if ( ri.GL_ExtensionSupported( "GL_ARB_fragment_program" ) )
+	if ( !bARBFragmentProgram )
 	{
-		bARBFragmentProgram = true;
-	}
-	else
-	{
-		bARBFragmentProgram = false;
 		Com_Printf ("...GL_ARB_fragment_program not found\n" );
 	}
 
-	// If we support one or the other, load the shared function pointers.
-	if ( bARBVertexProgram || bARBFragmentProgram )
-	{
-		qglProgramStringARB					= (PFNGLPROGRAMSTRINGARBPROC)  ri.GL_GetProcAddress("glProgramStringARB");
-		qglBindProgramARB					= (PFNGLBINDPROGRAMARBPROC)    ri.GL_GetProcAddress("glBindProgramARB");
-		qglDeleteProgramsARB				= (PFNGLDELETEPROGRAMSARBPROC) ri.GL_GetProcAddress("glDeleteProgramsARB");
-		qglGenProgramsARB					= (PFNGLGENPROGRAMSARBPROC)    ri.GL_GetProcAddress("glGenProgramsARB");
-		qglProgramEnvParameter4dARB			= (PFNGLPROGRAMENVPARAMETER4DARBPROC)    ri.GL_GetProcAddress("glProgramEnvParameter4dARB");
-		qglProgramEnvParameter4dvARB		= (PFNGLPROGRAMENVPARAMETER4DVARBPROC)   ri.GL_GetProcAddress("glProgramEnvParameter4dvARB");
-		qglProgramEnvParameter4fARB			= (PFNGLPROGRAMENVPARAMETER4FARBPROC)    ri.GL_GetProcAddress("glProgramEnvParameter4fARB");
-		qglProgramEnvParameter4fvARB		= (PFNGLPROGRAMENVPARAMETER4FVARBPROC)   ri.GL_GetProcAddress("glProgramEnvParameter4fvARB");
-		qglProgramLocalParameter4dARB		= (PFNGLPROGRAMLOCALPARAMETER4DARBPROC)  ri.GL_GetProcAddress("glProgramLocalParameter4dARB");
-		qglProgramLocalParameter4dvARB		= (PFNGLPROGRAMLOCALPARAMETER4DVARBPROC) ri.GL_GetProcAddress("glProgramLocalParameter4dvARB");
-		qglProgramLocalParameter4fARB		= (PFNGLPROGRAMLOCALPARAMETER4FARBPROC)  ri.GL_GetProcAddress("glProgramLocalParameter4fARB");
-		qglProgramLocalParameter4fvARB		= (PFNGLPROGRAMLOCALPARAMETER4FVARBPROC) ri.GL_GetProcAddress("glProgramLocalParameter4fvARB");
-		qglGetProgramEnvParameterdvARB		= (PFNGLGETPROGRAMENVPARAMETERDVARBPROC) ri.GL_GetProcAddress("glGetProgramEnvParameterdvARB");
-		qglGetProgramEnvParameterfvARB		= (PFNGLGETPROGRAMENVPARAMETERFVARBPROC) ri.GL_GetProcAddress("glGetProgramEnvParameterfvARB");
-		qglGetProgramLocalParameterdvARB	= (PFNGLGETPROGRAMLOCALPARAMETERDVARBPROC) ri.GL_GetProcAddress("glGetProgramLocalParameterdvARB");
-		qglGetProgramLocalParameterfvARB	= (PFNGLGETPROGRAMLOCALPARAMETERFVARBPROC) ri.GL_GetProcAddress("glGetProgramLocalParameterfvARB");
-		qglGetProgramivARB					= (PFNGLGETPROGRAMIVARBPROC)     ri.GL_GetProcAddress("glGetProgramivARB");
-		qglGetProgramStringARB				= (PFNGLGETPROGRAMSTRINGARBPROC) ri.GL_GetProcAddress("glGetProgramStringARB");
-		qglIsProgramARB						= (PFNGLISPROGRAMARBPROC)        ri.GL_GetProcAddress("glIsProgramARB");
-
-		// Validate the functions we need.
-		if ( !qglProgramStringARB || !qglBindProgramARB || !qglDeleteProgramsARB || !qglGenProgramsARB ||
-			 !qglProgramEnvParameter4dARB || !qglProgramEnvParameter4dvARB || !qglProgramEnvParameter4fARB ||
-             !qglProgramEnvParameter4fvARB || !qglProgramLocalParameter4dARB || !qglProgramLocalParameter4dvARB ||
-             !qglProgramLocalParameter4fARB || !qglProgramLocalParameter4fvARB || !qglGetProgramEnvParameterdvARB ||
-             !qglGetProgramEnvParameterfvARB || !qglGetProgramLocalParameterdvARB || !qglGetProgramLocalParameterfvARB ||
-             !qglGetProgramivARB || !qglGetProgramStringARB || !qglIsProgramARB )
-		{
-			bARBVertexProgram = false;
-			bARBFragmentProgram = false;
-			qglGenProgramsARB = NULL;	//clear ptrs that get checked
-			qglProgramEnvParameter4fARB = NULL;
-			Com_Printf ("...ignoring GL_ARB_vertex_program\n" );
-			Com_Printf ("...ignoring GL_ARB_fragment_program\n" );
-		}
-	}
-
-	// Figure out which texture rectangle extension to use.
-	bool bTexRectSupported = false;
-	if ( Q_stricmpn( glConfig.vendor_string, "ATI Technologies",16 )==0
-		&& Q_stricmpn( glConfig.version_string, "1.3.3",5 )==0
-		&& glConfig.version_string[5] < '9' ) //1.3.34 and 1.3.37 and 1.3.38 are broken for sure, 1.3.39 is not
-	{
-		g_bTextureRectangleHack = true;
-	}
-
-	if ( ri.GL_ExtensionSupported( "GL_NV_texture_rectangle" ) || ri.GL_ExtensionSupported( "GL_EXT_texture_rectangle" ) )
-	{
-		bTexRectSupported = true;
-	}
-
 	// Find out how many general combiners they have.
-	#define GL_MAX_GENERAL_COMBINERS_NV       0x854D
 	GLint iNumGeneralCombiners = 0;
-	if(bNVRegisterCombiners)
+	if ( bNVRegisterCombiners )
 		qglGetIntegerv( GL_MAX_GENERAL_COMBINERS_NV, &iNumGeneralCombiners );
 
 	glConfigExt.doGammaCorrectionWithShaders = qfalse;
-	if ( r_gammaShaders->integer && qglActiveTextureARB && bTexRectSupported && bARBVertexProgram && bARBFragmentProgram )
+	if ( r_gammaShaders->integer && bARBVertexProgram && bARBFragmentProgram )
 	{
-#if !defined(__APPLE__)
-		qglTexImage3D = (PFNGLTEXIMAGE3DPROC)ri.GL_GetProcAddress("glTexImage3D");
-		qglTexSubImage3D = (PFNGLTEXSUBIMAGE3DPROC)ri.GL_GetProcAddress("glTexSubImage3D");
-		if ( qglTexImage3D && qglTexSubImage3D )
-		{
-			glConfigExt.doGammaCorrectionWithShaders = qtrue;
-		}
-#else
 		glConfigExt.doGammaCorrectionWithShaders = qtrue;
-#endif
 	}
 
 	// Only allow dynamic glows/flares if they have the hardware
-	if ( bTexRectSupported && bARBVertexProgram && qglActiveTextureARB && glConfig.maxActiveTextures >= 4 &&
+	if ( bARBVertexProgram && glConfig.maxActiveTextures >= 4 &&
 		( ( bNVRegisterCombiners && iNumGeneralCombiners >= 2 ) || bARBFragmentProgram ) )
 	{
 		g_bDynamicGlowSupported = true;
@@ -731,16 +458,6 @@ static void GLimp_InitExtensions( void )
 		g_bDynamicGlowSupported = false;
 		ri.Cvar_Set( "r_DynamicGlow","0" );
 	}
-
-#if !defined(__APPLE__)
-	qglStencilOpSeparate = (PFNGLSTENCILOPSEPARATEPROC)ri.GL_GetProcAddress("glStencilOpSeparate");
-	if ( qglStencilOpSeparate )
-	{
-		glConfigExt.doStencilShadowsInOneDrawcall = qtrue;
-	}
-#else
-	glConfigExt.doStencilShadowsInOneDrawcall = qtrue;
-#endif
 }
 
 // Truncates the GL extensions string by only allowing up to 'maxExtensions' extensions in the string.
@@ -831,6 +548,16 @@ static void InitOpenGL( void )
 
 		// stubbed or broken drivers may have reported 0...
 		glConfig.maxTextureSize = Q_max(0, glConfig.maxTextureSize);
+
+		// Core in GL 4.6: multitexture, texture_env_add, clamp_to_edge,
+		// texture_rectangle, filter_anisotropic, TexImage3D, StencilOpSeparate.
+		qglGetIntegerv( GL_MAX_TEXTURE_UNITS, &glConfig.maxActiveTextures );
+		glConfig.textureEnvAddAvailable = qtrue;
+		glConfig.clampToEdgeAvailable = qtrue;
+		glConfigExt.doStencilShadowsInOneDrawcall = qtrue;
+
+		qglGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY, &glConfig.maxTextureFilterAnisotropy );
+		ri.Cvar_SetValue( "r_ext_texture_filter_anisotropic_avail", glConfig.maxTextureFilterAnisotropy );
 
 		// initialize extensions
 		GLimp_InitExtensions( );
@@ -1328,15 +1055,12 @@ void GL_SetDefaultState( void )
 
 	qglColor4f (1,1,1,1);
 
-	// initialize downstream texture unit if we're running
-	// in a multitexture environment
-	if ( qglActiveTextureARB ) {
-		GL_SelectTexture( 1 );
-		GL_TextureMode( r_textureMode->string );
-		GL_TexEnv( GL_MODULATE );
-		qglDisable( GL_TEXTURE_2D );
-		GL_SelectTexture( 0 );
-	}
+	// initialize downstream texture unit
+	GL_SelectTexture( 1 );
+	GL_TextureMode( r_textureMode->string );
+	GL_TexEnv( GL_MODULATE );
+	qglDisable( GL_TEXTURE_2D );
+	GL_SelectTexture( 0 );
 
 	qglEnable(GL_TEXTURE_2D);
 	GL_TextureMode( r_textureMode->string );
@@ -1405,7 +1129,6 @@ void R_PrintLongString(const char *string)
 GfxInfo_f
 ================
 */
-extern bool g_bTextureRectangleHack;
 void GfxInfo_f( void )
 {
 	const char *enablestrings[] =
@@ -1440,7 +1163,7 @@ void GfxInfo_f( void )
 	R_PrintLongString( glConfigExt.originalExtensionString );
 	ri.Printf( PRINT_ALL, "\n");
 	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_SIZE: %d\n", glConfig.maxTextureSize );
-	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_UNITS_ARB: %d\n", glConfig.maxActiveTextures );
+	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_UNITS: %d\n", glConfig.maxActiveTextures );
 	ri.Printf( PRINT_ALL, "\nPIXELFORMAT: color(%d-bits) Z(%d-bit) stencil(%d-bits)\n", glConfig.colorBits, glConfig.depthBits, glConfig.stencilBits );
 	ri.Printf( PRINT_ALL, "MODE: %d, %d x %d %s%s hz:",
 				ri.Cvar_VariableIntegerValue("r_mode"),
@@ -1494,9 +1217,7 @@ void GfxInfo_f( void )
 	ri.Printf( PRINT_ALL, "texture bits: %d\n", r_texturebits->integer );
 	if ( r_texturebitslm->integer > 0 )
 		ri.Printf( PRINT_ALL, "lightmap texture bits: %d\n", r_texturebitslm->integer );
-	ri.Printf( PRINT_ALL, "multitexture: %s\n", enablestrings[qglActiveTextureARB != 0] );
 	ri.Printf( PRINT_ALL, "compiled vertex arrays: %s\n", enablestrings[qglLockArraysEXT != 0 ] );
-	ri.Printf( PRINT_ALL, "texenv add: %s\n", enablestrings[glConfig.textureEnvAddAvailable != 0] );
 	ri.Printf( PRINT_ALL, "compressed textures: %s\n", enablestrings[glConfig.textureCompression != TC_NONE] );
 	ri.Printf( PRINT_ALL, "compressed lightmaps: %s\n", enablestrings[(r_ext_compressed_lightmaps->integer != 0 && glConfig.textureCompression != TC_NONE)] );
 	ri.Printf( PRINT_ALL, "texture compression method: %s\n", tc_table[glConfig.textureCompression] );
@@ -1514,7 +1235,6 @@ void GfxInfo_f( void )
 			ri.Printf( PRINT_ALL, "%f)\n", glConfig.maxTextureFilterAnisotropy);
 	}
 	ri.Printf( PRINT_ALL, "Dynamic Glow: %s\n", enablestrings[r_DynamicGlow->integer ? 1 : 0] );
-	if (g_bTextureRectangleHack) ri.Printf( PRINT_ALL, "Dynamic Glow ATI BAD DRIVER HACK %s\n", enablestrings[g_bTextureRectangleHack] );
 
 	if ( r_finish->integer ) {
 		ri.Printf( PRINT_ALL, "Forcing glFinish\n" );
@@ -1528,11 +1248,6 @@ void GfxInfo_f( void )
 	{
 		ri.Printf( PRINT_ALL, "Light Grid size set to (%.2f %.2f %.2f)\n", tr.world->lightGridSize[0], tr.world->lightGridSize[1], tr.world->lightGridSize[2] );
 	}
-}
-
-void R_AtiHackToggle_f(void)
-{
-	g_bTextureRectangleHack = !g_bTextureRectangleHack;
 }
 
 typedef struct consoleCommand_s {
@@ -1549,7 +1264,6 @@ static consoleCommand_t	commands[] = {
 	{ "screenshot_png",		R_ScreenShotPNG_f },
 	{ "screenshot_tga",		R_ScreenShotTGA_f },
 	{ "gfxinfo",			GfxInfo_f },
-	{ "r_atihack",			R_AtiHackToggle_f },
 	{ "r_we",				R_WorldEffect_f },
 	{ "imagecacheinfo",		RE_RegisterImages_Info_f },
 	{ "modellist",			R_Modellist_f },
@@ -1582,9 +1296,7 @@ void R_Register( void )
 	r_ext_compressed_lightmaps			= ri.Cvar_Get( "r_ext_compress_lightmaps",			"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_preferred_tc_method			= ri.Cvar_Get( "r_ext_preferred_tc_method",		"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_gamma_control					= ri.Cvar_Get( "r_ext_gamma_control",				"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
-	r_ext_multitexture					= ri.Cvar_Get( "r_ext_multitexture",				"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_compiled_vertex_array			= ri.Cvar_Get( "r_ext_compiled_vertex_array",		"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
-	r_ext_texture_env_add				= ri.Cvar_Get( "r_ext_texture_env_add",			"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_texture_filter_anisotropic	= ri.Cvar_Get( "r_ext_texture_filter_anisotropic",	"16",						CVAR_ARCHIVE_ND, "" );
 	r_gammaShaders						= ri.Cvar_Get( "r_gammaShaders",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_environmentMapping				= ri.Cvar_Get( "r_environmentMapping",				"1",						CVAR_ARCHIVE_ND, "" );

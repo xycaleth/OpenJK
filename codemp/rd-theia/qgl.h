@@ -291,9 +291,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define qglStencilFunc glStencilFunc
 #define qglStencilMask glStencilMask
 #define qglStencilOp glStencilOp
-#if defined(__APPLE__)
-#define qglStencilOpSeparate glStencilOpSeparate
-#endif
 #define qglTexCoord1d glTexCoord1d
 #define qglTexCoord1dv glTexCoord1dv
 #define qglTexCoord1f glTexCoord1f
@@ -339,18 +336,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define qglTexGeniv glTexGeniv
 #define qglTexImage1D glTexImage1D
 #define qglTexImage2D glTexImage2D
-#if defined(__APPLE__)
-#define qglTexImage3D glTexImage3D
-#endif
 #define qglTexParameterf glTexParameterf
 #define qglTexParameterfv glTexParameterfv
 #define qglTexParameteri glTexParameteri
 #define qglTexParameteriv glTexParameteriv
 #define qglTexSubImage1D glTexSubImage1D
 #define qglTexSubImage2D glTexSubImage2D
-#if defined(__APPLE__)
-#define qglTexSubImage3D glTexSubImage3D
-#endif
 #define qglTranslated glTranslated
 #define qglTranslatef glTranslatef
 #define qglVertex2d glVertex2d
@@ -380,52 +371,45 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define qglVertexPointer glVertexPointer
 #define qglViewport glViewport
 
-#if !defined(__APPLE__)
-extern PFNGLSTENCILOPSEPARATEPROC qglStencilOpSeparate;
-#endif
-
-extern PFNGLACTIVETEXTUREARBPROC qglActiveTextureARB;
-extern PFNGLCLIENTACTIVETEXTUREARBPROC qglClientActiveTextureARB;
-extern PFNGLMULTITEXCOORD2FARBPROC qglMultiTexCoord2fARB;
-#if !defined(__APPLE__)
-extern PFNGLTEXIMAGE3DPROC qglTexImage3D;
-extern PFNGLTEXSUBIMAGE3DPROC qglTexSubImage3D;
-#endif
-
-extern PFNGLCOMBINERPARAMETERFVNVPROC qglCombinerParameterfvNV;
-extern PFNGLCOMBINERPARAMETERIVNVPROC qglCombinerParameterivNV;
-extern PFNGLCOMBINERPARAMETERFNVPROC qglCombinerParameterfNV;
-extern PFNGLCOMBINERPARAMETERINVPROC qglCombinerParameteriNV;
-extern PFNGLCOMBINERINPUTNVPROC qglCombinerInputNV;
-extern PFNGLCOMBINEROUTPUTNVPROC qglCombinerOutputNV;
-
-extern PFNGLFINALCOMBINERINPUTNVPROC qglFinalCombinerInputNV;
-extern PFNGLGETCOMBINERINPUTPARAMETERFVNVPROC qglGetCombinerInputParameterfvNV;
-extern PFNGLGETCOMBINERINPUTPARAMETERIVNVPROC qglGetCombinerInputParameterivNV;
-extern PFNGLGETCOMBINEROUTPUTPARAMETERFVNVPROC qglGetCombinerOutputParameterfvNV;
-extern PFNGLGETCOMBINEROUTPUTPARAMETERIVNVPROC qglGetCombinerOutputParameterivNV;
-extern PFNGLGETFINALCOMBINERINPUTPARAMETERFVNVPROC qglGetFinalCombinerInputParameterfvNV;
-extern PFNGLGETFINALCOMBINERINPUTPARAMETERIVNVPROC qglGetFinalCombinerInputParameterivNV;
-
-extern PFNGLPROGRAMSTRINGARBPROC qglProgramStringARB;
-extern PFNGLBINDPROGRAMARBPROC qglBindProgramARB;
-extern PFNGLDELETEPROGRAMSARBPROC qglDeleteProgramsARB;
-extern PFNGLGENPROGRAMSARBPROC qglGenProgramsARB;
-extern PFNGLPROGRAMENVPARAMETER4DARBPROC qglProgramEnvParameter4dARB;
-extern PFNGLPROGRAMENVPARAMETER4DVARBPROC qglProgramEnvParameter4dvARB;
-extern PFNGLPROGRAMENVPARAMETER4FARBPROC qglProgramEnvParameter4fARB;
-extern PFNGLPROGRAMENVPARAMETER4FVARBPROC qglProgramEnvParameter4fvARB;
-extern PFNGLPROGRAMLOCALPARAMETER4DARBPROC qglProgramLocalParameter4dARB;
-extern PFNGLPROGRAMLOCALPARAMETER4DVARBPROC qglProgramLocalParameter4dvARB;
-extern PFNGLPROGRAMLOCALPARAMETER4FARBPROC qglProgramLocalParameter4fARB;
-extern PFNGLPROGRAMLOCALPARAMETER4FVARBPROC qglProgramLocalParameter4fvARB;
-extern PFNGLGETPROGRAMENVPARAMETERDVARBPROC qglGetProgramEnvParameterdvARB;
-extern PFNGLGETPROGRAMENVPARAMETERFVARBPROC qglGetProgramEnvParameterfvARB;
-extern PFNGLGETPROGRAMLOCALPARAMETERDVARBPROC qglGetProgramLocalParameterdvARB;
-extern PFNGLGETPROGRAMLOCALPARAMETERFVARBPROC qglGetProgramLocalParameterfvARB;
-extern PFNGLGETPROGRAMIVARBPROC qglGetProgramivARB;
-extern PFNGLGETPROGRAMSTRINGARBPROC qglGetProgramStringARB;
-extern PFNGLISPROGRAMARBPROC qglIsProgramARB;
-
-extern PFNGLLOCKARRAYSEXTPROC qglLockArraysEXT;
-extern PFNGLUNLOCKARRAYSEXTPROC qglUnlockArraysEXT;
+// Post-1.1 entry points. glad loads these; extension functions are NULL
+// when the driver lacks the extension (check GLAD_GL_<ext> instead).
+#define qglStencilOpSeparate glStencilOpSeparate
+#define qglActiveTexture glActiveTexture
+#define qglClientActiveTexture glClientActiveTexture
+#define qglMultiTexCoord2f glMultiTexCoord2f
+#define qglTexImage3D glTexImage3D
+#define qglTexSubImage3D glTexSubImage3D
+#define qglCombinerParameterfvNV glCombinerParameterfvNV
+#define qglCombinerParameterivNV glCombinerParameterivNV
+#define qglCombinerParameterfNV glCombinerParameterfNV
+#define qglCombinerParameteriNV glCombinerParameteriNV
+#define qglCombinerInputNV glCombinerInputNV
+#define qglCombinerOutputNV glCombinerOutputNV
+#define qglFinalCombinerInputNV glFinalCombinerInputNV
+#define qglGetCombinerInputParameterfvNV glGetCombinerInputParameterfvNV
+#define qglGetCombinerInputParameterivNV glGetCombinerInputParameterivNV
+#define qglGetCombinerOutputParameterfvNV glGetCombinerOutputParameterfvNV
+#define qglGetCombinerOutputParameterivNV glGetCombinerOutputParameterivNV
+#define qglGetFinalCombinerInputParameterfvNV glGetFinalCombinerInputParameterfvNV
+#define qglGetFinalCombinerInputParameterivNV glGetFinalCombinerInputParameterivNV
+#define qglProgramStringARB glProgramStringARB
+#define qglBindProgramARB glBindProgramARB
+#define qglDeleteProgramsARB glDeleteProgramsARB
+#define qglGenProgramsARB glGenProgramsARB
+#define qglProgramEnvParameter4dARB glProgramEnvParameter4dARB
+#define qglProgramEnvParameter4dvARB glProgramEnvParameter4dvARB
+#define qglProgramEnvParameter4fARB glProgramEnvParameter4fARB
+#define qglProgramEnvParameter4fvARB glProgramEnvParameter4fvARB
+#define qglProgramLocalParameter4dARB glProgramLocalParameter4dARB
+#define qglProgramLocalParameter4dvARB glProgramLocalParameter4dvARB
+#define qglProgramLocalParameter4fARB glProgramLocalParameter4fARB
+#define qglProgramLocalParameter4fvARB glProgramLocalParameter4fvARB
+#define qglGetProgramEnvParameterdvARB glGetProgramEnvParameterdvARB
+#define qglGetProgramEnvParameterfvARB glGetProgramEnvParameterfvARB
+#define qglGetProgramLocalParameterdvARB glGetProgramLocalParameterdvARB
+#define qglGetProgramLocalParameterfvARB glGetProgramLocalParameterfvARB
+#define qglGetProgramivARB glGetProgramivARB
+#define qglGetProgramStringARB glGetProgramStringARB
+#define qglIsProgramARB glIsProgramARB
+#define qglLockArraysEXT glLockArraysEXT
+#define qglUnlockArraysEXT glUnlockArraysEXT

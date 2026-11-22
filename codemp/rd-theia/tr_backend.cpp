@@ -89,31 +89,31 @@ void GL_SelectTexture( int unit )
 
 	if ( unit == 0 )
 	{
-		qglActiveTextureARB( GL_TEXTURE0_ARB );
-		GLimp_LogComment( "glActiveTextureARB( GL_TEXTURE0_ARB )\n" );
-		qglClientActiveTextureARB( GL_TEXTURE0_ARB );
-		GLimp_LogComment( "glClientActiveTextureARB( GL_TEXTURE0_ARB )\n" );
+		qglActiveTexture( GL_TEXTURE0 );
+		GLimp_LogComment( "glActiveTexture( GL_TEXTURE0 )\n" );
+		qglClientActiveTexture( GL_TEXTURE0 );
+		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE0 )\n" );
 	}
 	else if ( unit == 1 )
 	{
-		qglActiveTextureARB( GL_TEXTURE1_ARB );
-		GLimp_LogComment( "glActiveTextureARB( GL_TEXTURE1_ARB )\n" );
-		qglClientActiveTextureARB( GL_TEXTURE1_ARB );
-		GLimp_LogComment( "glClientActiveTextureARB( GL_TEXTURE1_ARB )\n" );
+		qglActiveTexture( GL_TEXTURE1 );
+		GLimp_LogComment( "glActiveTexture( GL_TEXTURE1 )\n" );
+		qglClientActiveTexture( GL_TEXTURE1 );
+		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE1 )\n" );
 	}
 	else if ( unit == 2 )
 	{
-		qglActiveTextureARB( GL_TEXTURE2_ARB );
-		GLimp_LogComment( "glActiveTextureARB( GL_TEXTURE2_ARB )\n" );
-		qglClientActiveTextureARB( GL_TEXTURE2_ARB );
-		GLimp_LogComment( "glClientActiveTextureARB( GL_TEXTURE2_ARB )\n" );
+		qglActiveTexture( GL_TEXTURE2 );
+		GLimp_LogComment( "glActiveTexture( GL_TEXTURE2 )\n" );
+		qglClientActiveTexture( GL_TEXTURE2 );
+		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE2 )\n" );
 	}
 	else if ( unit == 3 )
 	{
-		qglActiveTextureARB( GL_TEXTURE3_ARB );
-		GLimp_LogComment( "glActiveTextureARB( GL_TEXTURE3_ARB )\n" );
-		qglClientActiveTextureARB( GL_TEXTURE3_ARB );
-		GLimp_LogComment( "glClientActiveTextureARB( GL_TEXTURE3_ARB )\n" );
+		qglActiveTexture( GL_TEXTURE3 );
+		GLimp_LogComment( "glActiveTexture( GL_TEXTURE3 )\n" );
+		qglClientActiveTexture( GL_TEXTURE3 );
+		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE3 )\n" );
 	}
 	else {
 		Com_Error( ERR_DROP, "GL_SelectTexture: unit = %i", unit );
@@ -1641,10 +1641,10 @@ const void	*RB_DrawSurfs( const void *data ) {
 	{
 		// Copy the normal scene to texture.
 		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE_ARB, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-		qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+		qglEnable( GL_TEXTURE_RECTANGLE );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
+		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		qglDisable( GL_TEXTURE_RECTANGLE );
 		qglEnable( GL_TEXTURE_2D );
 
 		// Just clear colors, but leave the depth buffer intact so we can 'share' it.
@@ -1660,10 +1660,10 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 		// Copy the glow scene to texture.
 		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.screenGlow );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE_ARB, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-		qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+		qglEnable( GL_TEXTURE_RECTANGLE );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
+		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		qglDisable( GL_TEXTURE_RECTANGLE );
 		qglEnable( GL_TEXTURE_2D );
 
 		// Resize the viewport to the blur texture size.
@@ -1678,10 +1678,10 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 		// Copy the finished glow scene back to texture.
 		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.blurImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE_ARB, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
-		qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+		qglEnable( GL_TEXTURE_RECTANGLE );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
+		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+		qglDisable( GL_TEXTURE_RECTANGLE );
 		qglEnable( GL_TEXTURE_2D );
 
 		// Set the viewport back to normal.
@@ -1829,10 +1829,10 @@ static void RB_GammaCorrectRender()
 	RB_SetGL2D();
 
 	// All this fixed-function texture type enabling/disabling is ludicrous :(
-	qglEnable(GL_TEXTURE_RECTANGLE_ARB);
+	qglEnable(GL_TEXTURE_RECTANGLE);
 	GL_SelectTexture(0);
-	qglBindTexture(GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage);
-	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE_ARB, 0, GL_RGBA, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
+	qglBindTexture(GL_TEXTURE_RECTANGLE, tr.sceneImage);
+	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE, 0, GL_RGBA, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
 
 	qglEnable(GL_TEXTURE_3D);
 	GL_SelectTexture(1);
@@ -2050,10 +2050,6 @@ void EndPixelShader()
 	qglDisable( g_uiCurrentPixelShaderType );
 }
 
-// Hack variable for deciding which kind of texture rectangle thing to do (for some
-// reason it acts different on radeon! It's against the spec!).
-extern bool g_bTextureRectangleHack;
-
 static inline void RB_BlurGlowTexture()
 {
 	qglDisable (GL_CLIP_PLANE0);
@@ -2109,22 +2105,22 @@ static inline void RB_BlurGlowTexture()
 
 	GLuint uiTex = tr.screenGlow;
 
-	qglActiveTextureARB( GL_TEXTURE3_ARB );
-	qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-	qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
+	qglActiveTexture( GL_TEXTURE3 );
+	qglEnable( GL_TEXTURE_RECTANGLE );
+	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 
-	qglActiveTextureARB( GL_TEXTURE2_ARB );
-	qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-	qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
+	qglActiveTexture( GL_TEXTURE2 );
+	qglEnable( GL_TEXTURE_RECTANGLE );
+	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 
-	qglActiveTextureARB( GL_TEXTURE1_ARB );
-	qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-	qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
+	qglActiveTexture( GL_TEXTURE1 );
+	qglEnable( GL_TEXTURE_RECTANGLE );
+	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 
-	qglActiveTextureARB(GL_TEXTURE0_ARB );
+	qglActiveTexture(GL_TEXTURE0 );
 	qglDisable( GL_TEXTURE_2D );
-	qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-	qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
+	qglEnable( GL_TEXTURE_RECTANGLE );
+	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 
 	/////////////////////////////////////////////////////////
 	// Draw the blur passes (each pass blurs it more, increasing the blur radius ).
@@ -2144,54 +2140,49 @@ static inline void RB_BlurGlowTexture()
 		// After first pass put the tex coords to the viewport size.
 		if ( iNumBlurPasses == 1 )
 		{
-			// OK, very weird, but dependent on which texture rectangle extension we're using, the
-			// texture either needs to be always texure correct or view correct...
-			if ( !g_bTextureRectangleHack )
-			{
-				iTexWidth = backEnd.viewParms.viewportWidth;
-				iTexHeight = backEnd.viewParms.viewportHeight;
-			}
+			iTexWidth = backEnd.viewParms.viewportWidth;
+			iTexHeight = backEnd.viewParms.viewportHeight;
 
 			uiTex = tr.blurImage;
-			qglActiveTextureARB( GL_TEXTURE3_ARB );
+			qglActiveTexture( GL_TEXTURE3 );
 			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-			qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
-			qglActiveTextureARB( GL_TEXTURE2_ARB );
+			qglEnable( GL_TEXTURE_RECTANGLE );
+			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
+			qglActiveTexture( GL_TEXTURE2 );
 			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-			qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
-			qglActiveTextureARB( GL_TEXTURE1_ARB );
+			qglEnable( GL_TEXTURE_RECTANGLE );
+			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
+			qglActiveTexture( GL_TEXTURE1 );
 			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-			qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
-			qglActiveTextureARB(GL_TEXTURE0_ARB );
+			qglEnable( GL_TEXTURE_RECTANGLE );
+			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
+			qglActiveTexture(GL_TEXTURE0 );
 			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-			qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
+			qglEnable( GL_TEXTURE_RECTANGLE );
+			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 
 			// Copy the current image over.
-			qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, uiTex );
-			qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE_ARB, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
+			qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 		}
 
 		// Draw the fullscreen quad.
 		qglBegin( GL_QUADS );
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, 0, iTexHeight );
+			qglMultiTexCoord2f( GL_TEXTURE0, 0, iTexHeight );
 			qglVertex2f( 0, 0 );
 
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, 0, 0 );
+			qglMultiTexCoord2f( GL_TEXTURE0, 0, 0 );
 			qglVertex2f( 0, backEnd.viewParms.viewportHeight );
 
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, iTexWidth, 0 );
+			qglMultiTexCoord2f( GL_TEXTURE0, iTexWidth, 0 );
 			qglVertex2f( backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, iTexWidth, iTexHeight );
+			qglMultiTexCoord2f( GL_TEXTURE0, iTexWidth, iTexHeight );
 			qglVertex2f( backEnd.viewParms.viewportWidth, 0 );
 		qglEnd();
 
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.blurImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE_ARB, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
+		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 
 		// Increase the texel offsets.
 		// NOTE: This is possibly the most important input to the effect. Even by using an exponential function I've been able to
@@ -2203,17 +2194,17 @@ static inline void RB_BlurGlowTexture()
 	}
 
 	// Disable multi-texturing.
-	qglActiveTextureARB( GL_TEXTURE3_ARB );
-	qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+	qglActiveTexture( GL_TEXTURE3 );
+	qglDisable( GL_TEXTURE_RECTANGLE );
 
-	qglActiveTextureARB( GL_TEXTURE2_ARB );
-	qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+	qglActiveTexture( GL_TEXTURE2 );
+	qglDisable( GL_TEXTURE_RECTANGLE );
 
-	qglActiveTextureARB( GL_TEXTURE1_ARB );
-	qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+	qglActiveTexture( GL_TEXTURE1 );
+	qglDisable( GL_TEXTURE_RECTANGLE );
 
-	qglActiveTextureARB(GL_TEXTURE0_ARB );
-	qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+	qglActiveTexture(GL_TEXTURE0 );
+	qglDisable( GL_TEXTURE_RECTANGLE );
 	qglEnable( GL_TEXTURE_2D );
 
 	qglDisable( GL_VERTEX_PROGRAM_ARB );
@@ -2249,13 +2240,13 @@ static inline void RB_DrawGlowOverlay()
 	GL_State(0);
 
 	qglDisable( GL_TEXTURE_2D );
-	qglEnable( GL_TEXTURE_RECTANGLE_ARB );
+	qglEnable( GL_TEXTURE_RECTANGLE );
 
 	// For debug purposes.
 	if ( r_DynamicGlow->integer != 2 )
 	{
 		// Render the normal scene texture.
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
 		qglBegin(GL_QUADS);
 			qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
 			qglTexCoord2f( 0, glConfig.vidHeight );
@@ -2285,7 +2276,7 @@ static inline void RB_DrawGlowOverlay()
 	qglEnable( GL_BLEND );
 
 	// Now additively render the glow texture.
-	qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.blurImage );
+	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
 	qglBegin(GL_QUADS);
 		qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
 		qglTexCoord2f( 0, r_DynamicGlowHeight->integer );
@@ -2301,7 +2292,7 @@ static inline void RB_DrawGlowOverlay()
 		qglVertex2f( glConfig.vidWidth, 0 );
 	qglEnd();
 
-	qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+	qglDisable( GL_TEXTURE_RECTANGLE );
 	qglEnable( GL_TEXTURE_2D );
 	qglBlendFunc( GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR );
 	qglDisable( GL_BLEND );
@@ -2311,50 +2302,50 @@ static inline void RB_DrawGlowOverlay()
 /*	else
 	{
 		int iTexWidth = glConfig.vidWidth, iTexHeight = glConfig.vidHeight;
-		if ( GL_TEXTURE_RECTANGLE_ARB == GL_TEXTURE_RECTANGLE_NV )
+		if ( GL_TEXTURE_RECTANGLE == GL_TEXTURE_RECTANGLE )
 		{
 			iTexWidth = r_DynamicGlowWidth->integer;
 			iTexHeight = r_DynamicGlowHeight->integer;
 		}
 
-		qglActiveTextureARB( GL_TEXTURE1_ARB );
+		qglActiveTexture( GL_TEXTURE1 );
 		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.screenGlow );
+		qglEnable( GL_TEXTURE_RECTANGLE );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
 		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD );
 
-		qglActiveTextureARB(GL_TEXTURE0_ARB );
+		qglActiveTexture(GL_TEXTURE0 );
 		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE_ARB );
-		qglBindTexture( GL_TEXTURE_RECTANGLE_ARB, tr.sceneImage );
+		qglEnable( GL_TEXTURE_RECTANGLE );
+		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
 		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL );
 
 		qglBegin(GL_QUADS);
 			qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-			qglMultiTexCoord2fARB( GL_TEXTURE1_ARB, 0, iTexHeight );
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, 0, glConfig.vidHeight );
+			qglMultiTexCoord2f( GL_TEXTURE1, 0, iTexHeight );
+			qglMultiTexCoord2f( GL_TEXTURE0, 0, glConfig.vidHeight );
 			qglVertex2f( 0, 0 );
 
-			qglMultiTexCoord2fARB( GL_TEXTURE1_ARB, 0, 0 );
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, 0, 0 );
+			qglMultiTexCoord2f( GL_TEXTURE1, 0, 0 );
+			qglMultiTexCoord2f( GL_TEXTURE0, 0, 0 );
 			qglVertex2f( 0, glConfig.vidHeight );
 
-			qglMultiTexCoord2fARB( GL_TEXTURE1_ARB, iTexWidth, 0 );
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, glConfig.vidWidth, 0 );
+			qglMultiTexCoord2f( GL_TEXTURE1, iTexWidth, 0 );
+			qglMultiTexCoord2f( GL_TEXTURE0, glConfig.vidWidth, 0 );
 			qglVertex2f( glConfig.vidWidth, glConfig.vidHeight );
 
-			qglMultiTexCoord2fARB( GL_TEXTURE1_ARB, iTexWidth, iTexHeight );
-			qglMultiTexCoord2fARB( GL_TEXTURE0_ARB, glConfig.vidWidth, glConfig.vidHeight );
+			qglMultiTexCoord2f( GL_TEXTURE1, iTexWidth, iTexHeight );
+			qglMultiTexCoord2f( GL_TEXTURE0, glConfig.vidWidth, glConfig.vidHeight );
 			qglVertex2f( glConfig.vidWidth, 0 );
 		qglEnd();
 
-		qglActiveTextureARB( GL_TEXTURE1_ARB );
+		qglActiveTexture( GL_TEXTURE1 );
 		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
-		qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+		qglDisable( GL_TEXTURE_RECTANGLE );
 
-		qglActiveTextureARB(GL_TEXTURE0_ARB );
+		qglActiveTexture(GL_TEXTURE0 );
 		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
-		qglDisable( GL_TEXTURE_RECTANGLE_ARB );
+		qglDisable( GL_TEXTURE_RECTANGLE );
 		qglEnable( GL_TEXTURE_2D );
 	}*/
 
