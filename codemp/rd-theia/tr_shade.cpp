@@ -393,8 +393,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 	float	oldTexCoordsArray[SHADER_MAX_VERTEXES][2];
 	float	vertCoordsArray[SHADER_MAX_VERTEXES][4];
 	unsigned int		colorArray[SHADER_MAX_VERTEXES];
-	glIndex_t	hitIndexes[SHADER_MAX_INDEXES];
-	int		numIndexes;
+	int		numVertexes;
 	float	radius;
 	int		fogging;
 	shaderStage_t *dStage;
@@ -472,7 +471,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		floatColor[2] = dl->color[2] * 255.0f;
 
 		// build a list of triangles that need light
-		numIndexes = 0;
+		numVertexes = 0;
 		for ( i = 0 ; i < tess.numIndexes ; i += 3 )
 		{
 			int		a, b, c;
@@ -509,9 +508,9 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			fac = 0.5f/sqrtf(radius*radius - fac*fac);
 
 			// save the verts
-			VectorCopy(posa,vertCoordsArray[numIndexes]);
-			VectorCopy(posb,vertCoordsArray[numIndexes+1]);
-			VectorCopy(posc,vertCoordsArray[numIndexes+2]);
+			VectorCopy(posa,vertCoordsArray[numVertexes]);
+			VectorCopy(posb,vertCoordsArray[numVertexes+1]);
+			VectorCopy(posc,vertCoordsArray[numVertexes+2]);
 
 			// now we need e1 and e2 to be an orthonormal basis
 			if (DotProduct(e1,e1) > DotProduct(e2,e2))
@@ -528,21 +527,21 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			VectorScale(e2,fac,e2);
 
 			VectorSubtract( posa, origin,dist);
-			texCoordsArray[numIndexes][0]=DotProduct(dist,e1)+0.5f;
-			texCoordsArray[numIndexes][1]=DotProduct(dist,e2)+0.5f;
+			texCoordsArray[numVertexes][0]=DotProduct(dist,e1)+0.5f;
+			texCoordsArray[numVertexes][1]=DotProduct(dist,e2)+0.5f;
 
 			VectorSubtract( posb, origin,dist);
-			texCoordsArray[numIndexes+1][0]=DotProduct(dist,e1)+0.5f;
-			texCoordsArray[numIndexes+1][1]=DotProduct(dist,e2)+0.5f;
+			texCoordsArray[numVertexes+1][0]=DotProduct(dist,e1)+0.5f;
+			texCoordsArray[numVertexes+1][1]=DotProduct(dist,e2)+0.5f;
 
 			VectorSubtract( posc, origin,dist);
-			texCoordsArray[numIndexes+2][0]=DotProduct(dist,e1)+0.5f;
-			texCoordsArray[numIndexes+2][1]=DotProduct(dist,e2)+0.5f;
+			texCoordsArray[numVertexes+2][0]=DotProduct(dist,e1)+0.5f;
+			texCoordsArray[numVertexes+2][1]=DotProduct(dist,e2)+0.5f;
 
-			if ((texCoordsArray[numIndexes][0] < 0.0f && texCoordsArray[numIndexes+1][0] < 0.0f && texCoordsArray[numIndexes+2][0] < 0.0f) ||
-				(texCoordsArray[numIndexes][0] > 1.0f && texCoordsArray[numIndexes+1][0] > 1.0f && texCoordsArray[numIndexes+2][0] > 1.0f) ||
-				(texCoordsArray[numIndexes][1] < 0.0f && texCoordsArray[numIndexes+1][1] < 0.0f && texCoordsArray[numIndexes+2][1] < 0.0f) ||
-				(texCoordsArray[numIndexes][1] > 1.0f && texCoordsArray[numIndexes+1][1] > 1.0f && texCoordsArray[numIndexes+2][1] > 1.0f) )
+			if ((texCoordsArray[numVertexes][0] < 0.0f && texCoordsArray[numVertexes+1][0] < 0.0f && texCoordsArray[numVertexes+2][0] < 0.0f) ||
+				(texCoordsArray[numVertexes][0] > 1.0f && texCoordsArray[numVertexes+1][0] > 1.0f && texCoordsArray[numVertexes+2][0] > 1.0f) ||
+				(texCoordsArray[numVertexes][1] < 0.0f && texCoordsArray[numVertexes+1][1] < 0.0f && texCoordsArray[numVertexes+2][1] < 0.0f) ||
+				(texCoordsArray[numVertexes][1] > 1.0f && texCoordsArray[numVertexes+1][1] > 1.0f && texCoordsArray[numVertexes+2][1] > 1.0f) )
 			{
 				continue; // didn't end up hitting this tri
 			}
@@ -554,12 +553,12 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			oldTexCoordsArray[numIndexes+2][0]=tess.svars.texcoords[0][c][0];
 			oldTexCoordsArray[numIndexes+2][1]=tess.svars.texcoords[0][c][1];
 			*/
-			oldTexCoordsArray[numIndexes][0]=tess.texCoords[a][0][0];
-			oldTexCoordsArray[numIndexes][1]=tess.texCoords[a][0][1];
-			oldTexCoordsArray[numIndexes+1][0]=tess.texCoords[b][0][0];
-			oldTexCoordsArray[numIndexes+1][1]=tess.texCoords[b][0][1];
-			oldTexCoordsArray[numIndexes+2][0]=tess.texCoords[c][0][0];
-			oldTexCoordsArray[numIndexes+2][1]=tess.texCoords[c][0][1];
+			oldTexCoordsArray[numVertexes][0]=tess.texCoords[a][0][0];
+			oldTexCoordsArray[numVertexes][1]=tess.texCoords[a][0][1];
+			oldTexCoordsArray[numVertexes+1][0]=tess.texCoords[b][0][0];
+			oldTexCoordsArray[numVertexes+1][1]=tess.texCoords[b][0][1];
+			oldTexCoordsArray[numVertexes+2][0]=tess.texCoords[c][0][0];
+			oldTexCoordsArray[numVertexes+2][1]=tess.texCoords[c][0][1];
 
 			colorTemp[0] = Q_ftol(floatColor[0] * modulate);
 			colorTemp[1] = Q_ftol(floatColor[1] * modulate);
@@ -567,22 +566,19 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			colorTemp[3] = 255;
 
 			byteAlias_t *ba = (byteAlias_t *)&colorTemp;
-			colorArray[numIndexes + 0] = ba->ui;
-			colorArray[numIndexes + 1] = ba->ui;
-			colorArray[numIndexes + 2] = ba->ui;
+			colorArray[numVertexes + 0] = ba->ui;
+			colorArray[numVertexes + 1] = ba->ui;
+			colorArray[numVertexes + 2] = ba->ui;
 
-			hitIndexes[numIndexes] = numIndexes;
-			hitIndexes[numIndexes+1] = numIndexes+1;
-			hitIndexes[numIndexes+2] = numIndexes+2;
-			numIndexes += 3;
+			numVertexes += 3;
 
-			if (numIndexes>=SHADER_MAX_VERTEXES-3)
+			if (numVertexes>=SHADER_MAX_VERTEXES-3)
 			{
 				break; // we are out of space, so we are done :)
 			}
 		}
 
-		if ( !numIndexes ) {
+		if ( !numVertexes ) {
 			continue;
 		}
 
@@ -625,12 +621,8 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 
 		needResetVerts = true;
 
-		gpuAlloc_t indexBuffer = R_RingAlloc(numIndexes * sizeof(hitIndexes[0]), 16);
-		Com_Memcpy(indexBuffer.ptr, hitIndexes, numIndexes * sizeof(hitIndexes[0]));
-
-		// For some reason numIndexes is used to keep track of the number of vertices
-		gpuAlloc_t vertCoordsBuffer = R_RingAlloc(numIndexes * sizeof(vertCoordsArray[0]), 16);
-		Com_Memcpy(vertCoordsBuffer.ptr, vertCoordsArray, numIndexes * sizeof(vertCoordsArray[0]));
+		gpuAlloc_t vertCoordsBuffer = R_RingAlloc(numVertexes * sizeof(vertCoordsArray[0]), 16);
+		Com_Memcpy(vertCoordsBuffer.ptr, vertCoordsArray, numVertexes * sizeof(vertCoordsArray[0]));
 		qglVertexPointer (3, GL_FLOAT, 16, BUFFER_OFFSET(vertCoordsBuffer.offset));	// padded for SIMD
 
 		if (dStage)
@@ -638,8 +630,8 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			GL_SelectTexture( 0 );
 			GL_State(0);
 
-			gpuAlloc_t oldTexCoordsBuffer = R_RingAlloc(numIndexes * sizeof(oldTexCoordsArray[0]), 16);
-			Com_Memcpy(oldTexCoordsBuffer.ptr, oldTexCoordsArray, numIndexes * sizeof(oldTexCoordsArray[0]));
+			gpuAlloc_t oldTexCoordsBuffer = R_RingAlloc(numVertexes * sizeof(oldTexCoordsArray[0]), 16);
+			Com_Memcpy(oldTexCoordsBuffer.ptr, oldTexCoordsArray, numVertexes * sizeof(oldTexCoordsArray[0]));
 			qglTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(oldTexCoordsBuffer.offset));
 
 			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods && dStage->bundle[0].tcGen != TCGEN_ENVIRONMENT_MAPPED && dStage->bundle[0].tcGen != TCGEN_FOG)
@@ -656,12 +648,12 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
 			qglEnableClientState( GL_COLOR_ARRAY );
 
-			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numIndexes * sizeof(texCoordsArray[0]), 16);
-			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numIndexes * sizeof(texCoordsArray[0]));
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numVertexes * sizeof(texCoordsArray[0]), 16);
+			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numVertexes * sizeof(texCoordsArray[0]));
 			qglTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
 
-			gpuAlloc_t colorBuffer = R_RingAlloc(numIndexes * sizeof(colorArray[0]), 16);
-			Com_Memcpy(colorBuffer.ptr, colorArray, numIndexes * sizeof(colorArray[0]));
+			gpuAlloc_t colorBuffer = R_RingAlloc(numVertexes * sizeof(colorArray[0]), 16);
+			Com_Memcpy(colorBuffer.ptr, colorArray, numVertexes * sizeof(colorArray[0]));
 			qglColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset));
 
 			GL_Bind( tr.dlightImage );
@@ -669,7 +661,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 
 			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
 
-			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
 
 			qglDisable( GL_TEXTURE_2D );
 			GL_SelectTexture(0);
@@ -679,12 +671,12 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
 			qglEnableClientState( GL_COLOR_ARRAY );
 
-			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numIndexes * sizeof(texCoordsArray[0]), 16);
-			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numIndexes * sizeof(texCoordsArray[0]));
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(numVertexes * sizeof(texCoordsArray[0]), 16);
+			Com_Memcpy(texCoordsBuffer.ptr, texCoordsArray, numVertexes * sizeof(texCoordsArray[0]));
 			qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset) );
 
-			gpuAlloc_t colorBuffer = R_RingAlloc(numIndexes * sizeof(colorArray[0]), 16);
-			Com_Memcpy(colorBuffer.ptr, colorArray, numIndexes * sizeof(colorArray[0]));
+			gpuAlloc_t colorBuffer = R_RingAlloc(numVertexes * sizeof(colorArray[0]), 16);
+			Com_Memcpy(colorBuffer.ptr, colorArray, numVertexes * sizeof(colorArray[0]));
 			qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorBuffer.offset) );
 
 			GL_Bind( tr.dlightImage );
@@ -697,7 +689,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 				GL_State( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
 			}
 
-			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
 		}
 
 		if (fogging)
@@ -705,8 +697,8 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			qglEnable(GL_FOG);
 		}
 
-		backEnd.pc.c_totalIndexes += numIndexes;
-		backEnd.pc.c_dlightIndexes += numIndexes;
+		backEnd.pc.c_totalIndexes += numVertexes;
+		backEnd.pc.c_dlightIndexes += numVertexes;
 	}
 
 	if (needResetVerts)
