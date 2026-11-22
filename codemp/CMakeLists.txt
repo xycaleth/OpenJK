@@ -43,6 +43,11 @@ if(BuildMPRdVanilla)
 	add_subdirectory("${MPDir}/rd-vanilla")
 endif(BuildMPRdVanilla)
 
+#	 Add Theia JKA Renderer Project
+if(BuildMPRdTheia)
+	add_subdirectory("${MPDir}/rd-theia")
+endif(BuildMPRdTheia)
+
 #	Add rend2 JKA Renderer Project
 if(BuildMPRend2)
 	add_subdirectory("${MPDir}/rd-rend2")
