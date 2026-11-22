@@ -100,7 +100,6 @@ cvar_t	*r_ext_compressed_textures;
 cvar_t	*r_ext_compressed_lightmaps;
 cvar_t	*r_ext_preferred_tc_method;
 cvar_t	*r_ext_gamma_control;
-cvar_t	*r_ext_compiled_vertex_array;
 cvar_t	*r_ext_texture_filter_anisotropic;
 cvar_t	*r_gammaShaders;
 
@@ -399,23 +398,6 @@ static void GLimp_InitExtensions( void )
 
 	// Select our tc scheme
 	GLW_InitTextureCompression();
-
-	// GL_EXT_compiled_vertex_array (never promoted; glad leaves the pointers NULL
-	// without it, and the rest of the renderer checks qglLockArraysEXT)
-	if ( GLAD_GL_EXT_compiled_vertex_array && !r_ext_compiled_vertex_array->integer )
-	{
-		Com_Printf ("...ignoring GL_EXT_compiled_vertex_array\n" );
-		glad_glLockArraysEXT = NULL;
-		glad_glUnlockArraysEXT = NULL;
-	}
-	else if ( GLAD_GL_EXT_compiled_vertex_array )
-	{
-		Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
-	}
-	else
-	{
-		Com_Printf ("...GL_EXT_compiled_vertex_array not found\n" );
-	}
 
 	// GL_NV_register_combiners
 	const bool bNVRegisterCombiners = GLAD_GL_NV_register_combiners != 0;
@@ -1275,7 +1257,6 @@ void GfxInfo_f( void )
 	ri.Printf( PRINT_ALL, "texture bits: %d\n", r_texturebits->integer );
 	if ( r_texturebitslm->integer > 0 )
 		ri.Printf( PRINT_ALL, "lightmap texture bits: %d\n", r_texturebitslm->integer );
-	ri.Printf( PRINT_ALL, "compiled vertex arrays: %s\n", enablestrings[qglLockArraysEXT != 0 ] );
 	ri.Printf( PRINT_ALL, "compressed textures: %s\n", enablestrings[glConfig.textureCompression != TC_NONE] );
 	ri.Printf( PRINT_ALL, "compressed lightmaps: %s\n", enablestrings[(r_ext_compressed_lightmaps->integer != 0 && glConfig.textureCompression != TC_NONE)] );
 	ri.Printf( PRINT_ALL, "texture compression method: %s\n", tc_table[glConfig.textureCompression] );
@@ -1350,7 +1331,6 @@ void R_Register( void )
 	r_ext_compressed_lightmaps			= ri.Cvar_Get( "r_ext_compress_lightmaps",			"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_preferred_tc_method			= ri.Cvar_Get( "r_ext_preferred_tc_method",		"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_gamma_control					= ri.Cvar_Get( "r_ext_gamma_control",				"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
-	r_ext_compiled_vertex_array			= ri.Cvar_Get( "r_ext_compiled_vertex_array",		"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_texture_filter_anisotropic	= ri.Cvar_Get( "r_ext_texture_filter_anisotropic",	"16",						CVAR_ARCHIVE_ND, "" );
 	r_gammaShaders						= ri.Cvar_Get( "r_gammaShaders",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ringBufferMbPerFrame			= ri.Cvar_Get( "r_ringBufferMbPerFrame",			"32",						CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of streamed vertex and index data per frame" );

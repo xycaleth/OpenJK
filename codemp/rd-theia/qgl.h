@@ -411,5 +411,3 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define qglGetProgramivARB glGetProgramivARB
 #define qglGetProgramStringARB glGetProgramStringARB
 #define qglIsProgramARB glIsProgramARB
-#define qglLockArraysEXT glLockArraysEXT
-#define qglUnlockArraysEXT glUnlockArraysEXT

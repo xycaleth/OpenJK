@@ -104,23 +104,24 @@ void CQuickSpriteSystem::Flush(void)
 	GL_State(mGLStateBits);
 
 	//
-	// set arrays and lock
+	// set buffers
 	//
-	qglTexCoordPointer( 2, GL_FLOAT, 0, mTextureCoords );
 	qglEnableClientState( GL_TEXTURE_COORD_ARRAY);
-
 	qglEnableClientState( GL_COLOR_ARRAY);
-	qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, mColors );
 
-	qglVertexPointer (3, GL_FLOAT, 16, mVerts);
+	gpuAlloc_t texCoordsBuffer = R_RingAlloc(mNextVert * sizeof(mTextureCoords[0]), 16);
+	Com_Memcpy(texCoordsBuffer.ptr, mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
+	qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
 
-	if ( qglLockArraysEXT )
-	{
-		qglLockArraysEXT(0, mNextVert);
-		GLimp_LogComment( "glLockArraysEXT\n" );
-	}
+	gpuAlloc_t colorsBuffer = R_RingAlloc(mNextVert * sizeof(mColors[0]), 16);
+	Com_Memcpy(colorsBuffer.ptr, mColors, mNextVert * sizeof(mColors[0]));
+	qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorsBuffer.offset));
 
-	qglDrawArrays(GL_QUADS, 0, mNextVert);
+	gpuAlloc_t positionsBuffer = R_RingAlloc(mNextVert * sizeof(mVerts[0]), 16);
+	Com_Memcpy(positionsBuffer.ptr, mVerts, mNextVert * sizeof(mVerts[0]));
+	qglVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
+
+	glDrawArrays(GL_QUADS, 0, mNextVert);
 
 	backEnd.pc.c_vertexes += mNextVert;
 	backEnd.pc.c_indexes += mNextVert;
@@ -140,27 +141,17 @@ void CQuickSpriteSystem::Flush(void)
 		//
 		// set arrays and lock
 		//
-		qglTexCoordPointer( 2, GL_FLOAT, 0, mFogTextureCoords);
-//		qglEnableClientState( GL_TEXTURE_COORD_ARRAY);	// Done above
+		gpuAlloc_t fogTexCoordsBuffer = R_RingAlloc(mNextVert * sizeof(mFogTextureCoords[0]), 16);
+		Com_Memcpy(fogTexCoordsBuffer.ptr, mFogTextureCoords, mNextVert * sizeof(mFogTextureCoords[0]));
+		qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(fogTexCoordsBuffer.offset));
 
 		qglDisableClientState( GL_COLOR_ARRAY );
 		qglColor4ubv((GLubyte *)&fog->colorInt);
-
-//		qglVertexPointer (3, GL_FLOAT, 16, mVerts);	// Done above
 
 		qglDrawArrays(GL_QUADS, 0, mNextVert);
 
 		// Second pass from fog
 		backEnd.pc.c_totalIndexes += mNextVert;
-	}
-
-	//
-	// unlock arrays
-	//
-	if (qglUnlockArraysEXT)
-	{
-		qglUnlockArraysEXT();
-		GLimp_LogComment( "glUnlockArraysEXT\n" );
 	}
 
 	mNextVert=0;

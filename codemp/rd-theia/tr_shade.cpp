@@ -1833,9 +1833,6 @@ void RB_StageIteratorGeneric( void )
 		qglDisable( GL_POLYGON_OFFSET_FILL );
 	}
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-
 	// Now check for surfacesprites.
 	if (r_surfaceSprites->integer)
 	{
@@ -1847,6 +1844,9 @@ void RB_StageIteratorGeneric( void )
 			}
 		}
 	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	//don't disable the hardware fog til after we do surface sprites
 	if (r_drawfog->value == 2 &&
