@@ -1920,6 +1920,8 @@ const void	*RB_SwapBuffers( const void *data ) {
 
     ri.WIN_Present(&window);
 
+	R_RingEndFrame();
+
 	backEnd.projection2D = qfalse;
 
 	return (const void *)(cmd + 1);

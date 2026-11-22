@@ -1104,9 +1104,24 @@ struct gpuGlobals_t
 	GLuint	ringBuffer;				// RING_BUFFER_FRAMES regions, vertex and index data
 	byte	*ringBufferData;		// persistently mapped, write-only: never read from it
 	size_t	ringBufferRegionSize;	// bytes per region (one frame)
+
+	int     ringBufferFrame;        // current frame index
+	size_t  ringBufferHead;
+	GLsync  ringBufferSyncs[RING_BUFFER_FRAMES];
 };
 
-extern gpuGlobals_t gpu;
+struct gpuAlloc_t
+{
+	byte    *ptr;		// write here, in order, never read
+	size_t  offset;		// bytes from the start of gpu.ringBuffer
+};
+
+// Allocate size bytes from the current frame's ring buffer region.
+gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
+
+// Fence the region written this frame and move to the next one, waiting for
+// the GPU to finish with it. Call once per frame, after the last draw.
+void R_RingEndFrame();
 
 struct glconfigExt_t
 {
@@ -1130,7 +1145,7 @@ extern glconfig_t	glConfig;		// outside of TR since it shouldn't be cleared duri
 extern glconfigExt_t glConfigExt;
 extern glstate_t	glState;		// outside of TR since it shouldn't be cleared during ref re-init
 extern window_t		window;
-
+extern gpuGlobals_t gpu;
 
 //
 // cvars

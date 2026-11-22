@@ -518,8 +518,40 @@ static void R_CreateRingBuffer()
 	glVertexArrayElementBuffer(gpu.globalVao, gpu.ringBuffer);
 }
 
-// Create objects that live as long as the GL context. Call only when a new
-// context has been created.
+gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
+{
+	assert(alignAsPowerOfTwo != 0 && (alignAsPowerOfTwo & (alignAsPowerOfTwo - 1)) == 0);
+
+	const size_t head = (gpu.ringBufferHead + alignAsPowerOfTwo - 1) & ~(alignAsPowerOfTwo - 1);
+	if (head + size > gpu.ringBufferRegionSize)
+	{
+		Com_Error(ERR_FATAL, "Ring buffer overflow: %zu + %zu > %zu bytes (raise r_ringBufferMbPerFrame)\n",
+			head, size, gpu.ringBufferRegionSize);
+	}
+	gpu.ringBufferHead = head + size;
+
+	const size_t offset = gpu.ringBufferFrame * gpu.ringBufferRegionSize + head;
+	return { gpu.ringBufferData + offset, offset };
+}
+
+void R_RingEndFrame()
+{
+	// Signalled when the GPU has finished with everything written this frame.
+	gpu.ringBufferSyncs[gpu.ringBufferFrame] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+
+	gpu.ringBufferFrame = (gpu.ringBufferFrame + 1) % RING_BUFFER_FRAMES;
+	gpu.ringBufferHead = 0;
+
+	// The next region was last written RING_BUFFER_FRAMES - 1 frames ago.
+	GLsync &sync = gpu.ringBufferSyncs[gpu.ringBufferFrame];
+	if (sync != nullptr)
+	{
+		while (glClientWaitSync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000) == GL_TIMEOUT_EXPIRED);
+		glDeleteSync(sync);
+		sync = nullptr;
+	}
+}
+
 static void R_InitGPUResources()
 {
 	glCreateVertexArrays(1, &gpu.globalVao);
@@ -528,7 +560,11 @@ static void R_InitGPUResources()
 
 static void R_ShutdownGPUResources()
 {
-	// Deleting a mapped buffer unmaps it.
+	for (GLsync sync : gpu.ringBufferSyncs)
+	{
+		glDeleteSync(sync);
+	}
+
 	glDeleteBuffers(1, &gpu.ringBuffer);
 	glDeleteVertexArrays(1, &gpu.globalVao);
 	gpu = {};
