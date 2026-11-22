@@ -443,15 +443,6 @@ to actually render the visible surfaces for this view
 void RB_BeginDrawingView (void) {
 	int clearBits = GL_DEPTH_BUFFER_BIT;
 
-	// sync with gl if needed
-	if ( r_finish->integer == 1 && !glState.finishCalled ) {
-		qglFinish ();
-		glState.finishCalled = qtrue;
-	}
-	if ( r_finish->integer == 0 ) {
-		glState.finishCalled = qtrue;
-	}
-
 	// we will need to change the projection matrix before drawing
 	// 2D images again
 	backEnd.projection2D = qfalse;
@@ -1229,9 +1220,6 @@ void RE_StretchRaw (int x, int y, int w, int h, int cols, int rows, const byte *
 		RB_EndSurface();
 	}
 
-	// we definately want to sync every frame for the cinematics
-	qglFinish();
-
 	start = end = 0;
 	if ( r_speeds->integer ) {
 		start = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
@@ -1656,8 +1644,6 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
 		g_bRenderGlowingObjects = false;
 
-		qglFinish();
-
 		// Copy the glow scene to texture.
 		qglDisable( GL_TEXTURE_2D );
 		qglEnable( GL_TEXTURE_RECTANGLE );
@@ -1782,8 +1768,6 @@ void RB_ShowImages( void ) {
 
 	qglClear( GL_COLOR_BUFFER_BIT );
 
-	qglFinish();
-
 //	start = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
 
 
@@ -1815,8 +1799,6 @@ void RB_ShowImages( void ) {
 		qglEnd();
 		i++;
 	}
-
-	qglFinish();
 
 //	end = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
 //	ri.Printf( PRINT_ALL, "%i msec to draw all images\n", end - start );
@@ -1910,10 +1892,6 @@ const void	*RB_SwapBuffers( const void *data ) {
 
 		backEnd.pc.c_overDraw += sum;
 		Hunk_FreeTempMemory( stencilReadback );
-	}
-
-    if ( !glState.finishCalled ) {
-        qglFinish();
 	}
 
     GLimp_LogComment( "***************** RB_SwapBuffers *****************\n\n\n" );
