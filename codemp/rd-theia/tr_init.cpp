@@ -45,6 +45,10 @@ cvar_t	*r_detailTextures;
 
 cvar_t	*r_znear;
 
+cvar_t	*r_ringBufferMbPerFrame;
+
+gpuGlobals_t gpu;
+
 cvar_t	*r_skipBackEnd;
 
 cvar_t	*r_measureOverdraw;
@@ -489,6 +493,47 @@ static const char *TruncateGLExtensionsString (const char *extensionsString, int
 	return truncatedExtensions;
 }
 
+static void R_CreateRingBuffer()
+{
+	gpu.ringBufferRegionSize = (size_t)r_ringBufferMbPerFrame->integer * 1024 * 1024;
+	const size_t totalSize = gpu.ringBufferRegionSize * RING_BUFFER_FRAMES;
+
+	GLint64 maxBlockSize = 0;
+	glGetInteger64v(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxBlockSize);
+	if ((GLint64)totalSize > maxBlockSize)
+	{
+		Com_Error(ERR_FATAL, "r_ringBufferMbPerFrame %d needs %zu bytes, but GL_MAX_SHADER_STORAGE_BLOCK_SIZE is %lld\n",
+			r_ringBufferMbPerFrame->integer, totalSize, (long long)maxBlockSize);
+	}
+
+	const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+	glCreateBuffers(1, &gpu.ringBuffer);
+	glNamedBufferStorage(gpu.ringBuffer, totalSize, NULL, flags);
+	gpu.ringBufferData = (byte *)glMapNamedBufferRange(gpu.ringBuffer, 0, totalSize, flags);
+	if (gpu.ringBufferData == nullptr)
+	{
+		Com_Error(ERR_FATAL, "Failed to map %zu byte ring buffer\n", totalSize);
+	}
+
+	glVertexArrayElementBuffer(gpu.globalVao, gpu.ringBuffer);
+}
+
+// Create objects that live as long as the GL context. Call only when a new
+// context has been created.
+static void R_InitGPUResources()
+{
+	glCreateVertexArrays(1, &gpu.globalVao);
+	R_CreateRingBuffer();
+}
+
+static void R_ShutdownGPUResources()
+{
+	// Deleting a mapped buffer unmaps it.
+	glDeleteBuffers(1, &gpu.ringBuffer);
+	glDeleteVertexArrays(1, &gpu.globalVao);
+	gpu = {};
+}
+
 /*
 ** InitOpenGL
 **
@@ -562,7 +607,7 @@ static void InitOpenGL( void )
 		// initialize extensions
 		GLimp_InitExtensions( );
 
-		glCreateVertexArrays(1, &tr.globalVao);
+		R_InitGPUResources();
 
 		// set default state
 		GL_SetDefaultState();
@@ -1087,7 +1132,7 @@ void GL_SetDefaultState( void )
 	qglDisable( GL_CULL_FACE );
 	qglDisable( GL_BLEND );
 
-	//glBindVertexArray(tr.globalVao);
+	//glBindVertexArray(gpu.globalVao);
 }
 
 /*
@@ -1303,6 +1348,8 @@ void R_Register( void )
 	r_ext_compiled_vertex_array			= ri.Cvar_Get( "r_ext_compiled_vertex_array",		"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_texture_filter_anisotropic	= ri.Cvar_Get( "r_ext_texture_filter_anisotropic",	"16",						CVAR_ARCHIVE_ND, "" );
 	r_gammaShaders						= ri.Cvar_Get( "r_gammaShaders",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
+	r_ringBufferMbPerFrame			= ri.Cvar_Get( "r_ringBufferMbPerFrame",			"32",						CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of streamed vertex and index data per frame" );
+	ri.Cvar_CheckRange( r_ringBufferMbPerFrame, 1, 1024, qtrue );
 	r_environmentMapping				= ri.Cvar_Get( "r_environmentMapping",				"1",						CVAR_ARCHIVE_ND, "" );
 	r_DynamicGlow						= ri.Cvar_Get( "r_DynamicGlow",					"0",						CVAR_ARCHIVE_ND, "" );
 	r_DynamicGlowPasses					= ri.Cvar_Get( "r_DynamicGlowPasses",				"5",						CVAR_ARCHIVE_ND, "" );
@@ -1614,7 +1661,7 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 
 	// shut down platform specific OpenGL stuff
 	if ( destroyWindow ) {
-		glDeleteVertexArrays( 1, &tr.globalVao);
+		R_ShutdownGPUResources();
 		ri.WIN_Shutdown();
 	}
 

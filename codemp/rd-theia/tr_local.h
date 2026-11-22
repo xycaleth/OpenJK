@@ -1090,9 +1090,23 @@ typedef struct trGlobals_s {
 
 	float					rangedFog;
 	float					distanceCull;
-
-	GLuint					globalVao;
 } trGlobals_t;
+
+// GPU objects that live as long as the GL context. Kept out of trGlobals_t
+// because R_Init clears tr on every renderer restart, while the context
+// survives restarts that don't destroy the window.
+#define RING_BUFFER_FRAMES 3
+
+struct gpuGlobals_t
+{
+	GLuint	globalVao;
+
+	GLuint	ringBuffer;				// RING_BUFFER_FRAMES regions, vertex and index data
+	byte	*ringBufferData;		// persistently mapped, write-only: never read from it
+	size_t	ringBufferRegionSize;	// bytes per region (one frame)
+};
+
+extern gpuGlobals_t gpu;
 
 struct glconfigExt_t
 {
@@ -1125,6 +1139,8 @@ extern cvar_t	*r_ignore;				// used for debugging anything
 extern cvar_t	*r_verbose;				// used for verbose debug spew
 
 extern cvar_t	*r_znear;				// near Z clip plane
+
+extern cvar_t	*r_ringBufferMbPerFrame;	// MB of streamed vertex/index data per frame
 
 extern cvar_t	*r_stencilbits;			// number of desired stencil bits
 extern cvar_t	*r_depthbits;			// number of desired depth bits
