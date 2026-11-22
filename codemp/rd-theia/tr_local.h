@@ -1090,6 +1090,8 @@ typedef struct trGlobals_s {
 
 	float					rangedFog;
 	float					distanceCull;
+
+	GLuint					globalVao;
 } trGlobals_t;
 
 struct glconfigExt_t

@@ -562,6 +562,9 @@ static void InitOpenGL( void )
 		// initialize extensions
 		GLimp_InitExtensions( );
 
+		glCreateVertexArrays(1, &tr.globalVao);
+		glBindVertexArray(tr.globalVao);
+
 		// set default state
 		GL_SetDefaultState();
 		R_Splash();	//get something on screen asap
@@ -1610,6 +1613,7 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 
 	// shut down platform specific OpenGL stuff
 	if ( destroyWindow ) {
+		glDeleteVertexArrays( 1, &tr.globalVao);
 		ri.WIN_Shutdown();
 	}
 
