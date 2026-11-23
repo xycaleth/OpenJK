@@ -156,21 +156,30 @@ Draws vertex normals for debugging
 ================
 */
 static void DrawNormals (shaderCommands_t *input) {
-	int		i;
-	vec3_t	temp;
-
 	GL_Bind( tr.whiteImage );
+
+	glDisableClientState(GL_COLOR_ARRAY);
 	qglColor3f (1,1,1);
 	qglDepthRange( 0, 0 );	// never occluded
 	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
 
-	qglBegin (GL_LINES);
-	for (i = 0 ; i < input->numVertexes ; i++) {
-		qglVertex3fv (input->xyz[i]);
-		VectorMA (input->xyz[i], 2, input->normal[i], temp);
-		qglVertex3fv (temp);
+	gpuAlloc_t pb = R_RingAlloc(tess.numVertexes * 2 * sizeof(tess.xyz[0]), 16);
+
+	vec4_t *positions = (vec4_t *)pb.ptr;
+	for (int i = 0 ; i < input->numVertexes ; i++) {
+		VectorCopy(input->xyz[i], positions[i * 2]);
+		VectorMA (input->xyz[i], 2, input->normal[i], positions[i * 2 + 1]);
 	}
-	qglEnd ();
+
+	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+
+	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
+
+	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -1826,8 +1835,7 @@ void RB_EndSurface( void ) {
 		DrawTris (input);
 	}
 	if ( r_shownormals->integer ) {
-		// THEIA: Disable for now
-		//DrawNormals (input);
+		DrawNormals (input);
 	}
 	// clear shader so we can tell we don't have any unclosed surfaces
 	tess.numIndexes = 0;
