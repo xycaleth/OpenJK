@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 
 #include <algorithm>
+#include <csignal>
 #include "../rd-common/tr_common.h"
 #include "tr_WorldEffects.h"
 #include "qcommon/MiniHeap.h"
@@ -46,6 +47,7 @@ cvar_t	*r_detailTextures;
 cvar_t	*r_znear;
 
 cvar_t	*r_ringBufferMbPerFrame;
+cvar_t	*r_debugContext;
 
 gpuGlobals_t gpu;
 
@@ -496,6 +498,99 @@ static void R_CreateRingBuffer()
 	}
 
 	glVertexArrayElementBuffer(gpu.globalVao, gpu.ringBuffer);
+	glObjectLabel(GL_BUFFER, gpu.ringBuffer, -1, "ring buffer");
+}
+
+static const char *R_GLDebugSourceName(GLenum source)
+{
+	switch (source)
+	{
+	case GL_DEBUG_SOURCE_API:				return "api";
+	case GL_DEBUG_SOURCE_WINDOW_SYSTEM:		return "window system";
+	case GL_DEBUG_SOURCE_SHADER_COMPILER:	return "shader compiler";
+	case GL_DEBUG_SOURCE_THIRD_PARTY:		return "third party";
+	case GL_DEBUG_SOURCE_APPLICATION:		return "application";
+	default:								return "other";
+	}
+}
+
+static const char *R_GLDebugTypeName(GLenum type)
+{
+	switch (type)
+	{
+	case GL_DEBUG_TYPE_ERROR:				return "error";
+	case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR:	return "deprecated";
+	case GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR:	return "undefined behavior";
+	case GL_DEBUG_TYPE_PORTABILITY:			return "portability";
+	case GL_DEBUG_TYPE_PERFORMANCE:			return "performance";
+	case GL_DEBUG_TYPE_MARKER:				return "marker";
+	default:								return "other";
+	}
+}
+
+static const char *R_GLDebugSeverityName(GLenum severity)
+{
+	switch (severity)
+	{
+	case GL_DEBUG_SEVERITY_HIGH:	return "high";
+	case GL_DEBUG_SEVERITY_MEDIUM:	return "medium";
+	case GL_DEBUG_SEVERITY_LOW:		return "low";
+	default:						return "notification";
+	}
+}
+
+static void GLAD_API_PTR R_GLDebugCallback(
+	GLenum source,
+	GLenum type,
+	GLuint id,
+	GLenum severity,
+	GLsizei length,
+	const GLchar *message,
+	const void *userParam)
+{
+	const char *color = (type == GL_DEBUG_TYPE_ERROR || severity == GL_DEBUG_SEVERITY_HIGH) ? S_COLOR_RED : S_COLOR_YELLOW;
+	Com_Printf(
+		"%sGL %s (%s, %s, id %u): %s\n",
+		color,
+		R_GLDebugTypeName(type),
+		R_GLDebugSourceName(source),
+		R_GLDebugSeverityName(severity),
+		id,
+		message);
+
+	if (type == GL_DEBUG_TYPE_ERROR && r_debugContext->integer >= 2)
+	{
+		// Output is synchronous, so the debugger stops in the offending GL call's stack.
+#if defined(_MSC_VER)
+		__debugbreak();
+#else
+		raise(SIGTRAP);
+#endif
+	}
+}
+
+static void R_InitGLDebug()
+{
+	GLint flags = 0;
+	glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
+	if (!(flags & GL_CONTEXT_FLAG_DEBUG_BIT))
+	{
+		if (r_debugContext->integer)
+		{
+			Com_Printf(S_COLOR_YELLOW "r_debugContext: driver didn't give us a debug context\n");
+		}
+		return;
+	}
+
+	// Synchronous, so messages arrive on the render thread inside the call that caused them.
+	// Com_Printf isn't thread-safe, and the stack is useful when breaking.
+	glEnable(GL_DEBUG_OUTPUT);
+	glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+	glDebugMessageCallback(R_GLDebugCallback, nullptr);
+
+	glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DEBUG_SEVERITY_NOTIFICATION, 0, nullptr, GL_FALSE);
+
+	Com_Printf("GL debug output enabled%s\n", r_debugContext->integer >= 2 ? ", breaking on errors" : "");
 }
 
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
@@ -534,7 +629,10 @@ void R_RingEndFrame()
 
 static void R_InitGPUResources()
 {
+	R_InitGLDebug();
+
 	glCreateVertexArrays(1, &gpu.globalVao);
+	glObjectLabel(GL_VERTEX_ARRAY, gpu.globalVao, -1, "global vao");
 	R_CreateRingBuffer();
 }
 
@@ -578,6 +676,8 @@ static void InitOpenGL( void )
 		windowDesc.gl.majorVersion = 4;
 		windowDesc.gl.minorVersion = 6;
 		windowDesc.gl.profile = GLPROFILE_COMPATIBILITY;
+		if ( r_debugContext->integer )
+			windowDesc.gl.contextFlags = GLCONTEXT_DEBUG;
 		memset(&glConfig, 0, sizeof(glConfig));
 		memset(&glConfigExt, 0, sizeof(glConfigExt));
 
@@ -1335,6 +1435,8 @@ void R_Register( void )
 	r_gammaShaders						= ri.Cvar_Get( "r_gammaShaders",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ringBufferMbPerFrame			= ri.Cvar_Get( "r_ringBufferMbPerFrame",			"32",						CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of streamed vertex and index data per frame" );
 	ri.Cvar_CheckRange( r_ringBufferMbPerFrame, 1, 1024, qtrue );
+	r_debugContext					= ri.Cvar_Get( "r_debugContext",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "1: GL debug context, log driver errors and warnings. 2: also break into the debugger on errors" );
+	ri.Cvar_CheckRange( r_debugContext, 0, 2, qtrue );
 	r_environmentMapping				= ri.Cvar_Get( "r_environmentMapping",				"1",						CVAR_ARCHIVE_ND, "" );
 	r_DynamicGlow						= ri.Cvar_Get( "r_DynamicGlow",					"0",						CVAR_ARCHIVE_ND, "" );
 	r_DynamicGlowPasses					= ri.Cvar_Get( "r_DynamicGlowPasses",				"5",						CVAR_ARCHIVE_ND, "" );

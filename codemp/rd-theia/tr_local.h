@@ -1110,6 +1110,16 @@ struct gpuGlobals_t
 	GLsync  ringBufferSyncs[RING_BUFFER_FRAMES];
 };
 
+// Debug groups show up as nested markers in RenderDoc and Nsight.
+// Cheap enough to leave on: no-ops for the driver unless a tool is attached.
+struct RB_DebugGroup
+{
+	explicit RB_DebugGroup(const char *name) { glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, -1, name); }
+	~RB_DebugGroup() { glPopDebugGroup(); }
+	RB_DebugGroup(const RB_DebugGroup &) = delete;
+	RB_DebugGroup &operator=(const RB_DebugGroup &) = delete;
+};
+
 struct gpuAlloc_t
 {
 	byte    *ptr;		// write here, in order, never read
@@ -1156,6 +1166,7 @@ extern cvar_t	*r_verbose;				// used for verbose debug spew
 extern cvar_t	*r_znear;				// near Z clip plane
 
 extern cvar_t	*r_ringBufferMbPerFrame;	// MB of streamed vertex/index data per frame
+extern cvar_t	*r_debugContext;			// 1: debug context + message log, 2: also break on errors
 
 extern cvar_t	*r_stencilbits;			// number of desired stencil bits
 extern cvar_t	*r_depthbits;			// number of desired depth bits

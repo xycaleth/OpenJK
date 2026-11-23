@@ -1627,6 +1627,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 	// Render dynamic glowing/flaring objects.
 	if ( !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) && g_bDynamicGlowSupported && r_DynamicGlow->integer )
 	{
+		RB_DebugGroup group( "dynamic glow" );
+
 		// Copy the normal scene to texture.
 		qglDisable( GL_TEXTURE_2D );
 		qglEnable( GL_TEXTURE_RECTANGLE );
@@ -1866,6 +1868,7 @@ const void	*RB_SwapBuffers( const void *data ) {
 
 	if ( glConfigExt.doGammaCorrectionWithShaders )
 	{
+		RB_DebugGroup group( "gamma correction" );
 		RB_GammaCorrectRender();
 	}
 
@@ -1953,24 +1956,32 @@ void RB_ExecuteRenderCommands( const void *data ) {
 		case RC_ROTATE_PIC2:
 			data = RB_RotatePic2( data );
 			break;
-		case RC_DRAW_SURFS:
+		case RC_DRAW_SURFS: {
+			RB_DebugGroup group( "draw surfs" );
 			data = RB_DrawSurfs( data );
 			break;
+		}
 		case RC_DRAW_BUFFER:
 			data = RB_DrawBuffer( data );
 			break;
-		case RC_SWAP_BUFFERS:
+		case RC_SWAP_BUFFERS: {
+			RB_DebugGroup group( "swap buffers" );
 			data = RB_SwapBuffers( data );
 			break;
+		}
 		case RC_VIDEOFRAME:
 			data = RB_TakeVideoFrameCmd( data );
 			break;
-		case RC_WORLD_EFFECTS:
+		case RC_WORLD_EFFECTS: {
+			RB_DebugGroup group( "world effects" );
 			data = RB_WorldEffects( data );
 			break;
-		case RC_AUTO_MAP:
-			data = R_DrawWireframeAutomap(data);
+		}
+		case RC_AUTO_MAP: {
+			RB_DebugGroup group( "automap" );
+			data = R_DrawWireframeAutomap( data );
 			break;
+		}
 		case RC_END_OF_LIST:
 		default:
 			// stop rendering
