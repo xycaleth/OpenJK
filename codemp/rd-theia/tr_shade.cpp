@@ -129,9 +129,20 @@ static void DrawTris (shaderCommands_t *input) {
 	qglDisableClientState (GL_COLOR_ARRAY);
 	qglDisableClientState (GL_TEXTURE_COORD_ARRAY);
 
-	qglVertexPointer (3, GL_FLOAT, 16, input->xyz);	// padded for SIMD
+	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 
-	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, input->indexes);
+	gpuAlloc_t pb = R_RingAlloc(tess.numVertexes * sizeof(tess.xyz[0]), 16);
+	Com_Memcpy(pb.ptr, tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
+	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
+
+	gpuAlloc_t ib = R_RingAlloc(tess.numIndexes * sizeof(tess.indexes[0]), 16);
+	Com_Memcpy(ib.ptr, tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
+
+	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -1812,8 +1823,7 @@ void RB_EndSurface( void ) {
 	// draw debugging stuff
 	//
 	if ( r_showtris->integer ) {
-		// THEIA: Disable for now
-		//DrawTris (input);
+		DrawTris (input);
 	}
 	if ( r_shownormals->integer ) {
 		// THEIA: Disable for now
