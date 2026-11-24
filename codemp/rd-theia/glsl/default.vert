@@ -1,5 +1,7 @@
 #version 460 compatibility
 
+#include "common.glsl"
+
 layout(location = 0) out vec2 out_TexCoord0;
 layout(location = 1) out vec2 out_TexCoord1;
 layout(location = 2) out vec4 out_Color;
@@ -12,7 +14,8 @@ void main()
 	gl_ClipVertex = eyePos;
 	gl_FogFragCoord = abs(eyePos.z);
 
-	out_Color = gl_Color;
-	out_TexCoord0 = (gl_TextureMatrix[0] * gl_MultiTexCoord0).st;
-	out_TexCoord1 = (gl_TextureMatrix[1] * gl_MultiTexCoord1).st;
+	uint v = uint(gl_VertexID);
+	out_Color = UnpackColor(dwords[u_ColorOffset + v]);
+	out_TexCoord0 = LoadVec2(u_TexCoord0Offset, v);
+	out_TexCoord1 = LoadVec2(u_TexCoord1Offset, v);
 }

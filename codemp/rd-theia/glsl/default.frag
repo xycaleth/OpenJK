@@ -2,12 +2,6 @@
 
 #include "common.glsl"
 
-layout(std430, binding = 0) readonly buffer DrawParams
-{
-	uint u_MultitextureEnv;
-	uint pad0[3];
-};
-
 layout(binding = 0) uniform sampler2D u_texture0;
 layout(binding = 1) uniform sampler2D u_texture1;
 

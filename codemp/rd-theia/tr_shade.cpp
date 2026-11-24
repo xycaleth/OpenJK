@@ -47,6 +47,23 @@ SURFACE SHADERS
 =============================================================
 */
 
+struct drawParams_t
+{
+	uint32_t multitextureEnv;
+	uint32_t texCoord0BufferOffset;
+	uint32_t texCoord1BufferOffset;
+	uint32_t colorBufferOffset;
+};
+
+static size_t RB_UploadColors()
+{
+	const size_t size = tess.numVertexes * sizeof(tess.svars.colors[0]);
+	gpuAlloc_t colorsBuffer = R_RingAlloc(size, 16);
+	Com_Memcpy(colorsBuffer.ptr, tess.svars.colors, size);
+
+	return colorsBuffer.offset;
+}
+
 /*
 =================
 R_BindAnimatedImage
@@ -247,28 +264,26 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 	// base
 	//
 	GL_SelectTexture( 0 );
-	glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
 	R_BindAnimatedImage( &pStage->bundle[0] );
 
 	//
 	// lightmap/secondary pass
 	//
 	GL_SelectTexture( 1 );
-	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-	glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset + texCoordsSize));
-
 	R_BindAnimatedImage( &pStage->bundle[1] );
 
-	gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(uint32_t), gpu.ssboAlignment);
-	*(uint32_t *)drawParamsBuffer.ptr = r_lightmap->integer ? GL_REPLACE : tess.shader->multitextureEnv;
-	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(uint32_t));
+	const size_t colorBufferOffset = RB_UploadColors();
+
+	gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(drawParams_t), gpu.ssboAlignment);
+	*(drawParams_t *)drawParamsBuffer.ptr = {
+		.multitextureEnv = r_lightmap->integer ? (uint32_t)GL_REPLACE : tess.shader->multitextureEnv,
+		.texCoord0BufferOffset = (uint32_t)texCoordsBuffer.offset / 4,
+		.texCoord1BufferOffset = (uint32_t)(texCoordsBuffer.offset + texCoordsSize) / 4,
+		.colorBufferOffset = (uint32_t)colorBufferOffset / 4,
+	};
+	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(drawParams_t));
 
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
-
-	//
-	// disable texturing on TEXTURE1, then select TEXTURE0
-	//
-	//qglDisableClientState( GL_TEXTURE_COORD_ARRAY );
 
 	GL_SelectTexture( 0 );
 }
@@ -1408,14 +1423,6 @@ static void ComputeTexCoords( shaderStage_t *pStage ) {
 	}
 }
 
-static void RB_UploadColors()
-{
-	const size_t size = tess.numVertexes * sizeof(tess.svars.colors[0]);
-	gpuAlloc_t colorsBuffer = R_RingAlloc(size, 16);
-	Com_Memcpy(colorsBuffer.ptr, tess.svars.colors, size);
-	glColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorsBuffer.offset));
-}
-
 void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 {
 	int	i;
@@ -1573,21 +1580,11 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
-			RB_UploadColors();
 			DrawMultitextured( input, stage, indexBuffer );
 		}
 		else
 		{
 			static bool lStencilled = false;
-			
-			const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
-			gpuAlloc_t texCoordsBuffer = R_RingAlloc(texCoordsSize, 16);
-			Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
-			glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
-
-			gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(uint32_t), gpu.ssboAlignment);
-			*(uint32_t *)drawParamsBuffer.ptr = 0;
-			glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(uint32_t));
 
 			//
 			// set state
@@ -1637,7 +1634,21 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 				GL_State( stateBits );
 			}
 
-			RB_UploadColors();
+			const size_t colorBufferOffset = RB_UploadColors();
+			
+			const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
+			gpuAlloc_t texCoordsBuffer = R_RingAlloc(texCoordsSize, 16);
+			Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
+
+			gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(drawParams_t), gpu.ssboAlignment);
+			*(drawParams_t *)drawParamsBuffer.ptr = {
+				.multitextureEnv = 0,
+				.texCoord0BufferOffset = (uint32_t)texCoordsBuffer.offset / 4,
+				.texCoord1BufferOffset = 0,
+				.colorBufferOffset = (uint32_t)colorBufferOffset / 4,
+			};
+
+			glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(drawParams_t));
 
 			//
 			// draw
@@ -1686,6 +1697,7 @@ void RB_StageIteratorGeneric( void )
 
 	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	gpuAlloc_t pb = R_RingAlloc(tess.numVertexes * sizeof(tess.xyz[0]), 16);
 	Com_Memcpy(pb.ptr, tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
@@ -1705,9 +1717,6 @@ void RB_StageIteratorGeneric( void )
 		qglEnable( GL_POLYGON_OFFSET_FILL );
 		qglPolygonOffset( r_offsetFactor->value, r_offsetUnits->value );
 	}
-
-	glEnableClientState(GL_COLOR_ARRAY);
-	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
 	//
 	// call shader function
