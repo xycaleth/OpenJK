@@ -268,119 +268,6 @@ void R_Splash()
 }
 
 /*
-** GLW_CheckForExtension
-
-  Cannot use strstr directly to differentiate between (for eg) reg_combiners and reg_combiners2
-*/
-
-static void GLW_InitTextureCompression( void )
-{
-	bool newer_tc, old_tc;
-
-	// Check for available tc methods.
-	newer_tc = GLAD_GL_EXT_texture_compression_s3tc != 0;
-	old_tc = ri.GL_ExtensionSupported("GL_S3_s3tc");
-
-	if ( old_tc )
-	{
-		Com_Printf ("...GL_S3_s3tc available\n" );
-	}
-
-	if ( newer_tc )
-	{
-		Com_Printf ("...GL_EXT_texture_compression_s3tc available\n" );
-	}
-
-	if ( !r_ext_compressed_textures->value )
-	{
-		// Compressed textures are off
-		glConfig.textureCompression = TC_NONE;
-		Com_Printf ("...ignoring texture compression\n" );
-	}
-	else if ( !old_tc && !newer_tc )
-	{
-		// Requesting texture compression, but no method found
-		glConfig.textureCompression = TC_NONE;
-		Com_Printf ("...no supported texture compression method found\n" );
-		Com_Printf (".....ignoring texture compression\n" );
-	}
-	else
-	{
-		// some form of supported texture compression is avaiable, so see if the user has a preference
-		if ( r_ext_preferred_tc_method->integer == TC_NONE )
-		{
-			// No preference, so pick the best
-			if ( newer_tc )
-			{
-				Com_Printf ("...no tc preference specified\n" );
-				Com_Printf (".....using GL_EXT_texture_compression_s3tc\n" );
-				glConfig.textureCompression = TC_S3TC_DXT;
-			}
-			else
-			{
-				Com_Printf ("...no tc preference specified\n" );
-				Com_Printf (".....using GL_S3_s3tc\n" );
-				glConfig.textureCompression = TC_S3TC;
-			}
-		}
-		else
-		{
-			// User has specified a preference, now see if this request can be honored
-			if ( old_tc && newer_tc )
-			{
-				// both are avaiable, so we can use the desired tc method
-				if ( r_ext_preferred_tc_method->integer == TC_S3TC )
-				{
-					Com_Printf ("...using preferred tc method, GL_S3_s3tc\n" );
-					glConfig.textureCompression = TC_S3TC;
-				}
-				else
-				{
-					Com_Printf ("...using preferred tc method, GL_EXT_texture_compression_s3tc\n" );
-					glConfig.textureCompression = TC_S3TC_DXT;
-				}
-			}
-			else
-			{
-				// Both methods are not available, so this gets trickier
-				if ( r_ext_preferred_tc_method->integer == TC_S3TC )
-				{
-					// Preferring to user older compression
-					if ( old_tc )
-					{
-						Com_Printf ("...using GL_S3_s3tc\n" );
-						glConfig.textureCompression = TC_S3TC;
-					}
-					else
-					{
-						// Drat, preference can't be honored
-						Com_Printf ("...preferred tc method, GL_S3_s3tc not available\n" );
-						Com_Printf (".....falling back to GL_EXT_texture_compression_s3tc\n" );
-						glConfig.textureCompression = TC_S3TC_DXT;
-					}
-				}
-				else
-				{
-					// Preferring to user newer compression
-					if ( newer_tc )
-					{
-						Com_Printf ("...using GL_EXT_texture_compression_s3tc\n" );
-						glConfig.textureCompression = TC_S3TC_DXT;
-					}
-					else
-					{
-						// Drat, preference can't be honored
-						Com_Printf ("...preferred tc method, GL_EXT_texture_compression_s3tc not available\n" );
-						Com_Printf (".....falling back to GL_S3_s3tc\n" );
-						glConfig.textureCompression = TC_S3TC;
-					}
-				}
-			}
-		}
-	}
-}
-
-/*
 ===============
 GLimp_InitExtensions
 ===============
@@ -399,8 +286,11 @@ static void GLimp_InitExtensions( void )
 
 	Com_Printf ("Initializing OpenGL extensions\n" );
 
-	// Select our tc scheme
-	GLW_InitTextureCompression();
+    if (r_ext_compressed_textures->integer) {
+        Com_Printf("r_ext_compressed_textures set to %d but IGNORED in this renderer\n",
+                   r_ext_compressed_textures->integer);
+    }
+    glConfig.textureCompression = TC_NONE;
 
 	// GL_NV_register_combiners
 	const bool bNVRegisterCombiners = GLAD_GL_NV_register_combiners != 0;
