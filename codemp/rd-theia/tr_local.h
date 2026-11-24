@@ -1097,9 +1097,18 @@ typedef struct trGlobals_s {
 #define RING_BUFFER_FRAMES 3
 #define BUFFER_OFFSET(offset) ((const GLvoid*)(uintptr_t)(offset))
 
+enum glslProgram_t
+{
+	PROGRAM_QUAD2D,		// placeholder, not drawn yet
+
+	PROGRAM_COUNT
+};
+
 struct gpuGlobals_t
 {
 	GLuint	globalVao;
+
+	GLuint	programs[PROGRAM_COUNT];	// indexed by glslProgram_t; swapped in place by glsl_reload
 
 	GLuint	ringBuffer;				// RING_BUFFER_FRAMES regions, vertex and index data
 	byte	*ringBufferData;		// persistently mapped, write-only: never read from it
@@ -1132,6 +1141,12 @@ gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.
 void R_RingEndFrame();
+
+// tr_glsl.cpp. Programs live in gpu.programs and share the GL context's lifetime.
+void GLSL_InitPrograms();
+void GLSL_ShutdownPrograms();
+void R_GLSLReload_f();
+void R_GLSLList_f();
 
 struct glconfigExt_t
 {
@@ -1167,6 +1182,7 @@ extern cvar_t	*r_znear;				// near Z clip plane
 
 extern cvar_t	*r_ringBufferMbPerFrame;	// MB of streamed vertex/index data per frame
 extern cvar_t	*r_debugContext;			// 1: debug context + message log, 2: also break on errors
+extern cvar_t	*r_glslPath;				// directory to load GLSL from; empty = embedded sources
 
 extern cvar_t	*r_stencilbits;			// number of desired stencil bits
 extern cvar_t	*r_depthbits;			// number of desired depth bits

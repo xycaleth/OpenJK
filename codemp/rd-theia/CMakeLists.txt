@@ -46,6 +46,7 @@ set(MPTheiaRendererFiles
 	"${MPDir}/rd-theia/tr_curve.cpp"
 	"${MPDir}/rd-theia/tr_decals.cpp"
 	"${MPDir}/rd-theia/tr_ghoul2.cpp"
+	"${MPDir}/rd-theia/tr_glsl.cpp"
 	"${MPDir}/rd-theia/tr_image.cpp"
 	"${MPDir}/rd-theia/tr_init.cpp"
 	"${MPDir}/rd-theia/tr_light.cpp"
@@ -71,6 +72,26 @@ set(MPTheiaRendererFiles
 	"${MPDir}/rd-theia/tr_WorldEffects.h"
 	)
 source_group("renderer" FILES ${MPTheiaRendererFiles})
+
+# GLSL sources, embedded into the renderer at build time. Debug builds also
+# default r_glslPath to this directory, so glsl_reload picks up edits.
+set(MPTheiaGLSLDir "${MPDir}/rd-theia/glsl")
+file(GLOB MPTheiaGLSLFiles CONFIGURE_DEPENDS
+	"${MPTheiaGLSLDir}/*.glsl"
+	"${MPTheiaGLSLDir}/*.vert"
+	"${MPTheiaGLSLDir}/*.frag")
+source_group("renderer\\glsl" FILES ${MPTheiaGLSLFiles})
+set(MPTheiaGLSLEmbedded "${CMAKE_CURRENT_BINARY_DIR}/theia_glsl.cpp")
+add_custom_command(
+	OUTPUT ${MPTheiaGLSLEmbedded}
+	COMMAND ${CMAKE_COMMAND}
+		"-DOUTPUT=${MPTheiaGLSLEmbedded}"
+		"-DINPUTS=${MPTheiaGLSLFiles}"
+		-P "${MPTheiaGLSLDir}/embed.cmake"
+	DEPENDS ${MPTheiaGLSLFiles} "${MPTheiaGLSLDir}/embed.cmake"
+	COMMENT "Embedding rd-theia GLSL sources"
+	VERBATIM)
+set(MPTheiaRendererFiles ${MPTheiaRendererFiles} ${MPTheiaGLSLFiles} ${MPTheiaGLSLEmbedded})
 
 set(MPTheiaRendererGhoul2Files
 	"${MPDir}/ghoul2/g2_local.h"
@@ -164,6 +185,7 @@ else(WIN32)
 endif()
 
 set_target_properties(${MPTheiaRenderer} PROPERTIES COMPILE_DEFINITIONS "${SharedDefines}")
+target_compile_definitions(${MPTheiaRenderer} PRIVATE "THEIA_GLSL_SOURCE_DIR=\"${MPTheiaGLSLDir}\"")
 
 # Hide symbols not explicitly marked public.
 set_property(TARGET ${MPTheiaRenderer} APPEND PROPERTY COMPILE_OPTIONS ${OPENJK_VISIBILITY_FLAGS})

@@ -48,6 +48,7 @@ cvar_t	*r_znear;
 
 cvar_t	*r_ringBufferMbPerFrame;
 cvar_t	*r_debugContext;
+cvar_t	*r_glslPath;
 
 gpuGlobals_t gpu;
 
@@ -634,10 +635,13 @@ static void R_InitGPUResources()
 	glCreateVertexArrays(1, &gpu.globalVao);
 	glObjectLabel(GL_VERTEX_ARRAY, gpu.globalVao, -1, "global vao");
 	R_CreateRingBuffer();
+	GLSL_InitPrograms();
 }
 
 static void R_ShutdownGPUResources()
 {
+	GLSL_ShutdownPrograms();
+
 	for (GLsync sync : gpu.ringBufferSyncs)
 	{
 		glDeleteSync(sync);
@@ -1399,6 +1403,8 @@ static consoleCommand_t	commands[] = {
 	{ "screenshot_png",		R_ScreenShotPNG_f },
 	{ "screenshot_tga",		R_ScreenShotTGA_f },
 	{ "gfxinfo",			GfxInfo_f },
+	{ "glsl_reload",	R_GLSLReload_f },
+	{ "glsl_list",		R_GLSLList_f },
 	{ "r_we",				R_WorldEffect_f },
 	{ "imagecacheinfo",		RE_RegisterImages_Info_f },
 	{ "modellist",			R_Modellist_f },
@@ -1437,6 +1443,11 @@ void R_Register( void )
 	ri.Cvar_CheckRange( r_ringBufferMbPerFrame, 1, 1024, qtrue );
 	r_debugContext					= ri.Cvar_Get( "r_debugContext",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "1: GL debug context, log driver errors and warnings. 2: also break into the debugger on errors" );
 	ri.Cvar_CheckRange( r_debugContext, 0, 2, qtrue );
+#if defined(_DEBUG) && defined(THEIA_GLSL_SOURCE_DIR)
+	r_glslPath						= ri.Cvar_Get( "r_glslPath",						THEIA_GLSL_SOURCE_DIR,		CVAR_NONE, "Directory to load GLSL sources from (glsl_reload). Empty: use the sources embedded at build time" );
+#else
+	r_glslPath						= ri.Cvar_Get( "r_glslPath",						"",							CVAR_NONE, "Directory to load GLSL sources from (glsl_reload). Empty: use the sources embedded at build time" );
+#endif
 	r_environmentMapping				= ri.Cvar_Get( "r_environmentMapping",				"1",						CVAR_ARCHIVE_ND, "" );
 	r_DynamicGlow						= ri.Cvar_Get( "r_DynamicGlow",					"0",						CVAR_ARCHIVE_ND, "" );
 	r_DynamicGlowPasses					= ri.Cvar_Get( "r_DynamicGlowPasses",				"5",						CVAR_ARCHIVE_ND, "" );
