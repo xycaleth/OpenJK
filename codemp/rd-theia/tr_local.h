@@ -1108,6 +1108,8 @@ struct gpuGlobals_t
 {
 	GLuint	globalVao;
 
+	size_t	ssboAlignment;			// GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT
+
 	GLuint	programs[PROGRAM_COUNT];
 
 	GLuint	ringBuffer;				// RING_BUFFER_FRAMES regions, vertex and index data

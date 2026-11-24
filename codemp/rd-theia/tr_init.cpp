@@ -522,6 +522,10 @@ static void R_InitGPUResources()
 {
 	R_InitGLDebug();
 
+	GLint ssboAlignment = 0;
+	glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &ssboAlignment);
+	gpu.ssboAlignment = (size_t)ssboAlignment;
+
 	glCreateVertexArrays(1, &gpu.globalVao);
 	glObjectLabel(GL_VERTEX_ARRAY, gpu.globalVao, -1, "global vao");
 	R_CreateRingBuffer();

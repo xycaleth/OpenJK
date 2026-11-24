@@ -243,7 +243,6 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 	Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
 	Com_Memcpy(texCoordsBuffer.ptr + texCoordsSize, tess.svars.texcoords[1], texCoordsSize);
 
-
 	//
 	// base
 	//
@@ -255,18 +254,14 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 	// lightmap/secondary pass
 	//
 	GL_SelectTexture( 1 );
-	glEnable(GL_TEXTURE_2D);
 	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-
-	if ( r_lightmap->integer ) {
-		GL_TexEnv( GL_REPLACE );
-	} else {
-		GL_TexEnv( tess.shader->multitextureEnv );
-	}
-
 	glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset + texCoordsSize));
 
 	R_BindAnimatedImage( &pStage->bundle[1] );
+
+	gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(uint32_t), gpu.ssboAlignment);
+	*(uint32_t *)drawParamsBuffer.ptr = r_lightmap->integer ? GL_REPLACE : tess.shader->multitextureEnv;
+	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(uint32_t));
 
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
@@ -274,7 +269,6 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 	// disable texturing on TEXTURE1, then select TEXTURE0
 	//
 	//qglDisableClientState( GL_TEXTURE_COORD_ARRAY );
-	qglDisable( GL_TEXTURE_2D );
 
 	GL_SelectTexture( 0 );
 }
@@ -1503,9 +1497,12 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 		UseGLFog = true;
 	}
 
+	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+
 	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 	{
 		shaderStage_t *pStage = &tess.xstages[stage];
+
 		int forceRGBGen = 0;
 		int stateBits = 0;
 
@@ -1588,6 +1585,10 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 			Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
 			glTexCoordPointer(2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
 
+			gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(uint32_t), gpu.ssboAlignment);
+			*(uint32_t *)drawParamsBuffer.ptr = 0;
+			glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(uint32_t));
+
 			//
 			// set state
 			//
@@ -1641,9 +1642,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 			//
 			// draw
 			//
-			glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
 			qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
-			glUseProgram(0);
 
 			if (lStencilled)
 			{ //re-enable the color buffer, disable stencil test
@@ -1652,7 +1651,10 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 				qglColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 			}
 		}
+
 	}
+	glUseProgram(0);
+
 	if (FogColorChange)
 	{
 		qglFogfv(GL_FOG_COLOR, fog->parms.color);
