@@ -49,7 +49,7 @@ struct glslProgramDesc_t
 };
 
 static const glslProgramDesc_t programDescs[] = {
-    {"quad2d", "quad2d.vert", "quad2d.frag"}, // PROGRAM_QUAD2D
+    {"default", "default.vert", "default.frag"}, // PROGRAM_DEFAULT
 };
 static_assert(ARRAY_LEN(programDescs) == PROGRAM_COUNT, "programDescs must match glslProgram_t");
 

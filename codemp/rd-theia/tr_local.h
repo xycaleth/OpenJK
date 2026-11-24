@@ -1099,7 +1099,7 @@ typedef struct trGlobals_s {
 
 enum glslProgram_t
 {
-	PROGRAM_QUAD2D,		// placeholder, not drawn yet
+	PROGRAM_DEFAULT,
 
 	PROGRAM_COUNT
 };
@@ -1108,7 +1108,7 @@ struct gpuGlobals_t
 {
 	GLuint	globalVao;
 
-	GLuint	programs[PROGRAM_COUNT];	// indexed by glslProgram_t; swapped in place by glsl_reload
+	GLuint	programs[PROGRAM_COUNT];
 
 	GLuint	ringBuffer;				// RING_BUFFER_FRAMES regions, vertex and index data
 	byte	*ringBufferData;		// persistently mapped, write-only: never read from it

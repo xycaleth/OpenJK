@@ -1414,6 +1414,14 @@ static void ComputeTexCoords( shaderStage_t *pStage ) {
 	}
 }
 
+static void RB_UploadColors()
+{
+	const size_t size = tess.numVertexes * sizeof(tess.svars.colors[0]);
+	gpuAlloc_t colorsBuffer = R_RingAlloc(size, 16);
+	Com_Memcpy(colorsBuffer.ptr, tess.svars.colors, size);
+	glColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorsBuffer.offset));
+}
+
 void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 {
 	int	i;
@@ -1561,17 +1569,14 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 		}
 		ComputeTexCoords( pStage );
 
-		gpuAlloc_t colorsBuffer = R_RingAlloc(tess.numVertexes * sizeof(tess.svars.colors[0]), 16);
-		Com_Memcpy(colorsBuffer.ptr, tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
-
 		glEnableClientState(GL_COLOR_ARRAY);
-		glColorPointer(4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorsBuffer.offset));
 
 		//
 		// do multitexture
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
+			RB_UploadColors();
 			DrawMultitextured( input, stage, indexBuffer );
 		}
 		else
@@ -1631,10 +1636,14 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 				GL_State( stateBits );
 			}
 
+			RB_UploadColors();
+
 			//
 			// draw
 			//
+			glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
 			qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glUseProgram(0);
 
 			if (lStencilled)
 			{ //re-enable the color buffer, disable stencil test
