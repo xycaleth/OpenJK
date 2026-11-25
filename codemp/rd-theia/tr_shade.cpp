@@ -139,9 +139,6 @@ static void DrawTris (shaderCommands_t *input) {
 	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
 	qglDepthRange( 0, 0 );
 
-	qglDisableClientState (GL_COLOR_ARRAY);
-	qglDisableClientState (GL_TEXTURE_COORD_ARRAY);
-
 	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 
@@ -169,7 +166,6 @@ Draws vertex normals for debugging
 static void DrawNormals (shaderCommands_t *input) {
 	GL_Bind( tr.whiteImage );
 
-	glDisableClientState(GL_COLOR_ARRAY);
 	qglColor3f (1,1,1);
 	qglDepthRange( 0, 0 );	// never occluded
 	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
@@ -544,12 +540,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			}
 
 			GL_SelectTexture( 1 );
-			qglEnable( GL_TEXTURE_2D );
-			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglEnableClientState( GL_COLOR_ARRAY );
-
 			GL_Bind( tr.dlightImage );
-			GL_TexEnv( GL_MODULATE );
 
 			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
 
@@ -564,14 +555,10 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 
 			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
 
-			qglDisable( GL_TEXTURE_2D );
 			GL_SelectTexture(0);
 		}
 		else
 		{
-			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglEnableClientState( GL_COLOR_ARRAY );
-
 			GL_Bind( tr.dlightImage );
 			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
 			// where they aren't rendered
@@ -901,12 +888,7 @@ static void ProjectDlightTexture( void ) {
 			}
 
 			GL_SelectTexture( 1 );
-			qglEnable( GL_TEXTURE_2D );
-			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglEnableClientState( GL_COLOR_ARRAY );
-
 			GL_Bind( tr.dlightImage );
-			GL_TexEnv( GL_MODULATE );
 
 			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
 
@@ -921,14 +903,10 @@ static void ProjectDlightTexture( void ) {
 
 			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
-			qglDisable( GL_TEXTURE_2D );
 			GL_SelectTexture(0);
 		}
 		else
 		{
-			qglEnableClientState( GL_TEXTURE_COORD_ARRAY );
-			qglEnableClientState( GL_COLOR_ARRAY );
-
 			GL_Bind( tr.dlightImage );
 			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
 			// where they aren't rendered
@@ -971,9 +949,6 @@ Blends a fog texture on top of everything else
 static void RB_FogPass(const gpuAlloc_t& indexBuffer) {
 	fog_t		*fog;
 	int			i;
-
-	qglEnableClientState(GL_COLOR_ARRAY);
-	qglEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
 	fog = tr.world->fogs + tess.fogNum;
 
@@ -1569,8 +1544,6 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 			ComputeColors( pStage, forceRGBGen );
 		}
 		ComputeTexCoords( pStage );
-
-		glEnableClientState(GL_COLOR_ARRAY);
 
 		//
 		// do multitexture

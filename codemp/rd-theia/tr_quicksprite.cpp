@@ -106,16 +106,13 @@ void CQuickSpriteSystem::Flush(void)
 	//
 	// set buffers
 	//
-	qglEnableClientState( GL_TEXTURE_COORD_ARRAY);
-	qglEnableClientState( GL_COLOR_ARRAY);
-
 	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
 
 	gpuAlloc_t positionsBuffer = R_RingAllocCopy(mVerts, mNextVert * sizeof(mVerts[0]));
-	qglVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
-
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
 	gpuAlloc_t colorsBuffer = R_RingAllocCopy(mColors, mNextVert * sizeof(mColors[0]));
+
+	qglVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
 
 	RB_BindDrawParams({
 		.multitextureEnv = 0,
@@ -146,8 +143,6 @@ void CQuickSpriteSystem::Flush(void)
 		//
 		gpuAlloc_t fogTexCoordsBuffer = R_RingAllocCopy(mFogTextureCoords, mNextVert * sizeof(mFogTextureCoords[0]));
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
-
-		qglDisableClientState( GL_COLOR_ARRAY );
 
 		RB_BindDrawParams({
 			.multitextureEnv = 0,
