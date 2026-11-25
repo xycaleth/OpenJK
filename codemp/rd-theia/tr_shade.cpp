@@ -171,6 +171,10 @@ Draws vertex normals for debugging
 ================
 */
 static void DrawNormals (shaderCommands_t *input) {
+	if (input->numVertexes <= 0) {
+		return;
+	}
+
 	GL_Bind( tr.whiteImage );
 
 	qglDepthRange( 0, 0 );	// never occluded
