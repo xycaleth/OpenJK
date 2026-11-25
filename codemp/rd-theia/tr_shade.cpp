@@ -134,20 +134,27 @@ static void DrawTris (shaderCommands_t *input) {
     }
 
 	GL_Bind( tr.whiteImage );
-	qglColor3f (1,1,1);
-
 	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
 	qglDepthRange( 0, 0 );
 
 	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 
+	const uint8_t white[4] = {255, 255, 255, 255};
+	gpuAlloc_t colorBuffer = R_RingAllocCopy(white, sizeof(white));
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
-	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
-
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
 
+	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
+
+	RB_BindDrawParams({
+		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
+		.colorBufferStride = 0,
+	});
+
+	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+	glUseProgram(0);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
@@ -166,10 +173,11 @@ Draws vertex normals for debugging
 static void DrawNormals (shaderCommands_t *input) {
 	GL_Bind( tr.whiteImage );
 
-	qglColor3f (1,1,1);
 	qglDepthRange( 0, 0 );	// never occluded
 	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
 
+	const uint8_t white[4] = {255, 255, 255, 255};
+	gpuAlloc_t colorBuffer = R_RingAllocCopy(white, sizeof(white));
 	gpuAlloc_t pb = R_RingAlloc(tess.numVertexes * 2 * sizeof(tess.xyz[0]), 16);
 
 	vec4_t *positions = (vec4_t *)pb.ptr;
@@ -183,7 +191,14 @@ static void DrawNormals (shaderCommands_t *input) {
 
 	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
 
+	RB_BindDrawParams({
+		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
+		.colorBufferStride = 0,
+	});
+
+	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
 	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
+	glUseProgram(0);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
