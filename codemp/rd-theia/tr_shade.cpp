@@ -178,7 +178,7 @@ static void DrawNormals (shaderCommands_t *input) {
 
 	const uint8_t white[4] = {255, 255, 255, 255};
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(white, sizeof(white));
-	gpuAlloc_t pb = R_RingAlloc(tess.numVertexes * 2 * sizeof(tess.xyz[0]), 16);
+	gpuAlloc_t pb = R_RingAlloc(input->numVertexes * 2 * sizeof(input->xyz[0]), 16);
 
 	vec4_t *positions = (vec4_t *)pb.ptr;
 	for (int i = 0 ; i < input->numVertexes ; i++) {
