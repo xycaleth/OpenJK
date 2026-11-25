@@ -124,6 +124,19 @@ void GL_SelectTexture( int unit )
 
 
 /*
+** GL_UseProgram
+*/
+void GL_UseProgram( glslProgram_t program ) {
+	// compare GL names rather than enums so a reloaded program gets rebound
+	const GLuint name = program == PROGRAM_NONE ? 0 : gpu.programs[program];
+	if ( glState.currentProgram == name ) {
+		return;
+	}
+	glState.currentProgram = name;
+	glUseProgram( name );
+}
+
+/*
 ** GL_Cull
 */
 void GL_Cull( int cullType ) {

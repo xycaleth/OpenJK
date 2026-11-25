@@ -930,6 +930,7 @@ typedef struct glstate_s {
 	int			texEnv[2];
 	int			faceCulling;
 	uint32_t	glStateBits;
+	GLuint		currentProgram;
 } glstate_t;
 
 
@@ -1099,6 +1100,7 @@ typedef struct trGlobals_s {
 
 enum glslProgram_t
 {
+	PROGRAM_NONE = -1,		// no program bound
 	PROGRAM_DEFAULT,
 
 	PROGRAM_COUNT
@@ -1383,6 +1385,7 @@ void	GL_CheckErrors( void );
 void	GL_State( uint32_t stateVector );
 void	GL_TexEnv( int env );
 void	GL_Cull( int cullType );
+void	GL_UseProgram( glslProgram_t program );
 
 #define GLS_SRCBLEND_ZERO						0x00000001
 #define GLS_SRCBLEND_ONE						0x00000002

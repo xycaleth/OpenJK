@@ -350,6 +350,7 @@ void GLSL_InitPrograms()
 
 void GLSL_ShutdownPrograms()
 {
+    GL_UseProgram(PROGRAM_NONE);
     for (GLuint &program : gpu.programs) {
         glDeleteProgram(program);
         program = 0;

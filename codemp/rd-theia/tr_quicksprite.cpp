@@ -106,7 +106,7 @@ void CQuickSpriteSystem::Flush(void)
 	//
 	// set buffers
 	//
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 
 	gpuAlloc_t positionsBuffer = R_RingAllocCopy(mVerts, mNextVert * sizeof(mVerts[0]));
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
@@ -115,9 +115,7 @@ void CQuickSpriteSystem::Flush(void)
 	qglVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
 
 	RB_BindDrawParams({
-		.multitextureEnv = 0,
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
-		.texCoord1BufferOffset = 0,
 		.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
 	});
 
@@ -145,9 +143,7 @@ void CQuickSpriteSystem::Flush(void)
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
 
 		RB_BindDrawParams({
-			.multitextureEnv = 0,
 			.texCoord0BufferOffset = RB_ShaderWordOffset(fogTexCoordsBuffer),
-			.texCoord1BufferOffset = 0,
 			.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			.colorBufferStride = 0,
 		});
@@ -157,8 +153,6 @@ void CQuickSpriteSystem::Flush(void)
 		// Second pass from fog
 		backEnd.pc.c_totalIndexes += mNextVert;
 	}
-
-	glUseProgram(0);
 
 	mNextVert=0;
 }

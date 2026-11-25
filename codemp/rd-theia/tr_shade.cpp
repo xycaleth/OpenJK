@@ -137,9 +137,6 @@ static void DrawTris (shaderCommands_t *input) {
 	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
 	qglDepthRange( 0, 0 );
 
-	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
-
 	const uint8_t white[4] = {255, 255, 255, 255};
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(white, sizeof(white));
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
@@ -152,12 +149,8 @@ static void DrawTris (shaderCommands_t *input) {
 		.colorBufferStride = 0,
 	});
 
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
-	glUseProgram(0);
-
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -190,9 +183,6 @@ static void DrawNormals (shaderCommands_t *input) {
 		VectorMA (input->xyz[i], 2, input->normal[i], positions[i * 2 + 1]);
 	}
 
-	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
-
 	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
 
 	RB_BindDrawParams({
@@ -200,12 +190,8 @@ static void DrawNormals (shaderCommands_t *input) {
 		.colorBufferStride = 0,
 	});
 
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
-	glUseProgram(0);
-
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -330,7 +316,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		return;
 	}
 
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 
 	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ )
 	{
@@ -589,9 +575,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			}
 
 			RB_BindDrawParams({
-				.multitextureEnv = 0,
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
-				.texCoord1BufferOffset = 0,
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
@@ -606,8 +590,6 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		backEnd.pc.c_totalIndexes += numVertexes;
 		backEnd.pc.c_dlightIndexes += numVertexes;
 	}
-
-	glUseProgram(0);
 
 	if (needResetVerts)
 	{
@@ -635,7 +617,7 @@ static void ProjectDlightTexture( void ) {
 		return;
 	}
 
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 
 	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ ) {
 		dlight_t	*dl;
@@ -937,9 +919,7 @@ static void ProjectDlightTexture( void ) {
 			}
 
 			RB_BindDrawParams({
-				.multitextureEnv = 0,
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
-				.texCoord1BufferOffset = 0,
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
@@ -954,8 +934,6 @@ static void ProjectDlightTexture( void ) {
 		backEnd.pc.c_totalIndexes += numIndexes;
 		backEnd.pc.c_dlightIndexes += numIndexes;
 	}
-
-	glUseProgram(0);
 }
 
 /*
@@ -990,15 +968,12 @@ static void RB_FogPass(const gpuAlloc_t& indexBuffer) {
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 	RB_BindDrawParams({
-		.multitextureEnv = 0,
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
-		.texCoord1BufferOffset = 0,
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 	});
 
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 	qglDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
-	glUseProgram(0);
 }
 
 /*
@@ -1495,7 +1470,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 		UseGLFog = true;
 	}
 
-	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
+	GL_UseProgram(PROGRAM_DEFAULT);
 
 	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 	{
@@ -1627,9 +1602,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 			RB_BindDrawParams({
-				.multitextureEnv = 0,
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
-				.texCoord1BufferOffset = 0,
 				.colorBufferOffset = RB_ShaderWordOffset(colors),
 			});
 
@@ -1647,7 +1620,6 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 		}
 
 	}
-	glUseProgram(0);
 
 	if (FogColorChange)
 	{
@@ -1749,6 +1721,7 @@ void RB_StageIteratorGeneric( void )
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	GL_UseProgram(PROGRAM_NONE);
 
 	//don't disable the hardware fog til after we do surface sprites
 	if (r_drawfog->value == 2 &&
