@@ -1137,6 +1137,15 @@ struct gpuAlloc_t
 	size_t  offset;		// bytes from the start of gpu.ringBuffer
 };
 
+struct drawParams_t
+{
+	uint32_t multitextureEnv;
+	uint32_t texCoord0BufferOffset;
+	uint32_t texCoord1BufferOffset;
+	uint32_t colorBufferOffset;
+	uint32_t colorBufferStride = 1;
+};
+
 // Allocate size bytes from the current frame's ring buffer region.
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
 
@@ -1580,6 +1589,10 @@ void RB_AddQuadStamp( vec3_t origin, vec3_t left, vec3_t up, byte *color );
 void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, byte *color, float s1, float t1, float s2, float t2 );
 
 void RB_ShowImages( void );
+
+
+uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);
+void RB_BindDrawParams(const drawParams_t &params);
 
 
 /*

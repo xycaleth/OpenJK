@@ -109,17 +109,20 @@ void CQuickSpriteSystem::Flush(void)
 	qglEnableClientState( GL_TEXTURE_COORD_ARRAY);
 	qglEnableClientState( GL_COLOR_ARRAY);
 
-	gpuAlloc_t texCoordsBuffer = R_RingAlloc(mNextVert * sizeof(mTextureCoords[0]), 16);
-	Com_Memcpy(texCoordsBuffer.ptr, mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
-	qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(texCoordsBuffer.offset));
+	glUseProgram(gpu.programs[PROGRAM_DEFAULT]);
 
-	gpuAlloc_t colorsBuffer = R_RingAlloc(mNextVert * sizeof(mColors[0]), 16);
-	Com_Memcpy(colorsBuffer.ptr, mColors, mNextVert * sizeof(mColors[0]));
-	qglColorPointer( 4, GL_UNSIGNED_BYTE, 0, BUFFER_OFFSET(colorsBuffer.offset));
-
-	gpuAlloc_t positionsBuffer = R_RingAlloc(mNextVert * sizeof(mVerts[0]), 16);
-	Com_Memcpy(positionsBuffer.ptr, mVerts, mNextVert * sizeof(mVerts[0]));
+	gpuAlloc_t positionsBuffer = R_RingAllocCopy(mVerts, mNextVert * sizeof(mVerts[0]));
 	qglVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
+
+	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
+	gpuAlloc_t colorsBuffer = R_RingAllocCopy(mColors, mNextVert * sizeof(mColors[0]));
+
+	RB_BindDrawParams({
+		.multitextureEnv = 0,
+		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
+		.texCoord1BufferOffset = 0,
+		.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
+	});
 
 	glDrawArrays(GL_QUADS, 0, mNextVert);
 
@@ -141,18 +144,26 @@ void CQuickSpriteSystem::Flush(void)
 		//
 		// set arrays and lock
 		//
-		gpuAlloc_t fogTexCoordsBuffer = R_RingAlloc(mNextVert * sizeof(mFogTextureCoords[0]), 16);
-		Com_Memcpy(fogTexCoordsBuffer.ptr, mFogTextureCoords, mNextVert * sizeof(mFogTextureCoords[0]));
-		qglTexCoordPointer( 2, GL_FLOAT, 0, BUFFER_OFFSET(fogTexCoordsBuffer.offset));
+		gpuAlloc_t fogTexCoordsBuffer = R_RingAllocCopy(mFogTextureCoords, mNextVert * sizeof(mFogTextureCoords[0]));
+		gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
 
 		qglDisableClientState( GL_COLOR_ARRAY );
-		qglColor4ubv((GLubyte *)&fog->colorInt);
+
+		RB_BindDrawParams({
+			.multitextureEnv = 0,
+			.texCoord0BufferOffset = RB_ShaderWordOffset(fogTexCoordsBuffer),
+			.texCoord1BufferOffset = 0,
+			.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
+			.colorBufferStride = 0,
+		});
 
 		qglDrawArrays(GL_QUADS, 0, mNextVert);
 
 		// Second pass from fog
 		backEnd.pc.c_totalIndexes += mNextVert;
 	}
+
+	glUseProgram(0);
 
 	mNextVert=0;
 }

@@ -15,7 +15,7 @@ void main()
 	gl_FogFragCoord = abs(eyePos.z);
 
 	uint v = uint(gl_VertexID);
-	out_Color = UnpackColor(dwords[u_ColorOffset + v]);
+	out_Color = UnpackColor(dwords[u_ColorOffset + v * u_ColorStride]);
 	out_TexCoord0 = LoadVec2(u_TexCoord0Offset, v);
 	out_TexCoord1 = LoadVec2(u_TexCoord1Offset, v);
 }

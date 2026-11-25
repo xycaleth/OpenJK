@@ -192,4 +192,5 @@ set_property(TARGET ${MPTheiaRenderer} APPEND PROPERTY COMPILE_OPTIONS ${OPENJK_
 
 set_target_properties(${MPTheiaRenderer} PROPERTIES INCLUDE_DIRECTORIES "${MPTheiaRendererIncludeDirectories}")
 set_target_properties(${MPTheiaRenderer} PROPERTIES PROJECT_LABEL "MP Theia Renderer")
+set_target_properties(${MPTheiaRenderer} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(${MPTheiaRenderer} ${MPTheiaRendererLibraries})

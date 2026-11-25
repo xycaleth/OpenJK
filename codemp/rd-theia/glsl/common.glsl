@@ -7,6 +7,7 @@ layout(std430, binding = 0) readonly buffer DrawParams
 	uint u_TexCoord0Offset;
 	uint u_TexCoord1Offset;
 	uint u_ColorOffset;
+	uint u_ColorStride;
 };
 
 layout(std430, binding = 1) readonly buffer RingBuffer
