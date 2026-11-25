@@ -500,6 +500,13 @@ gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
 	return { gpu.ringBufferData + offset, offset };
 }
 
+gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo)
+{
+	gpuAlloc_t alloc = R_RingAlloc(size, alignAsPowerOfTwo);
+	Com_Memcpy(alloc.ptr, data, size);
+	return alloc;
+}
+
 void R_RingEndFrame()
 {
 	// Signalled when the GPU has finished with everything written this frame.

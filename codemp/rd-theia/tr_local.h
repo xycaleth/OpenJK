@@ -1140,6 +1140,9 @@ struct gpuAlloc_t
 // Allocate size bytes from the current frame's ring buffer region.
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
 
+// Allocate from the current frame's ring buffer region and copy data into it.
+gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo = 16);
+
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.
 void R_RingEndFrame();

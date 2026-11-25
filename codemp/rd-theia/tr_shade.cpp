@@ -55,13 +55,17 @@ struct drawParams_t
 	uint32_t colorBufferOffset;
 };
 
-static size_t RB_UploadColors()
+// Offset into the shader's RingBuffer dwords[] array.
+static uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc)
 {
-	const size_t size = tess.numVertexes * sizeof(tess.svars.colors[0]);
-	gpuAlloc_t colorsBuffer = R_RingAlloc(size, 16);
-	Com_Memcpy(colorsBuffer.ptr, tess.svars.colors, size);
+	return (uint32_t)(alloc.offset / sizeof(uint32_t));
+}
 
-	return colorsBuffer.offset;
+static void RB_BindDrawParams(const drawParams_t &params)
+{
+	gpuAlloc_t alloc = R_RingAlloc(sizeof(params), gpu.ssboAlignment);
+	*(drawParams_t *)alloc.ptr = params;
+	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
 }
 
 /*
@@ -255,11 +259,6 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 		qglPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 	}
 
-	const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
-	gpuAlloc_t texCoordsBuffer = R_RingAlloc(2 * texCoordsSize, 16);
-	Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
-	Com_Memcpy(texCoordsBuffer.ptr + texCoordsSize, tess.svars.texcoords[1], texCoordsSize);
-
 	//
 	// base
 	//
@@ -272,16 +271,17 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 	GL_SelectTexture( 1 );
 	R_BindAnimatedImage( &pStage->bundle[1] );
 
-	const size_t colorBufferOffset = RB_UploadColors();
+	const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
+	const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], texCoordsSize);
+	const gpuAlloc_t texCoords1 = R_RingAllocCopy(tess.svars.texcoords[1], texCoordsSize);
+	const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 
-	gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(drawParams_t), gpu.ssboAlignment);
-	*(drawParams_t *)drawParamsBuffer.ptr = {
+	RB_BindDrawParams({
 		.multitextureEnv = r_lightmap->integer ? (uint32_t)GL_REPLACE : tess.shader->multitextureEnv,
-		.texCoord0BufferOffset = (uint32_t)texCoordsBuffer.offset / 4,
-		.texCoord1BufferOffset = (uint32_t)(texCoordsBuffer.offset + texCoordsSize) / 4,
-		.colorBufferOffset = (uint32_t)colorBufferOffset / 4,
-	};
-	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(drawParams_t));
+		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
+		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
+		.colorBufferOffset = RB_ShaderWordOffset(colors),
+	});
 
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
@@ -1634,21 +1634,15 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 				GL_State( stateBits );
 			}
 
-			const size_t colorBufferOffset = RB_UploadColors();
-			
-			const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
-			gpuAlloc_t texCoordsBuffer = R_RingAlloc(texCoordsSize, 16);
-			Com_Memcpy(texCoordsBuffer.ptr, tess.svars.texcoords[0], texCoordsSize);
+			const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
+			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
-			gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(drawParams_t), gpu.ssboAlignment);
-			*(drawParams_t *)drawParamsBuffer.ptr = {
+			RB_BindDrawParams({
 				.multitextureEnv = 0,
-				.texCoord0BufferOffset = (uint32_t)texCoordsBuffer.offset / 4,
+				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.texCoord1BufferOffset = 0,
-				.colorBufferOffset = (uint32_t)colorBufferOffset / 4,
-			};
-
-			glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(drawParams_t));
+				.colorBufferOffset = RB_ShaderWordOffset(colors),
+			});
 
 			//
 			// draw
