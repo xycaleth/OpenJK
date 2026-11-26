@@ -1137,10 +1137,6 @@ void GL_SetDefaultState( void )
 	qglShadeModel( GL_SMOOTH );
 	qglDepthFunc( GL_LEQUAL );
 
-	// the vertex array is always enabled, but the color and texture
-	// arrays are enabled and disabled around the compiled vertex array call
-	qglEnableClientState (GL_VERTEX_ARRAY);
-
 	//
 	// make sure our GL state vector is set correctly
 	//

@@ -1142,6 +1142,7 @@ struct gpuAlloc_t
 struct drawParams_t
 {
 	uint32_t multitextureEnv = 0;
+	uint32_t positionsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
 	uint32_t texCoord1BufferOffset = 0;
 	uint32_t colorBufferOffset = 0;

@@ -112,9 +112,8 @@ void CQuickSpriteSystem::Flush(void)
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
 	gpuAlloc_t colorsBuffer = R_RingAllocCopy(mColors, mNextVert * sizeof(mColors[0]));
 
-	qglVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
-
 	RB_BindDrawParams({
+		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
 	});
@@ -143,6 +142,7 @@ void CQuickSpriteSystem::Flush(void)
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
 
 		RB_BindDrawParams({
+			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 			.texCoord0BufferOffset = RB_ShaderWordOffset(fogTexCoordsBuffer),
 			.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			.colorBufferStride = 0,

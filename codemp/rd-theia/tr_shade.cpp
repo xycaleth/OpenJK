@@ -142,15 +142,20 @@ static void DrawTris (shaderCommands_t *input) {
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
 
-	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	RB_BindDrawParams({
+		.positionsBufferOffset = RB_ShaderWordOffset(pb),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.colorBufferStride = 0,
 	});
 
 	GL_UseProgram(PROGRAM_DEFAULT);
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -183,15 +188,20 @@ static void DrawNormals (shaderCommands_t *input) {
 		VectorMA (input->xyz[i], 2, input->normal[i], positions[i * 2 + 1]);
 	}
 
-	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	RB_BindDrawParams({
+		.positionsBufferOffset = RB_ShaderWordOffset(pb),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.colorBufferStride = 0,
 	});
 
 	GL_UseProgram(PROGRAM_DEFAULT);
 	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -237,7 +247,9 @@ t0 = most upstream according to spec
 t1 = most downstream according to spec
 ===================
 */
-static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc_t& indexBuffer) {
+static void DrawMultitextured(
+	shaderCommands_t *input, int stage, const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer)
+{
 	shaderStage_t	*pStage;
 
 	pStage = &tess.xstages[stage];
@@ -269,6 +281,7 @@ static void DrawMultitextured(shaderCommands_t *input, int stage, const gpuAlloc
 
 	RB_BindDrawParams({
 		.multitextureEnv = r_lightmap->integer ? (uint32_t)GL_REPLACE : tess.shader->multitextureEnv,
+		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
 		.colorBufferOffset = RB_ShaderWordOffset(colors),
@@ -525,8 +538,6 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		needResetVerts = true;
 
 		gpuAlloc_t vertCoordsBuffer = R_RingAllocCopy(vertCoordsArray, numVertexes * sizeof(vertCoordsArray[0]));
-		qglVertexPointer (3, GL_FLOAT, 16, BUFFER_OFFSET(vertCoordsBuffer.offset));	// padded for SIMD
-
 		gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(texCoordsArray, numVertexes * sizeof(texCoordsArray[0]));
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(colorArray, numVertexes * sizeof(colorArray[0]));
 
@@ -553,6 +564,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 
 			RB_BindDrawParams({
 				.multitextureEnv = GL_MODULATE,
+				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
 				.texCoord1BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
@@ -575,6 +587,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			}
 
 			RB_BindDrawParams({
+				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
@@ -590,14 +603,9 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		backEnd.pc.c_totalIndexes += numVertexes;
 		backEnd.pc.c_dlightIndexes += numVertexes;
 	}
-
-	if (needResetVerts)
-	{
-		glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(positionsBuffer.offset));
-	}
 }
 
-static void ProjectDlightTexture( void ) {
+static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 	int		i, l;
 	vec3_t	origin;
 	float	*texCoords;
@@ -897,6 +905,7 @@ static void ProjectDlightTexture( void ) {
 
 			RB_BindDrawParams({
 				.multitextureEnv = GL_MODULATE,
+				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
 				.texCoord1BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
@@ -919,6 +928,7 @@ static void ProjectDlightTexture( void ) {
 			}
 
 			RB_BindDrawParams({
+				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
@@ -943,7 +953,7 @@ RB_FogPass
 Blends a fog texture on top of everything else
 ===================
 */
-static void RB_FogPass(const gpuAlloc_t& indexBuffer) {
+static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer) {
 	fog_t		*fog;
 	int			i;
 
@@ -968,6 +978,7 @@ static void RB_FogPass(const gpuAlloc_t& indexBuffer) {
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 	RB_BindDrawParams({
+		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 	});
@@ -1413,7 +1424,8 @@ static vec4_t	GLFogOverrideColors[GLFOGOVERRIDE_MAX] =
 
 static const float logtestExp2 = (sqrt( -log( 1.0 / 255.0 ) ));
 extern bool tr_stencilled; //tr_backend.cpp
-static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& indexBuffer)
+static void RB_IterateStagesGeneric(
+	shaderCommands_t *input, const gpuAlloc_t &positionsBuffer, const gpuAlloc_t &indexBuffer)
 {
 	int stage;
 	bool	UseGLFog = false;
@@ -1544,7 +1556,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
-			DrawMultitextured( input, stage, indexBuffer );
+			DrawMultitextured( input, stage, positionsBuffer, indexBuffer );
 		}
 		else
 		{
@@ -1602,6 +1614,7 @@ static void RB_IterateStagesGeneric(shaderCommands_t *input, const gpuAlloc_t& i
 			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 			RB_BindDrawParams({
+				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colors),
 			});
@@ -1655,8 +1668,6 @@ void RB_StageIteratorGeneric( void )
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
-	glVertexPointer(3, GL_FLOAT, 16, BUFFER_OFFSET(pb.offset));
-
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
 
 	//
@@ -1674,7 +1685,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	// call shader function
 	//
-	RB_IterateStagesGeneric(input, ib);
+	RB_IterateStagesGeneric(input, pb, ib);
 
 	//
 	// now do any dynamic lighting needed
@@ -1687,7 +1698,7 @@ void RB_StageIteratorGeneric( void )
 		}
 		else
 		{
-			ProjectDlightTexture();
+			ProjectDlightTexture(pb);
 		}
 	}
 
@@ -1696,7 +1707,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	if (tr.world && (tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) && r_drawfog->value && tess.fogNum && tess.shader->fogPass)
 	{
-		RB_FogPass(ib);
+		RB_FogPass(pb, ib);
 	}
 
 	//
