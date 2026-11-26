@@ -1149,6 +1149,8 @@ struct gpuGlobals_t
 
 	int     ringBufferFrame;        // current frame index
 	size_t  ringBufferHead;
+	size_t  ringBufferLastFrameBytes;	// bytes used by the last completed frame, for r_speeds 8
+	size_t  ringBufferHighWater;		// most bytes any one frame has used since init, for r_speeds 8
 	GLsync  ringBufferSyncs[RING_BUFFER_FRAMES];
 };
 

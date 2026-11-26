@@ -76,6 +76,12 @@ void R_PerformanceCounters( void ) {
 		ri.Printf( PRINT_ALL,  "Tex MB %.2f + buffers %.2f MB = Total %.2fMB\n",
 			texSize, backBuff*2+depthBuff+stencilBuff, texSize+backBuff*2+depthBuff+stencilBuff);
 	}
+	else if (r_speeds->integer == 8) {
+		const float toKB = 1.0f / 1024.0f;
+		ri.Printf( PRINT_ALL, "ring buffer: last frame %.0fKB, high watermark %.0fKB of %.0fKB (%.1f%%)\n",
+			gpu.ringBufferLastFrameBytes * toKB, gpu.ringBufferHighWater * toKB, gpu.ringBufferRegionSize * toKB,
+			100.0f * gpu.ringBufferHighWater / gpu.ringBufferRegionSize );
+	}
 
 	memset( &tr.pc, 0, sizeof( tr.pc ) );
 	memset( &backEnd.pc, 0, sizeof( backEnd.pc ) );
