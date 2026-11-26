@@ -9,11 +9,29 @@ layout(std430, binding = 0) readonly buffer DrawParams
 	uint u_TexCoord1Offset;
 	uint u_ColorOffset;
 	uint u_ColorStride;
+
+	// GL fog (fogState_t in tr_local.h)
+	uint u_FogMode;
+	uint u_FogIndex;
+	uint u_FogColorOverride;
+	float u_FogStart;
+	float u_FogEnd;
 };
 
 layout(std430, binding = 1) readonly buffer RingBuffer
 {
 	uint dwords[];
+};
+
+struct WorldFog
+{
+	vec3 color;
+	float density;
+};
+
+layout(std430, binding = 2) readonly buffer WorldFogs
+{
+	WorldFog fogs[];
 };
 
 vec4 UnpackColor(uint packedColor)
@@ -53,3 +71,10 @@ vec4 LoadVec4(uint wordOffset, uint index)
 #define TEXENV_ADD      0x0104
 #define TEXENV_REPLACE  0x1E01
 #define TEXENV_MODULATE 0x2100
+#define FOG_NONE   0
+#define FOG_EXP2   1
+#define FOG_LINEAR 2
+
+#define FOG_COLOR_OVERRIDE_NONE  0
+#define FOG_COLOR_OVERRIDE_BLACK 1
+#define FOG_COLOR_OVERRIDE_WHITE 2

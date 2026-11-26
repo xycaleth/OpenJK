@@ -549,6 +549,7 @@ static void R_ShutdownGPUResources()
 	}
 
 	glDeleteBuffers(1, &gpu.ringBuffer);
+	glDeleteBuffers(1, &gpu.fogBuffer);
 	glDeleteVertexArrays(1, &gpu.globalVao);
 	gpu = {};
 }

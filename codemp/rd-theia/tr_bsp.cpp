@@ -24,6 +24,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_map.c
 #include "tr_local.h"
 
+#include <vector>
+
 /*
 
 Loads and prepares a map file for scene rendering.
@@ -1780,6 +1782,10 @@ static	void R_LoadFogs( lump_t *l, lump_t *brushesLump, lump_t *sidesLump, world
 		d = out->parms.depthForOpaque < 1 ? 1 : out->parms.depthForOpaque;
 		out->tcScale = 1.0f / ( d * 8 );
 
+		// GL_EXP2 density that leaves 1/255 of the colour at depthForOpaque
+		static const float logtestExp2 = sqrtf( -logf( 1.0f / 255.0f ) );
+		out->density = logtestExp2 / out->parms.depthForOpaque;
+
 		// set the gradient vector
 		sideNum = LittleLong( fogs->visibleSide );
 
@@ -1999,6 +2005,46 @@ qboolean R_GetEntityToken( char *buffer, int size ) {
 }
 
 /*
+** R_UploadWorldFogs
+
+Writes the world's fog parameters into gpu.fogBuffer (SSBO 2), once per map load.
+Entry i is tr.world->fogs[i]. One extra entry at numfogs holds the global fog: that's
+the "special" fog slot that bsp instances (misc_bsp) use for their copy of it.
+*/
+static void R_UploadWorldFogs(const world_t *world)
+{
+    if (gpu.fogBuffer) {
+        glDeleteBuffers(1, &gpu.fogBuffer);
+        gpu.fogBuffer = 0;
+    }
+
+    const int count = world->numfogs + 1;
+    std::vector<gpuFog_t> fogs(count, gpuFog_t{});
+
+    for (int i = 1; i < count; i++) {
+        const fog_t *fog;
+        if (i < world->numfogs) {
+            fog = &world->fogs[i];
+        } else if (world->globalFog != -1 && world->globalFog < world->numfogs) {
+            fog = &world->fogs[world->globalFog];
+        } else {
+            continue;
+        }
+
+        // GL clamps GL_FOG_COLOR to [0, 1]
+        for (int c = 0; c < 3; c++) {
+            fogs[i].color[c] = Q_min(1.0f, Q_max(0.0f, fog->parms.color[c]));
+        }
+        fogs[i].density = fog->density;
+    }
+
+    glCreateBuffers(1, &gpu.fogBuffer);
+    glNamedBufferStorage(gpu.fogBuffer, count * sizeof(gpuFog_t), fogs.data(), 0);
+    glObjectLabel(GL_BUFFER, gpu.fogBuffer, -1, va("world fogs (%s)", world->baseName));
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, gpu.fogBuffer);
+}
+
+/*
 =================
 RE_LoadWorldMap
 
@@ -2096,6 +2142,8 @@ void RE_LoadWorldMap_Actual( const char *name, world_t &worldData, int index )
 
 		// only set tr.world now that we know the entire level has loaded properly
 		tr.world = &worldData;
+
+		R_UploadWorldFogs( tr.world );
 	}
 
 	if (ri.CM_GetCachedMapDiskImage())

@@ -8,6 +8,32 @@ layout(binding = 1) uniform sampler2D u_texture1;
 layout(location = 0) in vec2 in_TexCoord0;
 layout(location = 1) in vec2 in_TexCoord1;
 layout(location = 2) in vec4 in_Color;
+layout(location = 3) in float in_FogDepth;
+
+vec4 ApplyFog(vec4 color)
+{
+	if (u_FogMode == FOG_NONE) {
+		return color;
+	}
+
+	float f;
+	if (u_FogMode == FOG_EXP2) {
+		float d = fogs[u_FogIndex].density * in_FogDepth;
+		f = exp(-d * d);
+	} else {
+		f = (u_FogEnd - in_FogDepth) / (u_FogEnd - u_FogStart);
+	}
+	f = clamp(f, 0.0, 1.0);
+
+	vec3 fogColor = fogs[u_FogIndex].color;
+	if (u_FogColorOverride == FOG_COLOR_OVERRIDE_BLACK) {
+		fogColor = vec3(0.0);
+	} else if (u_FogColorOverride == FOG_COLOR_OVERRIDE_WHITE) {
+		fogColor = vec3(1.0);
+	}
+
+	return vec4(mix(fogColor, color.rgb, f), color.a);
+}
 
 void main()
 {
@@ -27,5 +53,5 @@ void main()
 			break;
 	}
 
-	gl_FragColor = in_Color * color;
+	gl_FragColor = ApplyFog(in_Color * color);
 }

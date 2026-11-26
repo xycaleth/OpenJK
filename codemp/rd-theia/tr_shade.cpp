@@ -222,6 +222,7 @@ void RB_BeginSurface( shader_t *shader, int fogNum ) {
 	tess.numVertexes = 0;
 	tess.shader = state;
 	tess.fogNum = fogNum;
+	tess.fog = {};
 	tess.dlightBits = 0;		// will be OR'd in by surface functions
 	tess.xstages = state->stages;
 	tess.numPasses = state->numUnfoggedPasses;
@@ -285,6 +286,7 @@ static void DrawMultitextured(
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
 		.colorBufferOffset = RB_ShaderWordOffset(colors),
+		.fog = tess.fog,
 	});
 
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
@@ -309,7 +311,6 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 	unsigned int		colorArray[SHADER_MAX_VERTEXES];
 	int		numVertexes;
 	float	radius;
-	int		fogging;
 	shaderStage_t *dStage;
 	vec3_t	posa;
 	vec3_t	posb;
@@ -498,23 +499,8 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			continue;
 		}
 
-		//don't have fog enabled when we redraw with alpha test, or it will double over
-		//and screw the tri up -rww
-		if (r_drawfog->value == 2 &&
-			tr.world &&
-			(tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs))
-		{
-			fogging = qglIsEnabled(GL_FOG);
-
-			if (fogging)
-			{
-				qglDisable(GL_FOG);
-			}
-		}
-		else
-		{
-			fogging = 0;
-		}
+		// No GL fog on dlight passes: it would double over the fogged surface (vanilla
+		// disabled GL_FOG here). Their draw params leave fog off.
 
 
 		dStage = NULL;
@@ -595,10 +581,6 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
 		}
 
-		if (fogging)
-		{
-			qglEnable(GL_FOG);
-		}
 
 		backEnd.pc.c_totalIndexes += numVertexes;
 		backEnd.pc.c_dlightIndexes += numVertexes;
@@ -617,7 +599,6 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 	int		numIndexes;
 	float	scale;
 	float	radius;
-	int		fogging;
 	vec3_t	floatColor;
 	shaderStage_t *dStage;
 
@@ -841,23 +822,8 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			continue;
 		}
 
-		//don't have fog enabled when we redraw with alpha test, or it will double over
-		//and screw the tri up -rww
-		if (r_drawfog->value == 2 &&
-			tr.world &&
-			(tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs))
-		{
-			fogging = qglIsEnabled(GL_FOG);
-
-			if (fogging)
-			{
-				qglDisable(GL_FOG);
-			}
-		}
-		else
-		{
-			fogging = 0;
-		}
+		// No GL fog on dlight passes: it would double over the fogged surface (vanilla
+		// disabled GL_FOG here). Their draw params leave fog off.
 
 
 		dStage = NULL;
@@ -936,10 +902,6 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 		}
 
-		if (fogging)
-		{
-			qglEnable(GL_FOG);
-		}
 
 		backEnd.pc.c_totalIndexes += numIndexes;
 		backEnd.pc.c_dlightIndexes += numIndexes;
@@ -981,6 +943,8 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
+		// GL fog is still on here for the "special" fog slot, which gets both
+		.fog = tess.fog,
 	});
 
 	GL_UseProgram(PROGRAM_DEFAULT);
@@ -1415,22 +1379,14 @@ void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 /*
 ** RB_IterateStagesGeneric
 */
-static vec4_t	GLFogOverrideColors[GLFOGOVERRIDE_MAX] =
-{
-	{ 0.0, 0.0, 0.0, 1.0 },	// GLFOGOVERRIDE_NONE
-	{ 0.0, 0.0, 0.0, 1.0 },	// GLFOGOVERRIDE_BLACK
-	{ 1.0, 1.0, 1.0, 1.0 }	// GLFOGOVERRIDE_WHITE
-};
-
-static const float logtestExp2 = (sqrt( -log( 1.0 / 255.0 ) ));
 extern bool tr_stencilled; //tr_backend.cpp
 static void RB_IterateStagesGeneric(
 	shaderCommands_t *input, const gpuAlloc_t &positionsBuffer, const gpuAlloc_t &indexBuffer)
 {
 	int stage;
-	bool	UseGLFog = false;
 	bool	FogColorChange = false;
 	fog_t	*fog = NULL;
+	fogState_t &fogState = tess.fog;
 
 	if (tess.fogNum && tess.shader->fogPass && (tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs)
 		&& r_drawfog->value == 2)
@@ -1459,27 +1415,18 @@ static void RB_IterateStagesGeneric(
 				}
 			}
 
-			qglFogi(GL_FOG_MODE, GL_LINEAR);
-
-			qglFogf(GL_FOG_START, fStart);
-			qglFogf(GL_FOG_END, tr.distanceCull);
+			fogState.mode = FOG_MODE_LINEAR;
+			fogState.start = fStart;
+			fogState.end = tr.distanceCull;
 		}
 		else
 		{
-			qglFogi(GL_FOG_MODE, GL_EXP2);
-			qglFogf(GL_FOG_DENSITY, logtestExp2 / fog->parms.depthForOpaque);
+			// density is fog_t::density, in gpu.fogBuffer
+			fogState.mode = FOG_MODE_EXP2;
 		}
-		if ( g_bRenderGlowingObjects )
-		{
-			const float fogColor[3] = { 0.0f, 0.0f, 0.0f };
-			qglFogfv(GL_FOG_COLOR, fogColor );
-		}
-		else
-		{
-			qglFogfv(GL_FOG_COLOR, fog->parms.color);
-		}
-		qglEnable(GL_FOG);
-		UseGLFog = true;
+		fogState.index = tess.fogNum;
+		// the glow pass fogs to black
+		fogState.colorOverride = g_bRenderGlowingObjects ? GLFOGOVERRIDE_BLACK : GLFOGOVERRIDE_NONE;
 	}
 
 	GL_UseProgram(PROGRAM_DEFAULT);
@@ -1531,18 +1478,21 @@ static void RB_IterateStagesGeneric(
 			continue;
 		}
 
-		if (UseGLFog)
+		// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
+		// The colour override only matters when tess.fog.mode is on: the shader ignores it
+		// otherwise. FogColorChange tracks a stage having changed the colour, so the next stage
+		// without an override (and RB_FogPass/surface sprites, after the loop) get the fog's own
+		// colour back. Quirk kept for parity: in the glow pass that restore is to the fog's colour,
+		// not black, so glow stages after an override stage fog to the map colour.
+		if (pStage->mGLFogColorOverride)
 		{
-			if (pStage->mGLFogColorOverride)
-			{
-				qglFogfv(GL_FOG_COLOR, GLFogOverrideColors[pStage->mGLFogColorOverride]);
-				FogColorChange = true;
-			}
-			else if (FogColorChange && fog)
-			{
-				FogColorChange = false;
-				qglFogfv(GL_FOG_COLOR, fog->parms.color);
-			}
+			fogState.colorOverride = pStage->mGLFogColorOverride;
+			FogColorChange = true;
+		}
+		else if (FogColorChange)
+		{
+			FogColorChange = false;
+			fogState.colorOverride = GLFOGOVERRIDE_NONE;
 		}
 
 		if (!input->fading)
@@ -1617,6 +1567,7 @@ static void RB_IterateStagesGeneric(
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colors),
+				.fog = tess.fog,
 			});
 
 			//
@@ -1636,7 +1587,7 @@ static void RB_IterateStagesGeneric(
 
 	if (FogColorChange)
 	{
-		qglFogfv(GL_FOG_COLOR, fog->parms.color);
+		fogState.colorOverride = GLFOGOVERRIDE_NONE;
 	}
 }
 
@@ -1733,14 +1684,6 @@ void RB_StageIteratorGeneric( void )
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	GL_UseProgram(PROGRAM_NONE);
-
-	//don't disable the hardware fog til after we do surface sprites
-	if (r_drawfog->value == 2 &&
-		tess.fogNum && tess.shader->fogPass &&
-		(tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs))
-	{
-		qglDisable(GL_FOG);
-	}
 }
 
 

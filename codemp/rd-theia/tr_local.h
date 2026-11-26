@@ -581,6 +581,7 @@ typedef struct fog_s {
 
 	unsigned	colorInt;				// in packed byte format
 	float		tcScale;				// texture coordinate vector scales
+	float		density;				// GL_EXP2 fog density for r_drawfog 2
 	fogParms_t	parms;
 
 	// for clipping distance in fog when outside
@@ -1106,9 +1107,37 @@ enum glslProgram_t
 	PROGRAM_COUNT
 };
 
+// Mirrors the fog fields of DrawParams in common.glsl.
+enum glFogMode_t : uint32_t
+{
+	FOG_MODE_NONE = 0,
+	FOG_MODE_EXP2,
+	FOG_MODE_LINEAR,		// ranged fog (sniper scope)
+};
+
+struct fogState_t
+{
+	uint32_t	mode = FOG_MODE_NONE;			// glFogMode_t
+	uint32_t	index = 0;					// into gpu.fogBuffer (world fog number)
+	uint32_t	colorOverride = GLFOGOVERRIDE_NONE;	// EGLFogOverride: the fog's colour, black or white
+	float		start = 0.0f;				// FOG_MODE_LINEAR only
+	float		end = 0.0f;
+};
+
+// Mirrors WorldFog in common.glsl.
+struct gpuFog_t
+{
+	float		color[3];					// GL_FOG_COLOR
+	float		density;					// GL_FOG_DENSITY for FOG_MODE_EXP2
+};
+
 struct gpuGlobals_t
 {
 	GLuint	globalVao;
+
+	// Per-map fog parameters (gpuFog_t), indexed by fog number, plus one entry
+	// for the "special" fog slot tr.world->numfogs. Static between map loads.
+	GLuint	fogBuffer;
 
 	size_t	ssboAlignment;			// GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT
 
@@ -1147,6 +1176,7 @@ struct drawParams_t
 	uint32_t texCoord1BufferOffset = 0;
 	uint32_t colorBufferOffset = 0;
 	uint32_t colorBufferStride = 1;
+	fogState_t fog;			// GL fog for this draw; default is off
 };
 
 // Allocate size bytes from the current frame's ring buffer region.
@@ -1553,6 +1583,7 @@ struct shaderCommands_s
 	shader_t	*shader;
   float   shaderTime;
 	int			fogNum;
+	fogState_t fog;		// GL fog (r_drawfog 2) for this surface's stages and surface sprites
 
 	int			dlightBits;	// or together of all vertexDlightBits
 
