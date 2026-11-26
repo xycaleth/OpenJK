@@ -32,6 +32,7 @@ private:
 			textureBundle_t	*mTexBundle;
 			uint32_t	mGLStateBits;
 			int				mFogIndex;
+			fogState_t		mFogState;			// the surface's GL fog (r_drawfog 2), for both passes
 			qboolean		mUseFog;
 			vec4_t			mVerts[SHADER_MAX_VERTEXES];
 			vec2_t			mTextureCoords[SHADER_MAX_VERTEXES];	// Ideally this would be static, cause it never changes
@@ -45,7 +46,7 @@ public:
 			CQuickSpriteSystem();
 			~CQuickSpriteSystem();
 
-			void StartGroup(textureBundle_t *bundle, uint32_t glbits, int fogIndex = -1);
+			void StartGroup(textureBundle_t *bundle, uint32_t glbits, const fogState_t &fogState, int fogIndex = -1);
 			void EndGroup(void);
 
 			void Add(float *pointdata, color4ub_t color, vec2_t fog=NULL);

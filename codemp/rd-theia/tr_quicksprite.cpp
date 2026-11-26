@@ -83,8 +83,8 @@ void CQuickSpriteSystem::Flush(void)
 		return;
 	}
 
-	// Surface sprites share their surface's GL fog (tess.fog, r_drawfog 2), set by
-	// RB_IterateStagesGeneric.
+	// Both passes take the surface's GL fog (mFogState, r_drawfog 2), as GL fog stayed on
+	// through surface sprites.
 
 	//
 	// render the main pass
@@ -105,7 +105,7 @@ void CQuickSpriteSystem::Flush(void)
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
-		.fog = tess.fog,
+		.fog = mFogState,
 	});
 
 	glDrawArrays(GL_QUADS, 0, mNextVert);
@@ -136,7 +136,7 @@ void CQuickSpriteSystem::Flush(void)
 			.texCoord0BufferOffset = RB_ShaderWordOffset(fogTexCoordsBuffer),
 			.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			.colorBufferStride = 0,
-			.fog = tess.fog,
+			.fog = mFogState,
 		});
 
 		qglDrawArrays(GL_QUADS, 0, mNextVert);
@@ -149,9 +149,10 @@ void CQuickSpriteSystem::Flush(void)
 }
 
 
-void CQuickSpriteSystem::StartGroup(textureBundle_t *bundle, uint32_t glbits, int fogIndex )
+void CQuickSpriteSystem::StartGroup(textureBundle_t *bundle, uint32_t glbits, const fogState_t &fogState, int fogIndex )
 {
 	mNextVert = 0;
+	mFogState = fogState;
 
 	mTexBundle = bundle;
 	mGLStateBits = glbits;

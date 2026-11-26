@@ -222,7 +222,6 @@ void RB_BeginSurface( shader_t *shader, int fogNum ) {
 	tess.numVertexes = 0;
 	tess.shader = state;
 	tess.fogNum = fogNum;
-	tess.fog = {};
 	tess.dlightBits = 0;		// will be OR'd in by surface functions
 	tess.xstages = state->stages;
 	tess.numPasses = state->numUnfoggedPasses;
@@ -249,7 +248,8 @@ t1 = most downstream according to spec
 ===================
 */
 static void DrawMultitextured(
-	shaderCommands_t *input, int stage, const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer)
+	shaderCommands_t *input, int stage, const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer,
+	const fogState_t &fogState)
 {
 	shaderStage_t	*pStage;
 
@@ -286,7 +286,7 @@ static void DrawMultitextured(
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
 		.colorBufferOffset = RB_ShaderWordOffset(colors),
-		.fog = tess.fog,
+		.fog = fogState,
 	});
 
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
@@ -915,7 +915,7 @@ RB_FogPass
 Blends a fog texture on top of everything else
 ===================
 */
-static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer) {
+static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer, const fogState_t &fogState) {
 	fog_t		*fog;
 	int			i;
 
@@ -944,7 +944,7 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		// GL fog is still on here for the "special" fog slot, which gets both
-		.fog = tess.fog,
+		.fog = fogState,
 	});
 
 	GL_UseProgram(PROGRAM_DEFAULT);
@@ -1380,13 +1380,14 @@ void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 ** RB_IterateStagesGeneric
 */
 extern bool tr_stencilled; //tr_backend.cpp
-static void RB_IterateStagesGeneric(
+// Returns the GL fog state left after the last stage, for the fog pass and surface sprites.
+static fogState_t RB_IterateStagesGeneric(
 	shaderCommands_t *input, const gpuAlloc_t &positionsBuffer, const gpuAlloc_t &indexBuffer)
 {
 	int stage;
 	bool	FogColorChange = false;
 	fog_t	*fog = NULL;
-	fogState_t &fogState = tess.fog;
+	fogState_t fogState;
 
 	if (tess.fogNum && tess.shader->fogPass && (tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs)
 		&& r_drawfog->value == 2)
@@ -1479,7 +1480,7 @@ static void RB_IterateStagesGeneric(
 		}
 
 		// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
-		// The colour override only matters when tess.fog.mode is on: the shader ignores it
+		// The colour override only matters when fogState.mode is on: the shader ignores it
 		// otherwise. FogColorChange tracks a stage having changed the colour, so the next stage
 		// without an override (and RB_FogPass/surface sprites, after the loop) get the fog's own
 		// colour back. Quirk kept for parity: in the glow pass that restore is to the fog's colour,
@@ -1506,7 +1507,7 @@ static void RB_IterateStagesGeneric(
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
-			DrawMultitextured( input, stage, positionsBuffer, indexBuffer );
+			DrawMultitextured( input, stage, positionsBuffer, indexBuffer, fogState );
 		}
 		else
 		{
@@ -1567,7 +1568,7 @@ static void RB_IterateStagesGeneric(
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colors),
-				.fog = tess.fog,
+				.fog = fogState,
 			});
 
 			//
@@ -1589,6 +1590,8 @@ static void RB_IterateStagesGeneric(
 	{
 		fogState.colorOverride = GLFOGOVERRIDE_NONE;
 	}
+
+	return fogState;
 }
 
 
@@ -1636,7 +1639,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	// call shader function
 	//
-	RB_IterateStagesGeneric(input, pb, ib);
+	const fogState_t fogState = RB_IterateStagesGeneric(input, pb, ib);
 
 	//
 	// now do any dynamic lighting needed
@@ -1658,7 +1661,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	if (tr.world && (tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) && r_drawfog->value && tess.fogNum && tess.shader->fogPass)
 	{
-		RB_FogPass(pb, ib);
+		RB_FogPass(pb, ib, fogState);
 	}
 
 	//
@@ -1676,7 +1679,7 @@ void RB_StageIteratorGeneric( void )
 		{
 			if (tess.xstages[stage].ss && tess.xstages[stage].ss->surfaceSpriteType)
 			{	// Draw the surfacesprite
-				RB_DrawSurfaceSprites(&tess.xstages[stage], input);
+				RB_DrawSurfaceSprites(&tess.xstages[stage], input, fogState);
 			}
 		}
 	}

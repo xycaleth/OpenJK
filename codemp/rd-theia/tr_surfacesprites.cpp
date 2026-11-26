@@ -1428,7 +1428,7 @@ extern void R_WorldToLocal (vec3_t world, vec3_t localVec) ;
 extern float preTransEntMatrix[16], invEntMatrix[16];
 extern void R_InvertMatrix(float *sourcemat, float *destmat);
 
-void RB_DrawSurfaceSprites( shaderStage_t *stage, shaderCommands_t *input)
+void RB_DrawSurfaceSprites( shaderStage_t *stage, shaderCommands_t *input, const fogState_t &fogState )
 {
 	uint32_t	glbits=stage->stateBits;
 
@@ -1440,12 +1440,12 @@ void RB_DrawSurfaceSprites( shaderStage_t *stage, shaderCommands_t *input)
 	if ( tess.fogNum && tess.shader->fogPass && r_drawfog->value)
 	{
 		SSUsingFog = qtrue;
-		SQuickSprite.StartGroup(&stage->bundle[0], glbits, tess.fogNum);
+		SQuickSprite.StartGroup(&stage->bundle[0], glbits, fogState, tess.fogNum);
 	}
 	else
 	{
 		SSUsingFog = qfalse;
-		SQuickSprite.StartGroup(&stage->bundle[0], glbits);
+		SQuickSprite.StartGroup(&stage->bundle[0], glbits, fogState);
 	}
 
 	// Special provision in case the transparency is additive.

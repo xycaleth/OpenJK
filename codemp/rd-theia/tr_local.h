@@ -1583,7 +1583,6 @@ struct shaderCommands_s
 	shader_t	*shader;
   float   shaderTime;
 	int			fogNum;
-	fogState_t fog;		// GL fog (r_drawfog 2) for this surface's stages and surface sprites
 
 	int			dlightBits;	// or together of all vertexDlightBits
 
@@ -2007,6 +2006,6 @@ void RE_AddDecalToScene ( qhandle_t shader, const vec3_t origin, const vec3_t di
 void R_AddDecals( void );
 
 // tr_surfacesprites
-void RB_DrawSurfaceSprites( shaderStage_t *stage, shaderCommands_t *input);
+void RB_DrawSurfaceSprites( shaderStage_t *stage, shaderCommands_t *input, const fogState_t &fogState );
 
 qboolean ShaderHashTableExists(void);
