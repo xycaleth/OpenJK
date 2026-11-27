@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // tr_image.c
+#include "qgl.h"
 #include "tr_local.h"
 #include "../rd-common/tr_common.h"
 
@@ -524,7 +525,6 @@ public:
 typedef std::map <const char *, image_t *, CStringComparator> AllocatedImages_t;
 AllocatedImages_t AllocatedImages;
 AllocatedImages_t::iterator itAllocatedImages;
-int giTextureBindNum = 1024;	// will be set to this anyway at runtime, but wtf?
 
 
 // return = number of images in the list, for those interested
@@ -554,7 +554,7 @@ static void R_Images_DeleteImageContents( image_t *pImage )
 	assert(pImage);	// should never be called with NULL
 	if (pImage)
 	{
-		qglDeleteTextures( 1, &pImage->texnum );
+		qglDeleteTextures(1, &pImage->texnum);
 		Z_Free(pImage);
 	}
 }
@@ -836,8 +836,6 @@ void R_Images_Clear(void)
 	}
 
 	AllocatedImages.clear();
-
-	giTextureBindNum = 1024;
 }
 
 
@@ -1006,7 +1004,8 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 	image = (image_t*) Z_Malloc( sizeof( image_t ), TAG_IMAGE_T, qtrue );
 //	memset(image,0,sizeof(*image));	// qtrue above does this
 
-	image->texnum = 1024 + giTextureBindNum++;	// ++ is of course staggeringly important...
+	glCreateTextures(bRectangle ? GL_TEXTURE_RECTANGLE : GL_TEXTURE_2D, 1, &image->texnum);
+	glObjectLabel(GL_TEXTURE, image->texnum, -1, name);
 
 	// record which map it was used on...
 	//
@@ -1313,7 +1312,8 @@ void R_CreateBuiltinImages( void ) {
 	tr.screenImage = R_CreateImage("*screen", (byte *)data, 8, 8, GL_RGBA, qfalse, qfalse, qfalse, GL_REPEAT );
 
 	// Create the scene glow image. - AReis
-	tr.screenGlow = 1024 + giTextureBindNum++;
+	glCreateTextures(GL_TEXTURE_RECTANGLE, 1, &tr.screenGlow);
+	glObjectLabel(GL_TEXTURE, tr.screenGlow, -1, "screen glow");
 	qglDisable( GL_TEXTURE_2D );
 	qglEnable( GL_TEXTURE_RECTANGLE );
 	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
@@ -1324,7 +1324,8 @@ void R_CreateBuiltinImages( void ) {
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_WRAP_T, GL_CLAMP );
 
 	// Create the scene image. - AReis
-	tr.sceneImage = 1024 + giTextureBindNum++;
+	glCreateTextures(GL_TEXTURE_RECTANGLE, 1, &tr.sceneImage);
+	glObjectLabel(GL_TEXTURE, tr.sceneImage, -1, "scene image");
 	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
 	qglTexImage2D( GL_TEXTURE_RECTANGLE, 0, GL_RGBA16, glConfig.vidWidth, glConfig.vidHeight, 0, GL_RGB, GL_FLOAT, 0 );
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
@@ -1341,7 +1342,8 @@ void R_CreateBuiltinImages( void ) {
 	{
 		r_DynamicGlowHeight->integer = glConfig.vidHeight;
 	}
-	tr.blurImage = 1024 + giTextureBindNum++;
+	glCreateTextures(GL_TEXTURE_RECTANGLE, 1, &tr.blurImage);
+	glObjectLabel(GL_TEXTURE, tr.blurImage, -1, "blur image");
 	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
 	qglTexImage2D( GL_TEXTURE_RECTANGLE, 0, GL_RGBA16, r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer, 0, GL_RGB, GL_FLOAT, 0 );
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
@@ -1353,7 +1355,8 @@ void R_CreateBuiltinImages( void ) {
 	if ( glConfigExt.doGammaCorrectionWithShaders )
 	{
 		qglEnable( GL_TEXTURE_3D );
-		tr.gammaCorrectLUTImage = 1024 + giTextureBindNum++;
+		glCreateTextures(GL_TEXTURE_3D, 1, &tr.gammaCorrectLUTImage);
+		glObjectLabel(GL_TEXTURE, tr.gammaCorrectLUTImage, -1, "gamma correct LUT");
 		qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 		qglTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 64, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
