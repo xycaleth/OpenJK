@@ -156,6 +156,7 @@ static void DrawTris (shaderCommands_t *input) {
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
+	GL_UseProgram(PROGRAM_NONE);
 
 	qglDepthRange( 0, 1 );
 }
@@ -202,6 +203,7 @@ static void DrawNormals (shaderCommands_t *input) {
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
+	GL_UseProgram(PROGRAM_NONE);
 
 	qglDepthRange( 0, 1 );
 }
