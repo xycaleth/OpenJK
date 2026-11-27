@@ -137,23 +137,6 @@ static char *GenerateImageMappingName( const char *name )
 static float R_BytesPerTex (int format)
 {
 	switch ( format ) {
-	case 1:
-		//"I    "
-		return 1;
-		break;
-	case 2:
-		//"IA   "
-		return 2;
-		break;
-	case 3:
-		//"RGB  "
-		return glConfig.colorBits/8.0f;
-		break;
-	case 4:
-		//"RGBA "
-		return glConfig.colorBits/8.0f;
-		break;
-
 	case GL_RGBA4:
 		//"RGBA4"
 		return 2;
@@ -229,23 +212,11 @@ void R_ImageList_f( void ) {
 		ri.Printf( PRINT_ALL,   "%4i: %4i %4i  %s ",
 			i, image->width, image->height, yesno[image->mipmap] );
 		switch ( image->internalFormat ) {
-		case 1:
-			ri.Printf( PRINT_ALL, "I    " );
-			break;
-		case 2:
-			ri.Printf( PRINT_ALL, "IA   " );
-			break;
-		case 3:
-			ri.Printf( PRINT_ALL, "RGB  " );
-			break;
-		case 4:
-			ri.Printf( PRINT_ALL, "RGBA " );
-			break;
 		case GL_RGBA8:
 			ri.Printf( PRINT_ALL, "RGBA8" );
 			break;
 		case GL_RGB8:
-			ri.Printf( PRINT_ALL, "RGB8" );
+			ri.Printf( PRINT_ALL, "RGB8 " );
 			break;
 		case GL_RGBA4:
 			ri.Printf( PRINT_ALL, "RGBA4" );
@@ -640,13 +611,9 @@ static void Upload32( unsigned *data,
 			{
 				*pformat = GL_RGB5;
 			}
-			else if ( r_texturebits->integer == 32 )
-			{
-				*pformat = GL_RGB8;
-			}
 			else
 			{
-				*pformat = 3;
+				*pformat = GL_RGB8;
 			}
 		}
 		else if ( samples == 4 )
@@ -655,13 +622,9 @@ static void Upload32( unsigned *data,
 			{
 				*pformat = GL_RGBA4;
 			}
-			else if ( r_texturebits->integer == 32 )
-			{
-				*pformat = GL_RGBA8;
-			}
 			else
 			{
-				*pformat = 4;
+				*pformat = GL_RGBA8;
 			}
 		}
 

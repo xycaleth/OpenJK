@@ -1027,7 +1027,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 						tmp = (byte *)Z_Malloc((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), TAG_ICARUS, qtrue);
 					}
 					qglReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-					qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
+					qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
 #endif
 
 					if (radX > glConfig.maxTextureSize)
@@ -1829,7 +1829,7 @@ static void RB_GammaCorrectRender()
 	qglEnable(GL_TEXTURE_RECTANGLE);
 	GL_SelectTexture(0);
 	qglBindTexture(GL_TEXTURE_RECTANGLE, tr.sceneImage);
-	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE, 0, GL_RGBA, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
+	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE, 0, GL_RGBA8, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
 
 	qglEnable(GL_TEXTURE_3D);
 	GL_SelectTexture(1);
