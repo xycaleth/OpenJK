@@ -364,27 +364,67 @@ static void MakeSkyVec( float s, float t, int axis, float outSt[2], vec3_t outXY
 static vec3_t	s_skyPoints[SKY_SUBDIVISIONS+1][SKY_SUBDIVISIONS+1];
 static float	s_skyTexCoords[SKY_SUBDIVISIONS+1][SKY_SUBDIVISIONS+1][2];
 
+// One indexed grid per side, streamed through the ring and drawn with the
+// default program. Expects the ring bound as the element buffer and SSBO 1.
 static void DrawSkySide( struct image_s *image, const int mins[2], const int maxs[2] )
 {
-	int s, t;
+    const int s0 = mins[0] + HALF_SKY_SUBDIVISIONS, s1 = maxs[0] + HALF_SKY_SUBDIVISIONS;
+    const int t0 = mins[1] + HALF_SKY_SUBDIVISIONS, t1 = maxs[1] + HALF_SKY_SUBDIVISIONS;
+    const int cols = s1 - s0 + 1;
+    const int rows = t1 - t0 + 1;
+    const int numVertexes = cols * rows;
+    const int numIndexes = (cols - 1) * (rows - 1) * 6;
+    if (numIndexes <= 0) {
+        return;
+    }
 
-	GL_Bind( image );
+    gpuAlloc_t pb =
+        R_RingAlloc(numVertexes * sizeof(vec4_t), 16); // LoadVec3 reads a 16-byte stride
+    gpuAlloc_t tb = R_RingAlloc(numVertexes * sizeof(vec2_t), 8);
+    gpuAlloc_t ib = R_RingAlloc(numIndexes * sizeof(glIndex_t), sizeof(glIndex_t));
 
-	for ( t = mins[1]+HALF_SKY_SUBDIVISIONS; t < maxs[1]+HALF_SKY_SUBDIVISIONS; t++ )
-	{
-		qglBegin( GL_TRIANGLE_STRIP );
+    vec4_t *xyz = (vec4_t *)pb.ptr;
+    vec2_t *st = (vec2_t *)tb.ptr;
+    int v = 0;
+    for (int t = t0; t <= t1; t++) {
+        for (int s = s0; s <= s1; s++, v++) {
+            VectorAdd(s_skyPoints[t][s], backEnd.viewParms.ori.origin, xyz[v]);
+            xyz[v][3] = 1.0f;
+            st[v][0] = s_skyTexCoords[t][s][0];
+            st[v][1] = s_skyTexCoords[t][s][1];
+        }
+    }
 
-		for ( s = mins[0]+HALF_SKY_SUBDIVISIONS; s <= maxs[0]+HALF_SKY_SUBDIVISIONS; s++ )
-		{
-			qglTexCoord2fv( s_skyTexCoords[t][s] );
-			qglVertex3fv( s_skyPoints[t][s] );
+    glIndex_t *indexes = (glIndex_t *)ib.ptr;
+    for (int t = 0; t < rows - 1; t++) {
+        for (int s = 0; s < cols - 1; s++) {
+            const glIndex_t a = t * cols + s;
+            const glIndex_t b = a + 1;
+            const glIndex_t c = a + cols;
+            const glIndex_t d = c + 1;
+            *indexes++ = a;
+            *indexes++ = c;
+            *indexes++ = b;
+            *indexes++ = b;
+            *indexes++ = c;
+            *indexes++ = d;
+        }
+    }
 
-			qglTexCoord2fv( s_skyTexCoords[t+1][s] );
-			qglVertex3fv( s_skyPoints[t+1][s] );
-		}
+    const byte light = (byte)(tr.identityLight * 255.0f);
+    const byte color[4] = {light, light, light, 255};
+    gpuAlloc_t cb = R_RingAllocCopy(color, sizeof(color));
 
-		qglEnd();
-	}
+    GL_Bind(image);
+    RB_BindDrawParams({
+        .positionsBufferOffset = RB_ShaderWordOffset(pb),
+        .texCoord0BufferOffset = RB_ShaderWordOffset(tb),
+        .colorBufferOffset = RB_ShaderWordOffset(cb),
+        .colorBufferStride = 0,
+    });
+
+    GL_UseProgram(PROGRAM_DEFAULT);
+    qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
 }
 
 static void DrawSkyBox( shader_t *shader )
@@ -818,15 +858,16 @@ void RB_StageIteratorSky( void )
 
 	// draw the outer skybox
 	if ( tess.shader->sky->outerbox[0] && tess.shader->sky->outerbox[0] != tr.defaultImage ) {
-		qglColor3f( tr.identityLight, tr.identityLight, tr.identityLight );
-
-		qglPushMatrix ();
+		RB_DebugGroup group( "sky box" );
 		GL_State( 0 );
-		qglTranslatef (backEnd.viewParms.ori.origin[0], backEnd.viewParms.ori.origin[1], backEnd.viewParms.ori.origin[2]);
+
+		glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer );
+		glBindBufferBase( GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer );
 
 		DrawSkyBox( tess.shader );
 
-		qglPopMatrix();
+		glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
+		GL_UseProgram( PROGRAM_NONE );
 	}
 
 	// generate the vertexes for all the clouds, which will be drawn
