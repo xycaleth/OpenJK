@@ -31,11 +31,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #	define APIENTRY GLAD_API_PTR
 #endif
 
-// GL_S3_s3tc (legacy vanilla path; not in the glad registry selection).
-#ifndef GL_RGB4_S3TC
-#	define GL_RGB4_S3TC 0x83A1
-#endif
-
 #define qglAccum glAccum
 #define qglAlphaFunc glAlphaFunc
 #define qglAreTexturesResident glAreTexturesResident
