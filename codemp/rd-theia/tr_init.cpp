@@ -236,7 +236,7 @@ void R_Splash()
 		pImage = R_FindImageFile( "menu/splash", qfalse, qfalse, qfalse, GL_CLAMP);
 	}
 */
-	pImage = R_FindImageFile( "menu/splash", qfalse, qfalse, qfalse, GL_CLAMP);
+	pImage = R_FindImageFile( "menu/splash", qfalse, qfalse, qfalse, GL_CLAMP_TO_EDGE);
 	extern void	RB_SetGL2D (void);
 	RB_SetGL2D();
 	if (pImage )
