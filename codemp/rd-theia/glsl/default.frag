@@ -10,6 +10,8 @@ layout(location = 1) in vec2 in_TexCoord1;
 layout(location = 2) in vec4 in_Color;
 layout(location = 3) in float in_FogDepth;
 
+layout(location = 0) out vec4 out_Color;
+
 vec4 ApplyFog(vec4 color)
 {
 	if (u_FogMode == FOG_NONE) {
@@ -68,5 +70,5 @@ void main()
 	if (color.a < 0.75) { discard; }
 #endif
 
-	gl_FragColor = ApplyFog(color);
+	out_Color = ApplyFog(color);
 }
