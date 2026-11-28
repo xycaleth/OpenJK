@@ -435,10 +435,10 @@ void RB_ShadowFinish( void ) {
 	qglStencilOp( GL_KEEP, GL_KEEP, GL_KEEP );
 
 	bool planeZeroBack = false;
-	if (qglIsEnabled(GL_CLIP_PLANE0))
+	if (qglIsEnabled(GL_CLIP_DISTANCE0))
 	{
 		planeZeroBack = true;
-		qglDisable (GL_CLIP_PLANE0);
+		qglDisable (GL_CLIP_DISTANCE0);
 	}
 	GL_Cull(CT_TWO_SIDED);
 	//qglDisable (GL_CULL_FACE);
@@ -469,7 +469,7 @@ void RB_ShadowFinish( void ) {
 	qglDisable( GL_STENCIL_TEST );
 	if (planeZeroBack)
 	{
-		qglEnable (GL_CLIP_PLANE0);
+		qglEnable (GL_CLIP_DISTANCE0);
 	}
 	qglPopMatrix();
 }
@@ -611,7 +611,7 @@ void RB_DistortionFill(void)
 	qglStencilFunc(GL_NOTEQUAL, 0, 0xFFFFFFFF);
 	qglStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
 
-	qglDisable (GL_CLIP_PLANE0);
+	qglDisable (GL_CLIP_DISTANCE0);
 	GL_Cull( CT_TWO_SIDED );
 
 	//reset the view matrices and go into ortho mode

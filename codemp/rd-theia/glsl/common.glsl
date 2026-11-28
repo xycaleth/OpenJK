@@ -79,10 +79,19 @@ mat4 LoadMat4(uint wordOffset)
 		LoadVec4(wordOffset, 3));
 }
 
-// ViewParams (gpuViewParams_t in tr_local.h): mat4 projection at word 0.
-mat4 LoadProjection()
+// ViewParams (gpuViewParams_t in tr_local.h)
+struct ViewParams
 {
-	return LoadMat4(u_ViewParamsOffset);
+	mat4 projection;
+	vec4 clipPlane;
+};
+
+ViewParams LoadViewParams()
+{
+	ViewParams view;
+	view.projection = LoadMat4(u_ViewParamsOffset);
+	view.clipPlane = LoadVec4(u_ViewParamsOffset + 16u, 0);
+	return view;
 }
 
 // EntityParams (gpuEntityParams_t in tr_local.h): mat4 modelView at word 0.

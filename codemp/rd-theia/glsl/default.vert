@@ -1,4 +1,4 @@
-#version 460 compatibility
+#version 460 core
 
 #include "common.glsl"
 
@@ -17,9 +17,11 @@ void main()
 	vec3 position = LoadVec3(u_PositionOffset, v);
 	vec4 eyePos = LoadModelView() * vec4(position, 1.0);
 
-	gl_Position = LoadProjection() * eyePos;
-	gl_ClipVertex = eyePos;
-	
+	ViewParams view = LoadViewParams();
+
+	gl_Position = view.projection * eyePos;
+	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
+
 	out_FogDepth = abs(eyePos.z);
 	out_Color = UnpackColor(dwords[u_ColorOffset + v * u_ColorStride]);
 	out_TexCoord0 = LoadVec2(u_TexCoord0Offset, v);

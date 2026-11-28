@@ -1180,6 +1180,7 @@ struct gpuAlloc_t
 struct gpuViewParams_t
 {
 	float projection[16];	// column-major
+	float clipPlane[4];
 };
 
 // Per-entity constants, written when the entity changes (RB_SetModelView). Mirrors EntityParams in common.glsl.
@@ -1652,6 +1653,7 @@ uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);
 void RB_BindDrawParams(const drawParams_t &params);
 // Write the params to the ring; later draws reference them until the next call.
 void RB_SetViewParams(const gpuViewParams_t &params);
+void RB_SetNoClipPlane(gpuViewParams_t &params);
 void RB_SetEntityParams(const gpuEntityParams_t &params);
 // Mark both missing, so a draw before the next RB_Set*Params asserts. Call when the ring region changes.
 void RB_ClearViewAndEntityParams();

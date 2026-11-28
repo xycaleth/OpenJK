@@ -58,6 +58,15 @@ void RB_SetViewParams(const gpuViewParams_t &params)
 	backEnd.viewParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&params, sizeof(params)));
 }
 
+// A plane that keeps everything, for views without a portal plane.
+void RB_SetNoClipPlane(gpuViewParams_t &params)
+{
+	params.clipPlane[0] = 0.0f;
+	params.clipPlane[1] = 0.0f;
+	params.clipPlane[2] = 0.0f;
+	params.clipPlane[3] = 1.0f;
+}
+
 void RB_SetEntityParams(const gpuEntityParams_t &params)
 {
 	backEnd.entityParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&params, sizeof(params)));

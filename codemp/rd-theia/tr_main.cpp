@@ -838,28 +838,15 @@ static qboolean IsMirror( const drawSurf_t *drawSurf, int entityNum )
 	return qfalse;
 }
 
-/*
-** SurfIsOffscreen
-**
-** Determines if a surface is completely offscreen.
-*/
-static qboolean SurfIsOffscreen( const drawSurf_t *drawSurf, vec4_t clipDest[128] ) {
+// SurfIsOffscreen's tests, on the surface already tessellated into tess.
+static qboolean TessIsOffscreen( const drawSurf_t *drawSurf, int entityNum ) {
 	float shortest = 100000000;
-	int entityNum;
 	int numTriangles;
-	shader_t *shader;
-	int		fogNum;
-	int dlighted;
 	vec4_t clip, eye;
 	int i;
 	unsigned int pointOr = 0;
 	unsigned int pointAnd = (unsigned int)~0;
 
-	R_RotateForViewer();
-
-	R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted );
-	RB_BeginSurface( shader, fogNum );
-	rb_surfaceTable[ *drawSurf->surface ]( drawSurf->surface );
 	assert( tess.numVertexes < 128 );
 	for ( i = 0; i < tess.numVertexes; i++ )
 	{
@@ -933,6 +920,32 @@ static qboolean SurfIsOffscreen( const drawSurf_t *drawSurf, vec4_t clipDest[128
 	}
 
 	return qfalse;
+}
+
+/*
+** SurfIsOffscreen
+**
+** Determines if a surface is completely offscreen.
+*/
+static qboolean SurfIsOffscreen( const drawSurf_t *drawSurf, vec4_t clipDest[128] ) {
+	int entityNum;
+	shader_t *shader;
+	int		fogNum;
+	int dlighted;
+
+	R_RotateForViewer();
+
+	R_DecomposeSort( drawSurf->sort, &entityNum, &shader, &fogNum, &dlighted );
+	RB_BeginSurface( shader, fogNum );
+	rb_surfaceTable[ *drawSurf->surface ]( drawSurf->surface );
+
+	const qboolean offscreen = TessIsOffscreen( drawSurf, entityNum );
+
+	// tess is the backend's batch; empty it, or the next backend flush draws this surface
+	tess.numIndexes = 0;
+	tess.numVertexes = 0;
+
+	return offscreen;
 }
 
 /*

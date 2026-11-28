@@ -513,8 +513,34 @@ void RB_BeginDrawingView (void) {
 	//
 	SetViewportAndScissor();
 
+	// portal plane in Quake view space, for glClipPlane through s_flipMatrix
+	double portalPlane[4];
+	if ( backEnd.viewParms.isPortal ) {
+		float	plane[4];
+
+		plane[0] = backEnd.viewParms.portalPlane.normal[0];
+		plane[1] = backEnd.viewParms.portalPlane.normal[1];
+		plane[2] = backEnd.viewParms.portalPlane.normal[2];
+		plane[3] = backEnd.viewParms.portalPlane.dist;
+
+		portalPlane[0] = DotProduct (backEnd.viewParms.ori.axis[0], plane);
+		portalPlane[1] = DotProduct (backEnd.viewParms.ori.axis[1], plane);
+		portalPlane[2] = DotProduct (backEnd.viewParms.ori.axis[2], plane);
+		portalPlane[3] = DotProduct (plane, backEnd.viewParms.ori.origin) - plane[3];
+	}
+
 	gpuViewParams_t view;
 	Com_Memcpy( view.projection, backEnd.viewParms.projectionMatrix, sizeof( view.projection ) );
+	if ( backEnd.viewParms.isPortal ) {
+		// the same plane in GL eye space: s_flipMatrix is orthonormal, so the plane
+		// turns like a vector (quake x -> -z, y -> -x, z -> y)
+		view.clipPlane[0] = (float)-portalPlane[1];
+		view.clipPlane[1] = (float)portalPlane[2];
+		view.clipPlane[2] = (float)-portalPlane[0];
+		view.clipPlane[3] = (float)portalPlane[3];
+	} else {
+		RB_SetNoClipPlane( view );
+	}
 	RB_SetViewParams( view );
 
 	// ensures that depth writes are enabled for the depth clear
@@ -592,26 +618,16 @@ void RB_BeginDrawingView (void) {
 	backEnd.skyRenderedThisView = qfalse;
 
 	// clip to the plane of the portal
+	// default.vert writes gl_ClipDistance[0] from view.clipPlane. glClipPlane is only
+	// for the immediate-mode draws that still run fixed function (shadow volumes,
+	// world effects); it takes the plane through the inverse of this modelview.
+	// GL_CLIP_PLANE0 and GL_CLIP_DISTANCE0 are the same enable.
 	if ( backEnd.viewParms.isPortal ) {
-		float	plane[4];
-		double	plane2[4];
-
-		plane[0] = backEnd.viewParms.portalPlane.normal[0];
-		plane[1] = backEnd.viewParms.portalPlane.normal[1];
-		plane[2] = backEnd.viewParms.portalPlane.normal[2];
-		plane[3] = backEnd.viewParms.portalPlane.dist;
-
-		plane2[0] = DotProduct (backEnd.viewParms.ori.axis[0], plane);
-		plane2[1] = DotProduct (backEnd.viewParms.ori.axis[1], plane);
-		plane2[2] = DotProduct (backEnd.viewParms.ori.axis[2], plane);
-		plane2[3] = DotProduct (plane, backEnd.viewParms.ori.origin) - plane[3];
-
-		// FF only: glClipPlane takes the plane through the inverse of this modelview
 		qglLoadMatrixf( s_flipMatrix );
-		qglClipPlane (GL_CLIP_PLANE0, plane2);
-		qglEnable (GL_CLIP_PLANE0);
+		qglClipPlane (GL_CLIP_PLANE0, portalPlane);
+		qglEnable (GL_CLIP_DISTANCE0);
 	} else {
-		qglDisable (GL_CLIP_PLANE0);
+		qglDisable (GL_CLIP_DISTANCE0);
 	}
 }
 
@@ -1247,6 +1263,7 @@ void	RB_SetGL2D (void) {
 	qglScissor( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 	gpuViewParams_t view;
 	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
+	RB_SetNoClipPlane( view );
 	RB_SetViewParams( view );
 	qglMatrixMode(GL_PROJECTION);
 	qglLoadMatrixf( view.projection );
@@ -1258,7 +1275,7 @@ void	RB_SetGL2D (void) {
 			  GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
 
 	qglDisable( GL_CULL_FACE );
-	qglDisable( GL_CLIP_PLANE0 );
+	qglDisable( GL_CLIP_DISTANCE0 );
 
 	// set time for 2D shaders
 	backEnd.refdef.time = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
@@ -2112,7 +2129,7 @@ void EndPixelShader()
 
 static inline void RB_BlurGlowTexture()
 {
-	qglDisable (GL_CLIP_PLANE0);
+	qglDisable (GL_CLIP_DISTANCE0);
 	GL_Cull( CT_TWO_SIDED );
 	qglDisable( GL_DEPTH_TEST );
 
@@ -2284,7 +2301,7 @@ static inline void RB_BlurGlowTexture()
 // Draw the glow blur over the screen additively.
 static inline void RB_DrawGlowOverlay()
 {
-	qglDisable (GL_CLIP_PLANE0);
+	qglDisable (GL_CLIP_DISTANCE0);
 	GL_Cull( CT_TWO_SIDED );
 	qglDisable( GL_DEPTH_TEST );
 
