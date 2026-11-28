@@ -1331,7 +1331,7 @@ void R_Register( void )
 	r_ext_gamma_control					= ri.Cvar_Get( "r_ext_gamma_control",				"1",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ext_texture_filter_anisotropic	= ri.Cvar_Get( "r_ext_texture_filter_anisotropic",	"16",						CVAR_ARCHIVE_ND, "" );
 	r_gammaShaders						= ri.Cvar_Get( "r_gammaShaders",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
-	r_ringBufferMbPerFrame			= ri.Cvar_Get( "r_ringBufferMbPerFrame",			"8",							CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of streamed vertex and index data per frame" );
+	r_ringBufferMbPerFrame			= ri.Cvar_Get( "r_ringBufferMbPerFrame",			"12",							CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of streamed vertex and index data per frame" );
 	ri.Cvar_CheckRange( r_ringBufferMbPerFrame, 1, 1024, qtrue );
 	r_debugContext					= ri.Cvar_Get( "r_debugContext",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "1: GL debug context, log driver errors and warnings. 2: also break into the debugger on errors" );
 	ri.Cvar_CheckRange( r_debugContext, 0, 2, qtrue );
