@@ -42,9 +42,12 @@ void main()
 		case TEXENV_NONE:
 			color = texture(u_texture0, in_TexCoord0);
 			break;
-		case TEXENV_ADD:
-			color = texture(u_texture0, in_TexCoord0) + texture(u_texture1, in_TexCoord1);
+		case TEXENV_ADD: {
+			vec4 c0 = texture(u_texture0, in_TexCoord0);
+			vec4 c1 = texture(u_texture1, in_TexCoord1);
+			color = vec4(c0.rgb + c1.rgb, c0.a * c1.a);
 			break;
+		}
 		case TEXENV_REPLACE:
 			color = texture(u_texture1, in_TexCoord1);
 			break;
