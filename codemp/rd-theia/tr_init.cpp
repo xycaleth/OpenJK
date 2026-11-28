@@ -1492,6 +1492,7 @@ void R_Init( void ) {
 	// clear all our internal state
 	memset( &tr, 0, sizeof( tr ) );
 	memset( &backEnd, 0, sizeof( backEnd ) );
+	RB_ClearViewAndEntityParams();
 	memset( &tess, 0, sizeof( tess ) );
 
 //	Swap_Init();

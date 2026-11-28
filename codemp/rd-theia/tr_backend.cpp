@@ -53,6 +53,37 @@ static const float s_flipMatrix[16] = {
 	0, 0, 0, 1
 };
 
+static const float s_identityMatrix[16] = {
+	1, 0, 0, 0,
+	0, 1, 0, 0,
+	0, 0, 1, 0,
+	0, 0, 0, 1
+};
+
+// Same matrix as glOrtho, column-major.
+static void RB_MakeOrthoMatrix(float left, float right, float bottom, float top, float zNear, float zFar, float out[16])
+{
+	Com_Memset(out, 0, 16 * sizeof(float));
+	out[0] = 2.0f / (right - left);
+	out[5] = 2.0f / (top - bottom);
+	out[10] = -2.0f / (zFar - zNear);
+	out[12] = -(right + left) / (right - left);
+	out[13] = -(top + bottom) / (top - bottom);
+	out[14] = -(zFar + zNear) / (zFar - zNear);
+	out[15] = 1.0f;
+}
+
+// Load a modelview that GLSL draws use: into FF, and as the entity params.
+// FF-only loads (portal clip plane, world effects) call qglLoadMatrixf directly.
+static void RB_SetModelView( const float *modelView )
+{
+	qglLoadMatrixf( modelView );
+
+	gpuEntityParams_t params;
+	Com_Memcpy( params.modelView, modelView, sizeof( params.modelView ) );
+	RB_SetEntityParams( params );
+}
+
 /*
 ** GL_Bind
 */
@@ -482,6 +513,10 @@ void RB_BeginDrawingView (void) {
 	//
 	SetViewportAndScissor();
 
+	gpuViewParams_t view;
+	Com_Memcpy( view.projection, backEnd.viewParms.projectionMatrix, sizeof( view.projection ) );
+	RB_SetViewParams( view );
+
 	// ensures that depth writes are enabled for the depth clear
 	GL_State( GLS_DEFAULT );
 
@@ -571,6 +606,7 @@ void RB_BeginDrawingView (void) {
 		plane2[2] = DotProduct (backEnd.viewParms.ori.axis[2], plane);
 		plane2[3] = DotProduct (plane, backEnd.viewParms.ori.origin) - plane[3];
 
+		// FF only: glClipPlane takes the plane through the inverse of this modelview
 		qglLoadMatrixf( s_flipMatrix );
 		qglClipPlane (GL_CLIP_PLANE0, plane2);
 		qglEnable (GL_CLIP_PLANE0);
@@ -910,7 +946,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				R_TransformDlights( backEnd.refdef.num_dlights, backEnd.refdef.dlights, &backEnd.ori );
 			}
 
-			qglLoadMatrixf( backEnd.ori.modelMatrix );
+			RB_SetModelView( backEnd.ori.modelMatrix );
 
 			//
 			// change depthrange if needed
@@ -1004,7 +1040,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				}
 			}
 
-			qglLoadMatrixf( backEnd.ori.modelMatrix );
+			RB_SetModelView( backEnd.ori.modelMatrix );
 
 			depthRange = pRender->depthRange;
 			switch ( depthRange )
@@ -1209,11 +1245,13 @@ void	RB_SetGL2D (void) {
 	// set 2D virtual screen size
 	qglViewport( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 	qglScissor( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+	gpuViewParams_t view;
+	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
+	RB_SetViewParams( view );
 	qglMatrixMode(GL_PROJECTION);
-    qglLoadIdentity ();
-	qglOrtho (0, 640, 480, 0, 0, 1);
+	qglLoadMatrixf( view.projection );
 	qglMatrixMode(GL_MODELVIEW);
-    qglLoadIdentity ();
+	RB_SetModelView( s_identityMatrix );
 
 	GL_State( GLS_DEPTHTEST_DISABLE |
 			  GLS_SRCBLEND_SRC_ALPHA |
@@ -1932,6 +1970,7 @@ const void	*RB_SwapBuffers( const void *data ) {
     ri.WIN_Present(&window);
 
 	R_RingEndFrame();
+	RB_ClearViewAndEntityParams();
 
 	backEnd.projection2D = qfalse;
 

@@ -953,6 +953,8 @@ typedef struct backEndCounters_s {
 typedef struct backEndState_s {
 	trRefdef_t	refdef;
 	viewParms_t	viewParms;
+	uint32_t	viewParamsOffset;	// gpuViewParams_t in the ring (word offset), RB_SetViewParams
+	uint32_t	entityParamsOffset;	// gpuEntityParams_t in the ring (word offset), RB_SetEntityParams
 	orientationr_t	ori;		// Can't use or as it is a c++ reserved word DREWS 2/2/2002
 	backEndCounters_t	pc;
 	qboolean	isHyperspace;
@@ -1173,8 +1175,25 @@ struct gpuAlloc_t
 	size_t  offset;		// bytes from the start of gpu.ringBuffer
 };
 
+// Per-view constants, written by each RB_BeginDrawingView (the glow pass runs it again) and RB_SetGL2D.
+// Mirrors ViewParams in common.glsl.
+struct gpuViewParams_t
+{
+	float projection[16];	// column-major
+};
+
+// Per-entity constants, written when the entity changes (RB_SetModelView). Mirrors EntityParams in common.glsl.
+struct gpuEntityParams_t
+{
+	float modelView[16];	// column-major, model to GL eye space
+};
+
+#define RB_NO_PARAMS UINT32_MAX	// view/entity params offset outside a frame's draws
+
 struct drawParams_t
 {
+	uint32_t viewParamsOffset = 0;		// set by RB_BindDrawParams from backEnd
+	uint32_t entityParamsOffset = 0;	// set by RB_BindDrawParams from backEnd
 	uint32_t multitextureEnv = 0;
 	uint32_t positionsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
@@ -1631,6 +1650,11 @@ void RB_ShowImages( void );
 
 uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);
 void RB_BindDrawParams(const drawParams_t &params);
+// Write the params to the ring; later draws reference them until the next call.
+void RB_SetViewParams(const gpuViewParams_t &params);
+void RB_SetEntityParams(const gpuEntityParams_t &params);
+// Mark both missing, so a draw before the next RB_Set*Params asserts. Call when the ring region changes.
+void RB_ClearViewAndEntityParams();
 
 
 /*

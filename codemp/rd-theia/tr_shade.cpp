@@ -53,10 +53,32 @@ uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc)
 	return (uint32_t)(alloc.offset / sizeof(uint32_t));
 }
 
+void RB_SetViewParams(const gpuViewParams_t &params)
+{
+	backEnd.viewParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&params, sizeof(params)));
+}
+
+void RB_SetEntityParams(const gpuEntityParams_t &params)
+{
+	backEnd.entityParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&params, sizeof(params)));
+}
+
+void RB_ClearViewAndEntityParams()
+{
+	backEnd.viewParamsOffset = RB_NO_PARAMS;
+	backEnd.entityParamsOffset = RB_NO_PARAMS;
+}
+
 void RB_BindDrawParams(const drawParams_t &params)
 {
-	gpuAlloc_t alloc = R_RingAlloc(sizeof(params), gpu.ssboAlignment);
-	*(drawParams_t *)alloc.ptr = params;
+	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.entityParamsOffset != RB_NO_PARAMS);
+	drawParams_t drawParams = params;
+	drawParams.viewParamsOffset = backEnd.viewParamsOffset;
+	drawParams.entityParamsOffset = backEnd.entityParamsOffset;
+
+	// one store: the ring is write-combined, see gpuAlloc_t
+	gpuAlloc_t alloc = R_RingAlloc(sizeof(drawParams), gpu.ssboAlignment);
+	*(drawParams_t *)alloc.ptr = drawParams;
 	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
 }
 

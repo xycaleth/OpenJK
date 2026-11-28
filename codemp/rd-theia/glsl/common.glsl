@@ -3,6 +3,8 @@
 
 layout(std430, binding = 0) readonly buffer DrawParams
 {
+	uint u_ViewParamsOffset;	// ViewParams in dwords[]
+	uint u_EntityParamsOffset;	// EntityParams in dwords[]
 	uint u_MultitextureEnv;
 	uint u_PositionOffset;
 	uint u_TexCoord0Offset;
@@ -65,6 +67,28 @@ vec4 LoadVec4(uint wordOffset, uint index)
 			dwords[wordOffset + index*4 + 1],
 			dwords[wordOffset + index*4 + 2],
 			dwords[wordOffset + index*4 + 3]));
+}
+
+// Column-major, like the C++ side.
+mat4 LoadMat4(uint wordOffset)
+{
+	return mat4(
+		LoadVec4(wordOffset, 0),
+		LoadVec4(wordOffset, 1),
+		LoadVec4(wordOffset, 2),
+		LoadVec4(wordOffset, 3));
+}
+
+// ViewParams (gpuViewParams_t in tr_local.h): mat4 projection at word 0.
+mat4 LoadProjection()
+{
+	return LoadMat4(u_ViewParamsOffset);
+}
+
+// EntityParams (gpuEntityParams_t in tr_local.h): mat4 modelView at word 0.
+mat4 LoadModelView()
+{
+	return LoadMat4(u_EntityParamsOffset);
 }
 
 #define TEXENV_NONE     0
