@@ -423,7 +423,6 @@ static void DrawSkySide( struct image_s *image, const int mins[2], const int max
         .colorBufferStride = 0,
     });
 
-    GL_UseProgram(PROGRAM_DEFAULT);
     qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
 }
 
@@ -859,7 +858,7 @@ void RB_StageIteratorSky( void )
 	// draw the outer skybox
 	if ( tess.shader->sky->outerbox[0] && tess.shader->sky->outerbox[0] != tr.defaultImage ) {
 		RB_DebugGroup group( "sky box" );
-		GL_State( 0 );
+		GL_BindPipeline(PROGRAM_DEFAULT, 0);
 
 		glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer );
 		glBindBufferBase( GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer );
@@ -867,7 +866,7 @@ void RB_StageIteratorSky( void )
 		DrawSkyBox( tess.shader );
 
 		glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
-		GL_UseProgram( PROGRAM_NONE );
+		GL_BindPipeline(PROGRAM_NONE, 0);
 	}
 
 	// generate the vertexes for all the clouds, which will be drawn

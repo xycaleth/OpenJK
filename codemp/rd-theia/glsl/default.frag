@@ -56,5 +56,17 @@ void main()
 			break;
 	}
 
-	gl_FragColor = ApplyFog(in_Color * color);
+	color *= in_Color;
+
+#if defined(ALPHA_TEST_GT0)
+	if (color.a <= 0.0) { discard; }
+#elif defined(ALPHA_TEST_LT128)
+	if (color.a >= 0.5) { discard; }
+#elif defined(ALPHA_TEST_GE128)
+	if (color.a < 0.5) { discard; }
+#elif defined(ALPHA_TEST_GE192)
+	if (color.a < 0.75) { discard; }
+#endif
+
+	gl_FragColor = ApplyFog(color);
 }

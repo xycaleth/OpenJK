@@ -1102,6 +1102,10 @@ enum glslProgram_t
 {
 	PROGRAM_NONE = -1,		// no program bound
 	PROGRAM_DEFAULT,
+	PROGRAM_DEFAULT_ATEST_GT0,
+	PROGRAM_DEFAULT_ATEST_LT128,
+	PROGRAM_DEFAULT_ATEST_GE128,
+	PROGRAM_DEFAULT_ATEST_GE192,
 
 	PROGRAM_COUNT
 };
@@ -1416,7 +1420,7 @@ void	GL_CheckErrors( void );
 void	GL_State( uint32_t stateVector );
 void	GL_TexEnv( int env );
 void	GL_Cull( int cullType );
-void	GL_UseProgram( glslProgram_t program );
+void	GL_BindPipeline(glslProgram_t program, uint32_t stateBits);
 
 #define GLS_SRCBLEND_ZERO						0x00000001
 #define GLS_SRCBLEND_ONE						0x00000002

@@ -122,11 +122,21 @@ void GL_SelectTexture( int unit )
 	glState.currenttmu = unit;
 }
 
+static glslProgram_t GL_ResolveProgram(glslProgram_t program, const uint32_t stateBits)
+{
+	if (program == PROGRAM_DEFAULT) {
+		switch (stateBits & GLS_ATEST_BITS) {
+			case GLS_ATEST_GT_0: return PROGRAM_DEFAULT_ATEST_GT0;
+			case GLS_ATEST_GE_80: return PROGRAM_DEFAULT_ATEST_GE128;
+			case GLS_ATEST_LT_80: return PROGRAM_DEFAULT_ATEST_LT128;
+			case GLS_ATEST_GE_C0: return PROGRAM_DEFAULT_ATEST_GE192;
+		}
+	}
 
-/*
-** GL_UseProgram
-*/
-void GL_UseProgram( glslProgram_t program ) {
+	return program;
+}
+
+static void GL_UseProgram( glslProgram_t program ) {
 	// compare GL names rather than enums so a reloaded program gets rebound
 	const GLuint name = program == PROGRAM_NONE ? 0 : gpu.programs[program];
 	if ( glState.currentProgram == name ) {
@@ -134,6 +144,13 @@ void GL_UseProgram( glslProgram_t program ) {
 	}
 	glState.currentProgram = name;
 	glUseProgram( name );
+}
+
+void GL_BindPipeline(glslProgram_t program, uint32_t stateBits)
+{
+	// Make sure we don't set alpha test bits since that's handled by GLSL now
+	GL_State(stateBits & ~GLS_ATEST_BITS);
+	GL_UseProgram(GL_ResolveProgram(program, stateBits));
 }
 
 /*

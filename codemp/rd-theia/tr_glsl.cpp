@@ -29,6 +29,9 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // is included at most once per stage. Included files get their own GLSL source
 // string number through #line, and compile logs are rewritten to show file
 // names instead of those numbers.
+//
+// A program's `defines` go in right after the main file's #version line, so
+// several programs can be built from the same files.
 
 #include "tr_local.h"
 
@@ -46,10 +49,15 @@ struct glslProgramDesc_t
     const char *name;
     const char *vertexFile;
     const char *fragmentFile;
+    const char *defines; // e.g. "#define FOO 1\n", inserted after #version; may be null
 };
 
 static const glslProgramDesc_t programDescs[] = {
-    {"default", "default.vert", "default.frag"}, // PROGRAM_DEFAULT
+    {"default", "default.vert", "default.frag", nullptr},
+    {"default_atest_gt0", "default.vert", "default.frag", "#define ALPHA_TEST_GT0\n"},
+    {"default_atest_lt128", "default.vert", "default.frag", "#define ALPHA_TEST_LT128\n"},
+    {"default_atest_ge128", "default.vert", "default.frag", "#define ALPHA_TEST_GE128\n"},
+    {"default_atest_ge192", "default.vert", "default.frag", "#define ALPHA_TEST_GE192\n"},
 };
 static_assert(ARRAY_LEN(programDescs) == PROGRAM_COUNT, "programDescs must match glslProgram_t");
 
@@ -134,17 +142,25 @@ static std::string GLSL_ParseInclude(const std::string &line)
     return line.substr(open + 1, close - open - 1);
 }
 
+static bool GLSL_IsDirective(const std::string &line, const char *directive)
+{
+    const size_t p = line.find_first_not_of(" \t");
+    const size_t len = strlen(directive);
+    return p != std::string::npos && line.compare(p, len, directive) == 0 &&
+           (p + len == line.size() || line[p + len] == ' ' || line[p + len] == '\t');
+}
+
 // glslangValidator needs this extension for #include; drivers don't know it.
 static bool GLSL_IsIncludeExtension(const std::string &line)
 {
-    size_t p = line.find_first_not_of(" \t");
-    return p != std::string::npos && line.compare(p, 10, "#extension") == 0 &&
+    return GLSL_IsDirective(line, "#extension") &&
            line.find("GL_GOOGLE_include_directive") != std::string::npos;
 }
 
 // Expands includes into `out`. `files` maps GLSL source string numbers to names.
-static bool GLSL_Preprocess(glslSource_t source, const char *name, std::string &out,
-                            std::vector<std::string> &files, int depth)
+// `defines`, if any, go after the #version line, which must be in the main file.
+static bool GLSL_Preprocess(glslSource_t source, const char *name, const char *defines,
+                            std::string &out, std::vector<std::string> &files, int depth)
 {
     if (depth > MAX_INCLUDE_DEPTH) {
         Com_Printf(S_COLOR_RED "GLSL: includes nested too deep at %s\n", name);
@@ -163,6 +179,7 @@ static bool GLSL_Preprocess(glslSource_t source, const char *name, std::string &
         out += va("#line 1 %d\n", fileIndex);
     }
 
+    bool definesPending = defines && defines[0];
     int lineNumber = 0;
     size_t pos = 0;
     while (pos < text.size()) {
@@ -184,7 +201,8 @@ static bool GLSL_Preprocess(glslSource_t source, const char *name, std::string &
             for (const std::string &f : files) {
                 seen |= f == include;
             }
-            if (!seen && !GLSL_Preprocess(source, include.c_str(), out, files, depth + 1)) {
+            if (!seen &&
+                !GLSL_Preprocess(source, include.c_str(), nullptr, out, files, depth + 1)) {
                 Com_Printf(S_COLOR_RED "GLSL:   included from %s:%d\n", name, lineNumber);
                 return false;
             }
@@ -198,6 +216,20 @@ static bool GLSL_Preprocess(glslSource_t source, const char *name, std::string &
 
         out += line;
         out += '\n';
+
+        if (definesPending && GLSL_IsDirective(line, "#version")) {
+            out += defines;
+            if (out.back() != '\n') {
+                out += '\n';
+            }
+            out += va("#line %d %d\n", lineNumber + 1, fileIndex);
+            definesPending = false;
+        }
+    }
+
+    if (definesPending) {
+        Com_Printf(S_COLOR_RED "GLSL: %s has no #version line to put defines after\n", name);
+        return false;
     }
     return true;
 }
@@ -236,12 +268,13 @@ static void GLSL_PrintLog(const char *log, const std::vector<std::string> &files
     }
 }
 
-static GLuint GLSL_CompileStage(glslSource_t source, const char *programName, GLenum stage,
+static GLuint GLSL_CompileStage(glslSource_t source, const glslProgramDesc_t &desc, GLenum stage,
                                 const char *file, std::vector<std::string> &files)
 {
+    const char *programName = desc.name;
     std::string text;
     files.clear();
-    if (!GLSL_Preprocess(source, file, text, files, 0)) {
+    if (!GLSL_Preprocess(source, file, desc.defines, text, files, 0)) {
         return 0;
     }
 
@@ -277,9 +310,9 @@ static GLuint GLSL_BuildProgram(glslSource_t source, const glslProgramDesc_t &de
 {
     info.source = source;
     info.dir = source == GLSL_SOURCE_DISK ? r_glslPath->string : "";
-    GLuint vs = GLSL_CompileStage(source, desc.name, GL_VERTEX_SHADER, desc.vertexFile,
+    GLuint vs = GLSL_CompileStage(source, desc, GL_VERTEX_SHADER, desc.vertexFile,
                                   info.files[STAGE_VERTEX]);
-    GLuint fs = GLSL_CompileStage(source, desc.name, GL_FRAGMENT_SHADER, desc.fragmentFile,
+    GLuint fs = GLSL_CompileStage(source, desc, GL_FRAGMENT_SHADER, desc.fragmentFile,
                                   info.files[STAGE_FRAGMENT]);
     if (!vs || !fs) {
         glDeleteShader(vs);
@@ -350,7 +383,7 @@ void GLSL_InitPrograms()
 
 void GLSL_ShutdownPrograms()
 {
-    GL_UseProgram(PROGRAM_NONE);
+    GL_BindPipeline(PROGRAM_NONE, 0);
     for (GLuint &program : gpu.programs) {
         glDeleteProgram(program);
         program = 0;

@@ -134,7 +134,7 @@ static void DrawTris (shaderCommands_t *input) {
     }
 
 	GL_Bind( tr.whiteImage );
-	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
+	GL_BindPipeline(PROGRAM_DEFAULT, GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE);
 	qglDepthRange( 0, 0 );
 
 	const uint8_t white[4] = {255, 255, 255, 255};
@@ -151,12 +151,11 @@ static void DrawTris (shaderCommands_t *input) {
 		.colorBufferStride = 0,
 	});
 
-	GL_UseProgram(PROGRAM_DEFAULT);
 	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
-	GL_UseProgram(PROGRAM_NONE);
+	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -177,7 +176,7 @@ static void DrawNormals (shaderCommands_t *input) {
 	GL_Bind( tr.whiteImage );
 
 	qglDepthRange( 0, 0 );	// never occluded
-	GL_State( GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE );
+	GL_BindPipeline(PROGRAM_DEFAULT, GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE);
 
 	const uint8_t white[4] = {255, 255, 255, 255};
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(white, sizeof(white));
@@ -198,12 +197,11 @@ static void DrawNormals (shaderCommands_t *input) {
 		.colorBufferStride = 0,
 	});
 
-	GL_UseProgram(PROGRAM_DEFAULT);
 	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
-	GL_UseProgram(PROGRAM_NONE);
+	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	qglDepthRange( 0, 1 );
 }
@@ -257,7 +255,7 @@ static void DrawMultitextured(
 
 	pStage = &tess.xstages[stage];
 
-	GL_State( pStage->stateBits );
+	GL_BindPipeline(PROGRAM_DEFAULT, pStage->stateBits);
 
 	// this is an ugly hack to work around a GeForce driver
 	// bug with multitexture and clip planes
@@ -331,8 +329,6 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 	{
 		return;
 	}
-
-	GL_UseProgram(PROGRAM_DEFAULT);
 
 	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ )
 	{
@@ -532,7 +528,6 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		if (dStage)
 		{
 			GL_SelectTexture( 0 );
-			GL_State(0);
 
 			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods && dStage->bundle[0].tcGen != TCGEN_ENVIRONMENT_MAPPED && dStage->bundle[0].tcGen != TCGEN_FOG)
 			{
@@ -546,7 +541,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			GL_SelectTexture( 1 );
 			GL_Bind( tr.dlightImage );
 
-			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
+			GL_BindPipeline(PROGRAM_DEFAULT, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
 
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(oldTexCoordsArray, numVertexes * sizeof(oldTexCoordsArray[0]));
 
@@ -565,14 +560,14 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 		else
 		{
 			GL_Bind( tr.dlightImage );
+
 			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
 			// where they aren't rendered
-			if ( dl->additive ) {
-				GL_State( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
-			}
-			else {
-				GL_State( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
-			}
+            const uint32_t stateBits =
+                dl->additive ? GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL
+                             : GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL;
+
+            GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
 			RB_BindDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
@@ -607,8 +602,6 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 	if ( !backEnd.refdef.num_dlights ) {
 		return;
 	}
-
-	GL_UseProgram(PROGRAM_DEFAULT);
 
 	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ ) {
 		dlight_t	*dl;
@@ -853,7 +846,6 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 		if (dStage)
 		{
 			GL_SelectTexture( 0 );
-			GL_State(0);
 
 			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods)
 			{
@@ -867,7 +859,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			GL_SelectTexture( 1 );
 			GL_Bind( tr.dlightImage );
 
-			GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);// | GLS_ATEST_GT_0);
+			GL_BindPipeline(PROGRAM_DEFAULT, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
 
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
@@ -886,14 +878,14 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 		else
 		{
 			GL_Bind( tr.dlightImage );
+
 			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
 			// where they aren't rendered
-			if ( dl->additive ) {
-				GL_State( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
-			}
-			else {
-				GL_State( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL );
-			}
+            const uint32_t stateBits =
+                dl->additive ? GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL
+                             : GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL;
+
+			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
 			RB_BindDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
@@ -932,11 +924,12 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 
 	GL_Bind( tr.fogImage );
 
-	if ( tess.shader->fogPass == FP_EQUAL ) {
-		GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL );
-	} else {
-		GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
-	}
+    const uint32_t stateBits =
+        tess.shader->fogPass == FP_EQUAL
+            ? GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL
+            : GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
+
+	GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
@@ -949,7 +942,6 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 		.fog = fogState,
 	});
 
-	GL_UseProgram(PROGRAM_DEFAULT);
 	qglDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 }
 
@@ -1432,14 +1424,11 @@ static fogState_t RB_IterateStagesGeneric(
 		fogState.colorOverride = g_bRenderGlowingObjects ? GLFOGOVERRIDE_BLACK : GLFOGOVERRIDE_NONE;
 	}
 
-	GL_UseProgram(PROGRAM_DEFAULT);
-
 	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 	{
 		shaderStage_t *pStage = &tess.xstages[stage];
 
 		int forceRGBGen = 0;
-		int stateBits = 0;
 
 		if ( !pStage->active )
 		{
@@ -1457,7 +1446,7 @@ static fogState_t RB_IterateStagesGeneric(
 			break;
 		}
 
-		stateBits = pStage->stateBits;
+		uint32_t stateBits = pStage->stateBits;
 
 		if ( backEnd.currentEntity )
 		{
@@ -1504,6 +1493,7 @@ static fogState_t RB_IterateStagesGeneric(
 		}
 		ComputeTexCoords( pStage );
 
+
 		//
 		// do multitexture
 		//
@@ -1543,7 +1533,7 @@ static fogState_t RB_IterateStagesGeneric(
 				qglColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
 
 				//don't depthmask, don't blend.. don't do anything
-				GL_State(0);
+				stateBits = 0;
 			}
 			else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
 			{
@@ -1551,17 +1541,15 @@ static fogState_t RB_IterateStagesGeneric(
 				if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
 				{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
 					//we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.
-					GL_State(GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE);
+					stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE;
 				}
 				else
 				{
-					GL_State(GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA);
+					stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
 				}
 			}
-			else
-			{
-				GL_State( stateBits );
-			}
+
+			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
 			const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
@@ -1688,7 +1676,7 @@ void RB_StageIteratorGeneric( void )
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-	GL_UseProgram(PROGRAM_NONE);
+	GL_BindPipeline(PROGRAM_NONE, 0);
 }
 
 

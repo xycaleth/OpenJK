@@ -90,12 +90,11 @@ void CQuickSpriteSystem::Flush(void)
 	// render the main pass
 	//
 	R_BindAnimatedImage( mTexBundle );
-	GL_State(mGLStateBits);
+	GL_BindPipeline(PROGRAM_DEFAULT, mGLStateBits);
 
 	//
 	// set buffers
 	//
-	GL_UseProgram(PROGRAM_DEFAULT);
 
 	gpuAlloc_t positionsBuffer = R_RingAllocCopy(mVerts, mNextVert * sizeof(mVerts[0]));
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
@@ -123,7 +122,7 @@ void CQuickSpriteSystem::Flush(void)
 		// render the fog pass
 		//
 		GL_Bind( tr.fogImage );
-		GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL );
+		GL_BindPipeline(PROGRAM_DEFAULT, GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL);
 
 		//
 		// set arrays and lock
