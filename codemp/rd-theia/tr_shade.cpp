@@ -1513,8 +1513,6 @@ static fogState_t RB_IterateStagesGeneric(
 		}
 		else
 		{
-			static bool lStencilled = false;
-
 			//
 			// set state
 			//
@@ -1531,6 +1529,8 @@ static fogState_t RB_IterateStagesGeneric(
 			}
 			else
 				R_BindAnimatedImage( &pStage->bundle[0] );
+
+			bool lStencilled = false;
 
 			if (tess.shader == tr.distortionShader &&
 				glConfig.stencilBits >= 4)
