@@ -1111,6 +1111,7 @@ static bool g_lastHeightValid = false;
 static void R_RecursiveWorldNode( mnode_t *node, int planeBits, int dlightBits );
 const void *R_DrawWireframeAutomap(const void *data)
 {
+	#if 0 // THEIA - disable this, I don't imagine anybody uses it
 	const drawBufferCommand_t *cmd = (const drawBufferCommand_t *)data;
 	float e = 0.0f;
 	float alpha;
@@ -1346,6 +1347,7 @@ const void *R_DrawWireframeAutomap(const void *data)
 	qglColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
 	return (const void *)(cmd + 1);
+	#endif
 }
 
 
