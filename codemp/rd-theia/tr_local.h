@@ -1206,6 +1206,15 @@ struct drawParams_t
 	fogState_t fog;			// GL fog for this draw; default is off
 };
 
+struct draw2DParams_t
+{
+	vec2_t pos0;
+	vec2_t pos1;
+	vec2_t tc0;
+	vec2_t tc1;
+	vec4_t color;
+};
+
 // Allocate size bytes from the current frame's ring buffer region.
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
 
@@ -1651,6 +1660,7 @@ void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, byte *color, flo
 
 uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);
 void RB_BindDrawParams(const drawParams_t &params);
+void RB_BindDraw2DParams(const draw2DParams_t &params);
 // Write the params to the ring; later draws reference them until the next call.
 void RB_SetViewParams(const gpuViewParams_t &params);
 void RB_SetNoClipPlane(gpuViewParams_t &params);

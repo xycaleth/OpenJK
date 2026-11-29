@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // tr_init.c -- functions that are not called every frame
 
+#include "qgl.h"
 #include "tr_local.h"
 
 #include <algorithm>
@@ -241,26 +242,20 @@ void R_Splash()
 	{//invalid paths?
 		GL_Bind( pImage );
 	}
-	GL_State(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO);
 
-	const int width = 640;
-	const int height = 480;
-	const float x1 = 320 - width / 2;
-	const float x2 = 320 + width / 2;
-	const float y1 = 240 - height / 2;
-	const float y2 = 240 + height / 2;
+	GL_BindPipeline(PROGRAM_RECT2D, GLS_DEPTHTEST_DISABLE | GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO);
 
+	draw2DParams_t drawParams = {};
+	VectorSet2(drawParams.pos0, -1.0f, 1.0f);
+	VectorSet2(drawParams.pos1, 1.0f, -1.0f);
+	VectorSet2(drawParams.tc0, 0.0f, 0.0f);
+	VectorSet2(drawParams.tc1, 1.0f, 1.0f);
+	VectorSet4(drawParams.color, 1.0f, 1.0f, 1.0f, 1.0f);
 
-	qglBegin (GL_TRIANGLE_STRIP);
-		qglTexCoord2f( 0,  0 );
-		qglVertex2f(x1, y1);
-		qglTexCoord2f( 1 ,  0 );
-		qglVertex2f(x2, y1);
-		qglTexCoord2f( 0, 1 );
-		qglVertex2f(x1, y2);
-		qglTexCoord2f( 1, 1 );
-		qglVertex2f(x2, y2);
-	qglEnd();
+	RB_BindDraw2DParams(drawParams);
+	qglDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	ri.WIN_Present(&window);
 }

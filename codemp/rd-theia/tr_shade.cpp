@@ -91,6 +91,13 @@ void RB_BindDrawParams(const drawParams_t &params)
 	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
 }
 
+void RB_BindDraw2DParams(const draw2DParams_t &params)
+{
+	gpuAlloc_t alloc = R_RingAlloc(sizeof(params), gpu.ssboAlignment);
+	*(draw2DParams_t *)alloc.ptr = params;
+	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
+}
+
 /*
 =================
 R_BindAnimatedImage
