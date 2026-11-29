@@ -1117,13 +1117,11 @@ void GL_SetDefaultState( void )
 	// initialize downstream texture unit
 	GL_SelectTexture( 1 );
 	GL_TextureMode( r_textureMode->string );
-	GL_TexEnv( GL_MODULATE );
 	qglDisable( GL_TEXTURE_2D );
 	GL_SelectTexture( 0 );
 
 	qglEnable(GL_TEXTURE_2D);
 	GL_TextureMode( r_textureMode->string );
-	GL_TexEnv( GL_MODULATE );
 
 	qglShadeModel( GL_SMOOTH );
 	qglDepthFunc( GL_LEQUAL );

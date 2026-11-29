@@ -324,7 +324,7 @@ static void DrawMultitextured(
 	const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 
 	RB_BindDrawParams({
-		.multitextureEnv = r_lightmap->integer ? (uint32_t)GL_REPLACE : tess.shader->multitextureEnv,
+		.multitextureEnv = r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv,
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
@@ -589,7 +589,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(oldTexCoordsArray, numVertexes * sizeof(oldTexCoordsArray[0]));
 
 			RB_BindDrawParams({
-				.multitextureEnv = GL_MODULATE,
+				.multitextureEnv = TEX_ENV_MODULATE,
 				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
 				.texCoord1BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
@@ -907,7 +907,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 			RB_BindDrawParams({
-				.multitextureEnv = GL_MODULATE,
+				.multitextureEnv = TEX_ENV_MODULATE,
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
 				.texCoord1BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),

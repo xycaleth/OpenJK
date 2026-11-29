@@ -442,6 +442,15 @@ typedef enum {
 	CT_TWO_SIDED
 } cullType_t;
 
+// How a collapsed multitexture stage combines its two textures. Mirrors TEX_ENV_* in common.glsl.
+enum texEnv_t : uint32_t
+{
+	TEX_ENV_NONE = 0,		// single texture
+	TEX_ENV_MODULATE,
+	TEX_ENV_ADD,
+	TEX_ENV_REPLACE,		// second texture only (r_lightmap)
+};
+
 typedef enum {
 	FP_NONE,		// surface is translucent and will just be adjusted properly
 	FP_EQUAL,		// surface is opaque but possibly alpha tested
@@ -485,7 +494,7 @@ typedef struct shader_s {
 
 	float		portalRange;			// distance to fog out at
 
-	int			multitextureEnv;		// 0, GL_MODULATE, GL_ADD (FIXME: put in stage)
+	texEnv_t	multitextureEnv;		// TEX_ENV_NONE, TEX_ENV_MODULATE or TEX_ENV_ADD (FIXME: put in stage)
 
 	cullType_t	cullType;				// CT_FRONT_SIDED, CT_BACK_SIDED, or CT_TWO_SIDED
 	bool		polygonOffset;			// set for decals and other items that must be offset
@@ -927,7 +936,6 @@ typedef struct frontEndCounters_s {
 typedef struct glstate_s {
 	int			currenttextures[2];
 	int			currenttmu;
-	int			texEnv[2];
 	int			faceCulling;
 	uint32_t	glStateBits;
 	GLuint		currentProgram;
@@ -1197,7 +1205,7 @@ struct drawParams_t
 {
 	uint32_t viewParamsOffset = 0;		// set by RB_BindDrawParams from backEnd
 	uint32_t entityParamsOffset = 0;	// set by RB_BindDrawParams from backEnd
-	uint32_t multitextureEnv = 0;
+	uint32_t multitextureEnv = TEX_ENV_NONE;	// texEnv_t
 	uint32_t positionsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
 	uint32_t texCoord1BufferOffset = 0;
@@ -1467,7 +1475,6 @@ void	GL_SelectTexture( int unit );
 void	GL_TextureMode( const char *string );
 void	GL_CheckErrors( void );
 void	GL_State( uint32_t stateVector );
-void	GL_TexEnv( int env );
 void	GL_Cull( int cullType );
 void	GL_BindPipeline(glslProgram_t program, uint32_t stateBits);
 

@@ -54,10 +54,11 @@ mat4 LoadModelView()
 	return LoadMat4(u_EntityParamsOffset);
 }
 
-#define TEXENV_NONE     0
-#define TEXENV_ADD      0x0104
-#define TEXENV_REPLACE  0x1E01
-#define TEXENV_MODULATE 0x2100
+// texEnv_t in tr_local.h
+#define TEX_ENV_NONE     0
+#define TEX_ENV_MODULATE 1
+#define TEX_ENV_ADD      2
+#define TEX_ENV_REPLACE  3
 #define FOG_NONE   0
 #define FOG_EXP2   1
 #define FOG_LINEAR 2

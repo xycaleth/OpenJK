@@ -41,19 +41,19 @@ void main()
 {
 	vec4 color = vec4(0.0);
 	switch (u_MultitextureEnv) {
-		case TEXENV_NONE:
+		case TEX_ENV_NONE:
 			color = texture(u_texture0, in_TexCoord0);
 			break;
-		case TEXENV_ADD: {
+		case TEX_ENV_ADD: {
 			vec4 c0 = texture(u_texture0, in_TexCoord0);
 			vec4 c1 = texture(u_texture1, in_TexCoord1);
 			color = vec4(c0.rgb + c1.rgb, c0.a * c1.a);
 			break;
 		}
-		case TEXENV_REPLACE:
+		case TEX_ENV_REPLACE:
 			color = texture(u_texture1, in_TexCoord1);
 			break;
-		case TEXENV_MODULATE:
+		case TEX_ENV_MODULATE:
 			color = texture(u_texture0, in_TexCoord0) * texture(u_texture1, in_TexCoord1);
 			break;
 	}
