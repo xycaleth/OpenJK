@@ -1377,7 +1377,6 @@ extern	cvar_t	*r_mapOverBrightBits;
 extern	cvar_t	*r_debugSurface;
 extern	cvar_t	*r_simpleMipMaps;
 
-extern	cvar_t	*r_showImages;
 extern	cvar_t	*r_debugSort;
 
 extern	cvar_t	*r_marksOnTriangleMeshes;
@@ -1646,7 +1645,6 @@ void RB_StageIteratorSky( void );
 void RB_AddQuadStamp( vec3_t origin, vec3_t left, vec3_t up, byte *color );
 void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, byte *color, float s1, float t1, float s2, float t2 );
 
-void RB_ShowImages( void );
 
 
 uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);

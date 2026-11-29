@@ -156,7 +156,6 @@ cvar_t	*r_mapOverBrightBits;
 cvar_t	*r_debugSurface;
 cvar_t	*r_simpleMipMaps;
 
-cvar_t	*r_showImages;
 
 cvar_t	*r_ambientScale;
 cvar_t	*r_directedScale;
@@ -1391,7 +1390,6 @@ void R_Register( void )
 	r_autoMap							= ri.Cvar_Get( "r_autoMap",						"0",						CVAR_ARCHIVE_ND, "" ); //automap renderside toggle for debugging -rww
 	r_autoMapBackAlpha					= ri.Cvar_Get( "r_autoMapBackAlpha",				"0",						CVAR_NONE, "" ); //alpha of automap bg -rww
 	r_autoMapDisable					= ri.Cvar_Get( "r_autoMapDisable",					"1",						CVAR_NONE, "" );
-	r_showImages						= ri.Cvar_Get( "r_showImages",						"0",						CVAR_CHEAT, "" );
 	r_debugLight						= ri.Cvar_Get( "r_debuglight",						"0",						CVAR_TEMP, "" );
 	r_debugSort							= ri.Cvar_Get( "r_debugSort",						"0",						CVAR_CHEAT, "" );
 	r_dlightStyle						= ri.Cvar_Get( "r_dlightStyle",					"1",						CVAR_TEMP, "" );
@@ -1660,14 +1658,11 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 =============
 RE_EndRegistration
 
-Touch all images to make sure they are resident
+Flush pending render commands
 =============
 */
 void RE_EndRegistration( void ) {
 	R_IssuePendingRenderCommands();
-	if (!ri.Sys_LowPhysicalMemory()) {
-		RB_ShowImages();
-	}
 }
 
 void RE_GetLightStyle(int style, color4ub_t color)
