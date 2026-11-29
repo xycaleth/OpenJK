@@ -58,6 +58,7 @@ static const glslProgramDesc_t programDescs[] = {
     {"default_atest_lt128", "default.vert", "default.frag", "#define ALPHA_TEST_LT128\n"},
     {"default_atest_ge128", "default.vert", "default.frag", "#define ALPHA_TEST_GE128\n"},
     {"default_atest_ge192", "default.vert", "default.frag", "#define ALPHA_TEST_GE192\n"},
+    {"rect2d", "rect2d.vert", "rect2d.frag", nullptr},
 };
 static_assert(ARRAY_LEN(programDescs) == PROGRAM_COUNT, "programDescs must match glslProgram_t");
 

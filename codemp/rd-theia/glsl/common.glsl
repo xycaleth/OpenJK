@@ -1,6 +1,8 @@
 // Shared prelude, included by every rd-theia program.
 // Binding layout (UBO/SSBO/texture units) lands here with the layout header task.
 
+#include "ring.glsl"
+
 layout(std430, binding = 0) readonly buffer DrawParams
 {
 	uint u_ViewParamsOffset;	// ViewParams in dwords[]
@@ -20,11 +22,6 @@ layout(std430, binding = 0) readonly buffer DrawParams
 	float u_FogEnd;
 };
 
-layout(std430, binding = 1) readonly buffer RingBuffer
-{
-	uint dwords[];
-};
-
 struct WorldFog
 {
 	vec3 color;
@@ -35,49 +32,6 @@ layout(std430, binding = 2) readonly buffer WorldFogs
 {
 	WorldFog fogs[];
 };
-
-vec4 UnpackColor(uint packedColor)
-{
-	return unpackUnorm4x8(packedColor);
-}
-
-vec2 LoadVec2(uint wordOffset, uint index)
-{
-	return uintBitsToFloat(
-		uvec2(
-			dwords[wordOffset + index*2],
-			dwords[wordOffset + index*2 + 1]));
-}
-
-vec3 LoadVec3(uint wordOffset, uint index)
-{
-	// Intentionally have a stride of 4 words because we use a stride of 16 bytes
-	return uintBitsToFloat(
-		uvec3(
-			dwords[wordOffset + index*4],
-			dwords[wordOffset + index*4 + 1],
-			dwords[wordOffset + index*4 + 2]));
-}
-
-vec4 LoadVec4(uint wordOffset, uint index)
-{
-	return uintBitsToFloat(
-		uvec4(
-			dwords[wordOffset + index*4],
-			dwords[wordOffset + index*4 + 1],
-			dwords[wordOffset + index*4 + 2],
-			dwords[wordOffset + index*4 + 3]));
-}
-
-// Column-major, like the C++ side.
-mat4 LoadMat4(uint wordOffset)
-{
-	return mat4(
-		LoadVec4(wordOffset, 0),
-		LoadVec4(wordOffset, 1),
-		LoadVec4(wordOffset, 2),
-		LoadVec4(wordOffset, 3));
-}
 
 // ViewParams (gpuViewParams_t in tr_local.h)
 struct ViewParams
