@@ -26,19 +26,24 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 //////////////////////////////////////////////////////////////////////
 
+#include "qcommon/qfiles.h"
+#include "tr_local.h"
 class CQuickSpriteSystem
 {
 private:
+	static const int MAX_INDEXES = (SHADER_MAX_VERTEXES / 4) * 6;
 			textureBundle_t	*mTexBundle;
 			uint32_t	mGLStateBits;
 			int				mFogIndex;
 			fogState_t		mFogState;			// the surface's GL fog (r_drawfog 2), for both passes
 			qboolean		mUseFog;
+			glIndex_t		mIndexes[MAX_INDEXES];
 			vec4_t			mVerts[SHADER_MAX_VERTEXES];
 			vec2_t			mTextureCoords[SHADER_MAX_VERTEXES];	// Ideally this would be static, cause it never changes
 			vec2_t			mFogTextureCoords[SHADER_MAX_VERTEXES];
 			uint32_t	mColors[SHADER_MAX_VERTEXES];
 			int				mNextVert;
+			int				mNumIndexes;
 
 			void Flush(void);
 

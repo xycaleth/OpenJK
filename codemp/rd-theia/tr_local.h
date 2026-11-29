@@ -1206,11 +1206,10 @@ struct drawParams_t
 	fogState_t fog;			// GL fog for this draw; default is off
 };
 
-// Mirrors Draw2DParams in rect2d.vert. Positions are in NDC, at z = 0.
 struct draw2DParams_t
 {
-	vec2_t pos0;	// corner that gets tc0
-	vec2_t pos1;	// opposite corner, gets tc1
+	vec2_t pos0;
+	vec2_t pos1;
 	vec2_t tc0;
 	vec2_t tc1;
 	vec4_t color;

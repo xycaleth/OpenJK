@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_QuickSprite.cpp: implementation of the CQuickSpriteSystem class.
 //
 //////////////////////////////////////////////////////////////////////
+#include "qcommon/qfiles.h"
 #include "tr_local.h"
 
 #include "tr_quicksprite.h"
@@ -45,15 +46,14 @@ CQuickSpriteSystem::CQuickSpriteSystem() :
 	mGLStateBits(0),
 	mFogIndex(-1),
 	mUseFog(qfalse),
-	mNextVert(0)
+	mNextVert(0),
+	mNumIndexes(0)
 {
-	int i;
-
 	memset( mVerts, 0, sizeof( mVerts ) );
 	memset( mFogTextureCoords, 0, sizeof( mFogTextureCoords ) );
 	memset( mColors, 0, sizeof( mColors ) );
 
-	for (i=0; i<SHADER_MAX_VERTEXES; i+=4)
+	for (int i=0; i<SHADER_MAX_VERTEXES; i+=4)
 	{
 		// Bottom right
 		mTextureCoords[i+0][0] = 1.0;
@@ -68,6 +68,16 @@ CQuickSpriteSystem::CQuickSpriteSystem() :
 		mTextureCoords[i+3][0] = 0.0;
 		mTextureCoords[i+3][1] = 1.0;
 	}
+
+    for (int i = 0; i < SHADER_MAX_VERTEXES / 4; ++i) {
+        const glIndex_t baseVertex = i * 4;
+        mIndexes[i * 6 + 0] = baseVertex;
+        mIndexes[i * 6 + 1] = baseVertex + 1;
+        mIndexes[i * 6 + 2] = baseVertex + 2;
+        mIndexes[i * 6 + 3] = baseVertex;
+        mIndexes[i * 6 + 4] = baseVertex + 2;
+        mIndexes[i * 6 + 5] = baseVertex + 3;
+    }
 }
 
 CQuickSpriteSystem::~CQuickSpriteSystem()
@@ -95,10 +105,10 @@ void CQuickSpriteSystem::Flush(void)
 	//
 	// set buffers
 	//
-
 	gpuAlloc_t positionsBuffer = R_RingAllocCopy(mVerts, mNextVert * sizeof(mVerts[0]));
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(mTextureCoords, mNextVert * sizeof(mTextureCoords[0]));
 	gpuAlloc_t colorsBuffer = R_RingAllocCopy(mColors, mNextVert * sizeof(mColors[0]));
+	gpuAlloc_t indexBuffer = R_RingAllocCopy(mIndexes, mNumIndexes * sizeof(mIndexes[0]));
 
 	RB_BindDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
@@ -107,11 +117,11 @@ void CQuickSpriteSystem::Flush(void)
 		.fog = mFogState,
 	});
 
-	glDrawArrays(GL_QUADS, 0, mNextVert);
+	glDrawElements(GL_TRIANGLES, mNumIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 	backEnd.pc.c_vertexes += mNextVert;
-	backEnd.pc.c_indexes += mNextVert;
-	backEnd.pc.c_totalIndexes += mNextVert;
+	backEnd.pc.c_indexes += mNumIndexes;
+	backEnd.pc.c_totalIndexes += mNumIndexes;
 
 	//only for software fog pass (global soft/volumetric) -rww
 	if (mUseFog && (r_drawfog->integer != 2 || mFogIndex != tr.world->globalFog))
@@ -138,19 +148,21 @@ void CQuickSpriteSystem::Flush(void)
 			.fog = mFogState,
 		});
 
-		qglDrawArrays(GL_QUADS, 0, mNextVert);
+		glDrawElements(GL_TRIANGLES, mNumIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 		// Second pass from fog
-		backEnd.pc.c_totalIndexes += mNextVert;
+		backEnd.pc.c_totalIndexes += mNumIndexes;
 	}
 
 	mNextVert=0;
+	mNumIndexes = 0;
 }
 
 
 void CQuickSpriteSystem::StartGroup(textureBundle_t *bundle, uint32_t glbits, const fogState_t &fogState, int fogIndex )
 {
 	mNextVert = 0;
+	mNumIndexes = 0;
 	mFogState = fogState;
 
 	mTexBundle = bundle;
@@ -173,12 +185,8 @@ void CQuickSpriteSystem::EndGroup(void)
 {
 	Flush();
 
-	qglColor4ub(255,255,255,255);
 	qglEnable(GL_CULL_FACE);
 }
-
-
-
 
 void CQuickSpriteSystem::Add(float *pointdata, color4ub_t color, vec2_t fog)
 {
@@ -186,12 +194,11 @@ void CQuickSpriteSystem::Add(float *pointdata, color4ub_t color, vec2_t fog)
 	float *curfogtexcoord;
 	uint32_t *curcolor;
 
-	if (mNextVert>SHADER_MAX_VERTEXES-4)
-	{
-		Flush();
-	}
+    if ((mNextVert + 4) > SHADER_MAX_VERTEXES || (mNumIndexes + 6) > MAX_INDEXES) {
+        Flush();
+    }
 
-	curcoord = mVerts[mNextVert];
+    curcoord = mVerts[mNextVert];
 	// This is 16*sizeof(float) because, pointdata comes from a float[16]
 	memcpy(curcoord, pointdata, 16*sizeof(float));
 
@@ -224,5 +231,6 @@ void CQuickSpriteSystem::Add(float *pointdata, color4ub_t color, vec2_t fog)
 		mUseFog=qfalse;
 	}
 
-	mNextVert+=4;
+    mNextVert += 4;
+    mNumIndexes += 6;
 }
