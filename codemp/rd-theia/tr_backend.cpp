@@ -1676,12 +1676,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_DebugGroup group( "dynamic glow" );
 
 		// Copy the normal scene to texture.
-		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE );
 		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
 		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-		qglDisable( GL_TEXTURE_RECTANGLE );
-		qglEnable( GL_TEXTURE_2D );
 
 		// Just clear colors, but leave the depth buffer intact so we can 'share' it.
 		qglClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
@@ -1693,12 +1689,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		g_bRenderGlowingObjects = false;
 
 		// Copy the glow scene to texture.
-		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE );
 		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
 		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-		qglDisable( GL_TEXTURE_RECTANGLE );
-		qglEnable( GL_TEXTURE_2D );
 
 		// Resize the viewport to the blur texture size.
 		const int oldViewWidth = backEnd.viewParms.viewportWidth;
@@ -1711,12 +1703,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_BlurGlowTexture();
 
 		// Copy the finished glow scene back to texture.
-		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE );
 		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
 		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
-		qglDisable( GL_TEXTURE_RECTANGLE );
-		qglEnable( GL_TEXTURE_2D );
 
 		// Set the viewport back to normal.
 		backEnd.viewParms.viewportWidth = oldViewWidth;
@@ -1801,13 +1789,10 @@ static void RB_GammaCorrectRender()
 
 	RB_SetGL2D();
 
-	// All this fixed-function texture type enabling/disabling is ludicrous :(
-	qglEnable(GL_TEXTURE_RECTANGLE);
 	GL_SelectTexture(0);
 	qglBindTexture(GL_TEXTURE_RECTANGLE, tr.sceneImage);
 	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE, 0, GL_RGBA8, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
 
-	qglEnable(GL_TEXTURE_3D);
 	GL_SelectTexture(1);
 	qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 
@@ -1834,7 +1819,6 @@ static void RB_GammaCorrectRender()
 	qglDisable(GL_VERTEX_PROGRAM_ARB);
 	qglDisable(GL_FRAGMENT_PROGRAM_ARB);
 
-	qglDisable(GL_TEXTURE_3D);
 	GL_SelectTexture(0);
 
 	qglPopAttrib();
@@ -2121,20 +2105,12 @@ static inline void RB_BlurGlowTexture()
 
 			uiTex = tr.blurImage;
 			qglActiveTexture( GL_TEXTURE3 );
-			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE );
 			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 			qglActiveTexture( GL_TEXTURE2 );
-			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE );
 			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 			qglActiveTexture( GL_TEXTURE1 );
-			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE );
 			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 			qglActiveTexture(GL_TEXTURE0 );
-			qglDisable( GL_TEXTURE_2D );
-			qglEnable( GL_TEXTURE_RECTANGLE );
 			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
 
 			// Copy the current image over.

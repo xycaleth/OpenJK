@@ -1222,7 +1222,6 @@ public:
 
 		// Enable And Disable Things
 		//---------------------------
-		qglEnable(GL_TEXTURE_2D);
 		//qglDisable(GL_CULL_FACE);
 		//naughty, you are making the assumption that culling is on when you get here. -rww
 		GL_Cull(CT_TWO_SIDED);

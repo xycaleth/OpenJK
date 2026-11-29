@@ -942,9 +942,7 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 	GLuint uiTarget = GL_TEXTURE_2D;
 	if ( bRectangle )
 	{
-		qglDisable( uiTarget );
 		uiTarget = GL_TEXTURE_RECTANGLE;
-		qglEnable( uiTarget );
 		glWrapClampMode = GL_CLAMP_TO_EDGE;	// default mode supported by rectangle.
 		qglBindTexture( uiTarget, image->texnum );
 	}
@@ -970,12 +968,6 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 	const char *psNewName = GenerateImageMappingName(name);
 	Q_strncpyz(image->imgName, psNewName, sizeof(image->imgName));
 	AllocatedImages[ image->imgName ] = image;
-
-	if ( bRectangle )
-	{
-		qglDisable( uiTarget );
-		qglEnable( GL_TEXTURE_2D );
-	}
 
 	return image;
 }
@@ -1223,8 +1215,6 @@ void R_CreateBuiltinImages( void ) {
 	// Create the scene glow image. - AReis
 	glCreateTextures(GL_TEXTURE_RECTANGLE, 1, &tr.screenGlow);
 	glObjectLabel(GL_TEXTURE, tr.screenGlow, -1, "screen glow");
-	qglDisable( GL_TEXTURE_2D );
-	qglEnable( GL_TEXTURE_RECTANGLE );
 	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
 	qglTexImage2D( GL_TEXTURE_RECTANGLE, 0, GL_RGBA16, glConfig.vidWidth, glConfig.vidHeight, 0, GL_RGB, GL_FLOAT, 0 );
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
@@ -1259,11 +1249,9 @@ void R_CreateBuiltinImages( void ) {
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
-	qglDisable( GL_TEXTURE_RECTANGLE );
 
 	if ( glConfigExt.doGammaCorrectionWithShaders )
 	{
-		qglEnable( GL_TEXTURE_3D );
 		glCreateTextures(GL_TEXTURE_3D, 1, &tr.gammaCorrectLUTImage);
 		glObjectLabel(GL_TEXTURE, tr.gammaCorrectLUTImage, -1, "gamma correct LUT");
 		qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
@@ -1273,10 +1261,7 @@ void R_CreateBuiltinImages( void ) {
 		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-		qglDisable(GL_TEXTURE_3D);
 	}
-
-	qglEnable(GL_TEXTURE_2D);
 
 	// with overbright bits active, we need an image which is some fraction of full color,
 	// for default lightmaps, etc

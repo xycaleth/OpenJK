@@ -1117,7 +1117,6 @@ void GL_SetDefaultState( void )
 	// initialize downstream texture unit
 	GL_SelectTexture( 1 );
 	GL_TextureMode( r_textureMode->string );
-	qglDisable( GL_TEXTURE_2D );
 	GL_SelectTexture( 0 );
 
 	qglEnable(GL_TEXTURE_2D);
