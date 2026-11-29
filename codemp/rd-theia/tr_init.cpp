@@ -243,19 +243,13 @@ void R_Splash()
 		GL_Bind( pImage );
 	}
 
-	GL_BindPipeline(PROGRAM_RECT2D, GLS_DEPTHTEST_DISABLE | GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO);
-
 	draw2DParams_t drawParams = {};
-	VectorSet2(drawParams.pos0, -1.0f, 1.0f);
-	VectorSet2(drawParams.pos1, 1.0f, -1.0f);
+	R_VirtualRectToNDC(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, drawParams.pos0, drawParams.pos1);
 	VectorSet2(drawParams.tc0, 0.0f, 0.0f);
 	VectorSet2(drawParams.tc1, 1.0f, 1.0f);
 	VectorSet4(drawParams.color, 1.0f, 1.0f, 1.0f, 1.0f);
 
-	RB_BindDraw2DParams(drawParams);
-	qglDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-
-	GL_BindPipeline(PROGRAM_NONE, 0);
+	RB_DrawRect2D(drawParams, GLS_DEPTHTEST_DISABLE | GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO);
 
 	ri.WIN_Present(&window);
 }

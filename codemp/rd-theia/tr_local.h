@@ -1206,14 +1206,34 @@ struct drawParams_t
 	fogState_t fog;			// GL fog for this draw; default is off
 };
 
+// Mirrors Draw2DParams in rect2d.vert. Positions are in NDC, at z = 0.
 struct draw2DParams_t
 {
-	vec2_t pos0;
-	vec2_t pos1;
+	vec2_t pos0;	// corner that gets tc0
+	vec2_t pos1;	// opposite corner, gets tc1
 	vec2_t tc0;
 	vec2_t tc1;
 	vec4_t color;
 };
+
+// A rect under glOrtho(left, right, bottom, top) as NDC corners: pos0 is (x, y), pos1 is (x + w, y + h).
+inline void R_OrthoRectToNDC(float x, float y, float w, float h,
+	float left, float right, float bottom, float top,
+	vec2_t pos0, vec2_t pos1)
+{
+	const float sx = 2.0f / (right - left);
+	const float sy = 2.0f / (top - bottom);
+	pos0[0] = (x - left) * sx - 1.0f;
+	pos0[1] = (y - bottom) * sy - 1.0f;
+	pos1[0] = (x + w - left) * sx - 1.0f;
+	pos1[1] = (y + h - bottom) * sy - 1.0f;
+}
+
+// A rect on the SCREEN_WIDTH x SCREEN_HEIGHT virtual screen (y down, RB_SetGL2D's ortho) as NDC corners.
+inline void R_VirtualRectToNDC(float x, float y, float w, float h, vec2_t pos0, vec2_t pos1)
+{
+	R_OrthoRectToNDC(x, y, w, h, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, pos0, pos1);
+}
 
 // Allocate size bytes from the current frame's ring buffer region.
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
@@ -1660,7 +1680,8 @@ void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, byte *color, flo
 
 uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);
 void RB_BindDrawParams(const drawParams_t &params);
-void RB_BindDraw2DParams(const draw2DParams_t &params);
+// One textured, coloured rect with the rect2d program, texture on unit 0. Leaves no program bound.
+void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits);
 // Write the params to the ring; later draws reference them until the next call.
 void RB_SetViewParams(const gpuViewParams_t &params);
 void RB_SetNoClipPlane(gpuViewParams_t &params);

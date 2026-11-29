@@ -590,6 +590,20 @@ float tr_distortionAlpha = 1.0f; //opaque
 float tr_distortionStretch = 0.0f; //no stretch override
 qboolean tr_distortionPrePost = qfalse; //capture before postrender phase?
 qboolean tr_distortionNegate = qfalse; //negative blend mode
+
+// The screen image stretched over the screen, in vanilla's glOrtho(0, vidWidth, vidHeight, 32, -1, 1).
+static void RB_DistortionQuad( float spost, float spost2, float alpha, uint32_t stateBits )
+{
+	const float w = glConfig.vidWidth;
+	const float h = glConfig.vidHeight;
+	draw2DParams_t rect = {};
+	R_OrthoRectToNDC( 0, 0, w, h, 0, w, h, 32, rect.pos0, rect.pos1 );
+	VectorSet2( rect.tc0, 0 + spost2, 1 - spost );
+	VectorSet2( rect.tc1, 1 - spost2, 0 + spost );
+	VectorSet4( rect.color, 1.0f, 1.0f, 1.0f, alpha );
+	RB_DrawRect2D( rect, stateBits );
+}
+
 void RB_DistortionFill(void)
 {
 	float alpha = tr_distortionAlpha;
@@ -613,15 +627,6 @@ void RB_DistortionFill(void)
 
 	qglDisable (GL_CLIP_DISTANCE0);
 	GL_Cull( CT_TWO_SIDED );
-
-	//reset the view matrices and go into ortho mode
-	qglMatrixMode(GL_PROJECTION);
-	qglPushMatrix();
-	qglLoadIdentity();
-	qglOrtho(0, glConfig.vidWidth, glConfig.vidHeight, 32, -1, 1);
-	qglMatrixMode(GL_MODELVIEW);
-	qglPushMatrix();
-	qglLoadIdentity();
 
 	if (tr_distortionStretch)
 	{ //override
@@ -647,39 +652,25 @@ void RB_DistortionFill(void)
 
 	if (alpha != 1.0f)
 	{ //blend
-		GL_State(GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_SRC_ALPHA);
+		RB_DistortionQuad(spost, spost2, alpha, GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_SRC_ALPHA);
 	}
 	else
 	{ //be sure to reset the draw state
-		GL_State(0);
+		RB_DistortionQuad(spost, spost2, alpha, 0);
 	}
-
-	qglBegin(GL_QUADS);
-		qglColor4f(1.0f, 1.0f, 1.0f, alpha);
-		qglTexCoord2f(0+spost2, 1-spost);
-		qglVertex2f(0, 0);
-
-		qglTexCoord2f(0+spost2, 0+spost);
-		qglVertex2f(0, glConfig.vidHeight);
-
-		qglTexCoord2f(1-spost2, 0+spost);
-		qglVertex2f(glConfig.vidWidth, glConfig.vidHeight);
-
-		qglTexCoord2f(1-spost2, 1-spost);
-		qglVertex2f(glConfig.vidWidth, 0);
-	qglEnd();
 
 	if (tr_distortionAlpha == 1.0f && tr_distortionStretch == 0.0f)
 	{ //no overrides
+		uint32_t stateBits;
 		if (tr_distortionNegate)
 		{ //probably the crazy alternate saber trail
 			alpha = 0.8f;
-			GL_State(GLS_SRCBLEND_ZERO|GLS_DSTBLEND_ONE_MINUS_SRC_COLOR);
+			stateBits = GLS_SRCBLEND_ZERO|GLS_DSTBLEND_ONE_MINUS_SRC_COLOR;
 		}
 		else
 		{
 			alpha = 0.5f;
-			GL_State(GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_SRC_ALPHA);
+			stateBits = GLS_SRCBLEND_SRC_ALPHA|GLS_DSTBLEND_SRC_ALPHA;
 		}
 
 		spost = sin(tr.refdef.time*0.0008f);
@@ -696,27 +687,8 @@ void RB_DistortionFill(void)
 		}
 		spost2 *= 0.2f;
 
-		qglBegin(GL_QUADS);
-			qglColor4f(1.0f, 1.0f, 1.0f, alpha);
-			qglTexCoord2f(0+spost2, 1-spost);
-			qglVertex2f(0, 0);
-
-			qglTexCoord2f(0+spost2, 0+spost);
-			qglVertex2f(0, glConfig.vidHeight);
-
-			qglTexCoord2f(1-spost2, 0+spost);
-			qglVertex2f(glConfig.vidWidth, glConfig.vidHeight);
-
-			qglTexCoord2f(1-spost2, 1-spost);
-			qglVertex2f(glConfig.vidWidth, 0);
-		qglEnd();
+		RB_DistortionQuad(spost, spost2, alpha, stateBits);
 	}
-
-	//pop the view matrices back
-	qglMatrixMode(GL_PROJECTION);
-	qglPopMatrix();
-	qglMatrixMode(GL_MODELVIEW);
-	qglPopMatrix();
 
 	qglDisable( GL_STENCIL_TEST );
 }
