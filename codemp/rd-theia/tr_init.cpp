@@ -259,14 +259,11 @@ void R_Splash()
 GLimp_InitExtensions
 ===============
 */
-extern bool g_bDynamicGlowSupported;
 static void GLimp_InitExtensions( void )
 {
 	if ( !r_allowExtensions->integer )
 	{
 		Com_Printf ("*** IGNORING OPENGL EXTENSIONS ***\n" );
-		g_bDynamicGlowSupported = false;
-		ri.Cvar_Set( "r_DynamicGlow","0" );
 		return;
 	}
 
@@ -280,9 +277,6 @@ static void GLimp_InitExtensions( void )
 
 	// The gamma pass is GLSL, so it needs no extension.
 	glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
-
-	// The glow blur is GLSL, so dynamic glow needs no extension.
-	g_bDynamicGlowSupported = true;
 }
 
 // Truncates the GL extensions string by only allowing up to 'maxExtensions' extensions in the string.

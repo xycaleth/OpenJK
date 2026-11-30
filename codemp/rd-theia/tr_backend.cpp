@@ -38,9 +38,6 @@ static void RB_BlurGlowTexture();
 // Whether we are currently rendering only glowing objects or not.
 bool g_bRenderGlowingObjects = false;
 
-// Whether the current hardware supports dynamic glows/flares.
-bool g_bDynamicGlowSupported = false;
-
 extern void R_RotateForViewer(void);
 extern void R_SetupFrustum(void);
 
@@ -1641,7 +1638,7 @@ const void	*RB_DrawSurfs( const void *data ) {
 	*/
 
 	// Render dynamic glowing/flaring objects.
-	if ( !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) && g_bDynamicGlowSupported && r_DynamicGlow->integer )
+	if ( !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) && r_DynamicGlow->integer )
 	{
 		RB_DebugGroup group( "dynamic glow" );
 
