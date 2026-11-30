@@ -274,9 +274,6 @@ static void GLimp_InitExtensions( void )
                    r_ext_compressed_textures->integer);
     }
     glConfig.textureCompression = TC_NONE;
-
-	// The gamma pass is GLSL, so it needs no extension.
-	glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
 }
 
 // Truncates the GL extensions string by only allowing up to 'maxExtensions' extensions in the string.
@@ -567,6 +564,7 @@ static void InitOpenGL( void )
 		glConfig.textureEnvAddAvailable = qtrue;
 		glConfig.clampToEdgeAvailable = qtrue;
 		glConfigExt.doStencilShadowsInOneDrawcall = qtrue;
+		glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
 
 		qglGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY, &glConfig.maxTextureFilterAnisotropy );
 		ri.Cvar_SetValue( "r_ext_texture_filter_anisotropic_avail", glConfig.maxTextureFilterAnisotropy );
