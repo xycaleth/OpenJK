@@ -1647,8 +1647,9 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_DebugGroup group( "dynamic glow" );
 
 		// Copy the normal scene to texture.
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		qglBindTexture( GL_TEXTURE_2D, tr.sceneImage );
+		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		glState.currenttextures[glState.currenttmu] = 0;
 
 		// Just clear colors, but leave the depth buffer intact so we can 'share' it.
 		qglClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
@@ -1759,45 +1760,22 @@ const void	*RB_DrawBuffer( const void *data ) {
 
 static void RB_GammaCorrectRender()
 {
-	qglPushAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
-
 	RB_SetGL2D();
 
 	GL_SelectTexture(0);
-	qglBindTexture(GL_TEXTURE_RECTANGLE, tr.sceneImage);
-	qglCopyTexImage2D(GL_TEXTURE_RECTANGLE, 0, GL_RGBA8, 0, 0, glConfig.vidWidth, glConfig.vidHeight, 0);
+	qglBindTexture(GL_TEXTURE_2D, tr.sceneImage);
+	qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
+	glState.currenttextures[0] = 0;
 
 	GL_SelectTexture(1);
 	qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 
-	qglBindProgramARB(GL_VERTEX_PROGRAM_ARB, tr.gammaCorrectVtxShader);
-	qglBindProgramARB(GL_FRAGMENT_PROGRAM_ARB, tr.gammaCorrectPxShader);
-
-	qglEnable(GL_VERTEX_PROGRAM_ARB);
-	qglEnable(GL_FRAGMENT_PROGRAM_ARB);
-
-	qglBegin(GL_QUADS);
-		qglTexCoord2f(0.0f, 0.0f);
-		qglVertex2f(-1.0f, -1.0f);
-
-		qglTexCoord2f(0.0f, (float)glConfig.vidHeight);
-		qglVertex2f(-1.0f,  1.0f);
-
-		qglTexCoord2f((float)glConfig.vidWidth, (float)glConfig.vidHeight);
-		qglVertex2f( 1.0f,  1.0f);
-
-		qglTexCoord2f((float)glConfig.vidWidth, 0.0f);
-		qglVertex2f( 1.0f, -1.0f);
-	qglEnd();
-
-	qglDisable(GL_VERTEX_PROGRAM_ARB);
-	qglDisable(GL_FRAGMENT_PROGRAM_ARB);
+	GL_BindPipeline(PROGRAM_GAMMA, GLS_DEPTHTEST_DISABLE);
+	qglDrawArrays(GL_TRIANGLES, 0, 3);
+	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	GL_SelectTexture(0);
-
-	qglPopAttrib();
 }
-
 
 /*
 =============
@@ -2021,26 +1999,23 @@ static inline void RB_DrawGlowOverlay()
 
 	GL_State(0);
 
-	qglDisable( GL_TEXTURE_2D );
-	qglEnable( GL_TEXTURE_RECTANGLE );
-
 	// For debug purposes.
 	if ( r_DynamicGlow->integer != 2 )
 	{
 		// Render the normal scene texture.
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
+		qglBindTexture( GL_TEXTURE_2D, tr.sceneImage );
 		qglBegin(GL_QUADS);
 			qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-			qglTexCoord2f( 0, glConfig.vidHeight );
+			qglTexCoord2f( 0, 1.0f );
 			qglVertex2f( 0, 0 );
 
 			qglTexCoord2f( 0, 0 );
 			qglVertex2f( 0, glConfig.vidHeight );
 
-			qglTexCoord2f( glConfig.vidWidth, 0 );
+			qglTexCoord2f( 1.0f, 0 );
 			qglVertex2f( glConfig.vidWidth, glConfig.vidHeight );
 
-			qglTexCoord2f( glConfig.vidWidth, glConfig.vidHeight );
+			qglTexCoord2f( 1.0f, 1.0f );
 			qglVertex2f( glConfig.vidWidth, 0 );
 		qglEnd();
 	}
@@ -2056,8 +2031,6 @@ static inline void RB_DrawGlowOverlay()
 		qglBlendFunc( GL_ONE, GL_ONE );
 	}
 	qglEnable( GL_BLEND );
-	qglDisable( GL_TEXTURE_RECTANGLE );
-	qglEnable( GL_TEXTURE_2D );
 
 	// Now additively render the glow texture.
 	qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
@@ -2078,58 +2051,6 @@ static inline void RB_DrawGlowOverlay()
 
 	qglBlendFunc( GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR );
 	qglDisable( GL_BLEND );
-
-	// NOTE: Multi-texture wasn't that much faster (we're obviously not bottlenecked by transform pipeline),
-	// and besides, soft glow looks better anyways.
-/*	else
-	{
-		int iTexWidth = glConfig.vidWidth, iTexHeight = glConfig.vidHeight;
-		if ( GL_TEXTURE_RECTANGLE == GL_TEXTURE_RECTANGLE )
-		{
-			iTexWidth = r_DynamicGlowWidth->integer;
-			iTexHeight = r_DynamicGlowHeight->integer;
-		}
-
-		qglActiveTexture( GL_TEXTURE1 );
-		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE );
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
-		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_ADD );
-
-		qglActiveTexture(GL_TEXTURE0 );
-		qglDisable( GL_TEXTURE_2D );
-		qglEnable( GL_TEXTURE_RECTANGLE );
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
-		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL );
-
-		qglBegin(GL_QUADS);
-			qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-			qglMultiTexCoord2f( GL_TEXTURE1, 0, iTexHeight );
-			qglMultiTexCoord2f( GL_TEXTURE0, 0, glConfig.vidHeight );
-			qglVertex2f( 0, 0 );
-
-			qglMultiTexCoord2f( GL_TEXTURE1, 0, 0 );
-			qglMultiTexCoord2f( GL_TEXTURE0, 0, 0 );
-			qglVertex2f( 0, glConfig.vidHeight );
-
-			qglMultiTexCoord2f( GL_TEXTURE1, iTexWidth, 0 );
-			qglMultiTexCoord2f( GL_TEXTURE0, glConfig.vidWidth, 0 );
-			qglVertex2f( glConfig.vidWidth, glConfig.vidHeight );
-
-			qglMultiTexCoord2f( GL_TEXTURE1, iTexWidth, iTexHeight );
-			qglMultiTexCoord2f( GL_TEXTURE0, glConfig.vidWidth, glConfig.vidHeight );
-			qglVertex2f( glConfig.vidWidth, 0 );
-		qglEnd();
-
-		qglActiveTexture( GL_TEXTURE1 );
-		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
-		qglDisable( GL_TEXTURE_RECTANGLE );
-
-		qglActiveTexture(GL_TEXTURE0 );
-		qglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
-		qglDisable( GL_TEXTURE_RECTANGLE );
-		qglEnable( GL_TEXTURE_2D );
-	}*/
 
 	qglMatrixMode(GL_PROJECTION);
 	qglPopMatrix();

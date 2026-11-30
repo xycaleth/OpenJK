@@ -1223,14 +1223,14 @@ void R_CreateBuiltinImages( void ) {
 	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 
 	// Create the scene image. - AReis
-	glCreateTextures(GL_TEXTURE_RECTANGLE, 1, &tr.sceneImage);
+	glCreateTextures(GL_TEXTURE_2D, 1, &tr.sceneImage);
 	glObjectLabel(GL_TEXTURE, tr.sceneImage, -1, "scene image");
-	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.sceneImage );
-	qglTexImage2D( GL_TEXTURE_RECTANGLE, 0, GL_RGBA16, glConfig.vidWidth, glConfig.vidHeight, 0, GL_RGB, GL_FLOAT, 0 );
-	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-	qglTexParameteri( GL_TEXTURE_RECTANGLE, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	qglBindTexture( GL_TEXTURE_2D, tr.sceneImage );
+	glTexStorage2D( GL_TEXTURE_2D, 1, GL_RGBA16, glConfig.vidWidth, glConfig.vidHeight);
+	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 
 	// Create the minimized scene blur image.
 	if ( r_DynamicGlowWidth->integer > glConfig.vidWidth  )
