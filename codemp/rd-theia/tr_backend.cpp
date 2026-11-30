@@ -21,7 +21,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
-#include "qgl.h"
 #include "tr_local.h"
 #include "tr_WorldEffects.h"
 
@@ -1935,54 +1934,6 @@ void RB_ExecuteRenderCommands( const void *data ) {
 		}
 	}
 
-}
-
-// What Pixel Shader type is currently active (regcoms or fragment programs).
-GLuint g_uiCurrentPixelShaderType = 0x0;
-
-// Begin using a Pixel Shader.
-void BeginPixelShader( GLuint uiType, GLuint uiID )
-{
-	switch ( uiType )
-	{
-		// Using Register Combiners, so call the Display List that stores it.
-		case GL_REGISTER_COMBINERS_NV:
-		{
-			// Just in case...
-			if ( !qglCombinerParameterfvNV )
-				return;
-
-			// Call the list with the regcom in it.
-			qglEnable( GL_REGISTER_COMBINERS_NV );
-			qglCallList( uiID );
-
-			g_uiCurrentPixelShaderType = GL_REGISTER_COMBINERS_NV;
-		}
-		return;
-
-		// Using Fragment Programs, so call the program.
-		case GL_FRAGMENT_PROGRAM_ARB:
-		{
-			// Just in case...
-			if ( !qglGenProgramsARB )
-				return;
-
-			qglEnable( GL_FRAGMENT_PROGRAM_ARB );
-			qglBindProgramARB( GL_FRAGMENT_PROGRAM_ARB, uiID );
-
-			g_uiCurrentPixelShaderType = GL_FRAGMENT_PROGRAM_ARB;
-		}
-		return;
-	}
-}
-
-// Stop using a Pixel Shader and return states to normal.
-void EndPixelShader()
-{
-	if ( g_uiCurrentPixelShaderType == 0x0 )
-		return;
-
-	qglDisable( g_uiCurrentPixelShaderType );
 }
 
 static inline void RB_BlurGlowTexture()

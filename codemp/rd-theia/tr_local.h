@@ -1015,12 +1015,6 @@ typedef struct trGlobals_s {
 
 	image_t					*screenImage; //reserve us a gl texnum to use with RF_DISTORTION
 
-	// Handle to the Glow Effect Vertex Shader. - AReis
-	GLuint					glowVShader;
-
-	// Handle to the Glow Effect Pixel Shader. - AReis
-	GLuint					glowPShader;
-
 	// Image the glowing objects are rendered to. - AReis
 	GLuint					screenGlow;
 

@@ -260,7 +260,6 @@ GLimp_InitExtensions
 ===============
 */
 extern bool g_bDynamicGlowSupported;
-extern bool g_bARBShadersAvailable;
 static void GLimp_InitExtensions( void )
 {
 	if ( !r_allowExtensions->integer )
@@ -279,13 +278,6 @@ static void GLimp_InitExtensions( void )
     }
     glConfig.textureCompression = TC_NONE;
 
-	// GL_NV_register_combiners
-	const bool bNVRegisterCombiners = GLAD_GL_NV_register_combiners != 0;
-	if ( !bNVRegisterCombiners )
-	{
-		Com_Printf ("...GL_NV_register_combiners not found\n" );
-	}
-
 	// GL_ARB_vertex_program / GL_ARB_fragment_program
 	const bool bARBVertexProgram = GLAD_GL_ARB_vertex_program != 0;
 	const bool bARBFragmentProgram = GLAD_GL_ARB_fragment_program != 0;
@@ -298,30 +290,14 @@ static void GLimp_InitExtensions( void )
 		Com_Printf ("...GL_ARB_fragment_program not found\n" );
 	}
 
-	// Find out how many general combiners they have.
-	GLint iNumGeneralCombiners = 0;
-	if ( bNVRegisterCombiners )
-		qglGetIntegerv( GL_MAX_GENERAL_COMBINERS_NV, &iNumGeneralCombiners );
-
 	glConfigExt.doGammaCorrectionWithShaders = qfalse;
 	if ( r_gammaShaders->integer && bARBVertexProgram && bARBFragmentProgram )
 	{
 		glConfigExt.doGammaCorrectionWithShaders = qtrue;
 	}
 
-	// Only allow dynamic glows/flares if they have the hardware
-	if ( bARBVertexProgram && glConfig.maxActiveTextures >= 4 &&
-		( ( bNVRegisterCombiners && iNumGeneralCombiners >= 2 ) || bARBFragmentProgram ) )
-	{
-		g_bDynamicGlowSupported = true;
-		// this would overwrite any achived setting gwg
-		// ri.Cvar_Set( "r_DynamicGlow", "1" );
-	}
-	else
-	{
-		g_bDynamicGlowSupported = false;
-		ri.Cvar_Set( "r_DynamicGlow","0" );
-	}
+	// The glow blur is GLSL, so dynamic glow needs no extension.
+	g_bDynamicGlowSupported = true;
 }
 
 // Truncates the GL extensions string by only allowing up to 'maxExtensions' extensions in the string.
@@ -1573,27 +1549,6 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 
 	if ( r_DynamicGlow && r_DynamicGlow->integer )
 	{
-		// Release the Glow Vertex Shader.
-		if ( tr.glowVShader )
-		{
-			qglDeleteProgramsARB( 1, &tr.glowVShader );
-		}
-
-		// Release Pixel Shader.
-		if ( tr.glowPShader )
-		{
-			if ( qglCombinerParameteriNV  )
-			{
-				// Release the Glow Regcom call list.
-				qglDeleteLists( tr.glowPShader, 1 );
-			}
-			else if ( qglGenProgramsARB )
-			{
-				// Release the Glow Fragment Shader.
-				qglDeleteProgramsARB( 1, &tr.glowPShader );
-			}
-		}
-
 		if ( tr.gammaCorrectVtxShader )
 		{
 			qglDeleteProgramsARB(1, &tr.gammaCorrectVtxShader);
