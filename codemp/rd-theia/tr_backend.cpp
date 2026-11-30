@@ -21,6 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+#include "qgl.h"
 #include "tr_local.h"
 #include "tr_WorldEffects.h"
 
@@ -1660,8 +1661,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		g_bRenderGlowingObjects = false;
 
 		// Copy the glow scene to texture.
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.screenGlow );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		qglBindTexture( GL_TEXTURE_2D, tr.screenGlow );
+		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 
 		// Resize the viewport to the blur texture size.
 		const int oldViewWidth = backEnd.viewParms.viewportWidth;
@@ -1674,8 +1675,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_BlurGlowTexture();
 
 		// Copy the finished glow scene back to texture.
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+		qglBindTexture( GL_TEXTURE_2D, tr.blurImage );
+		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 
 		// Set the viewport back to normal.
 		backEnd.viewParms.viewportWidth = oldViewWidth;
@@ -1685,6 +1686,9 @@ const void	*RB_DrawSurfs( const void *data ) {
 
 		// Draw the glow additively over the screen.
 		RB_DrawGlowOverlay();
+
+		// Reset the currently bound texture after we bound textures directly
+		glState.currenttextures[glState.currenttmu] = 0;
 	}
 
 	return (const void *)(cmd + 1);
@@ -1983,165 +1987,69 @@ void EndPixelShader()
 
 static inline void RB_BlurGlowTexture()
 {
-	qglDisable (GL_CLIP_DISTANCE0);
-	GL_Cull( CT_TWO_SIDED );
-	qglDisable( GL_DEPTH_TEST );
-
-	// Go into orthographic 2d mode.
-	qglMatrixMode(GL_PROJECTION);
-	qglPushMatrix();
-	qglLoadIdentity();
-	qglOrtho(0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight, 0, -1, 1);
-	qglMatrixMode(GL_MODELVIEW);
-	qglPushMatrix();
-	qglLoadIdentity();
-
-	GL_State(0);
-
-	/////////////////////////////////////////////////////////
-	// Setup vertex and pixel programs.
-	/////////////////////////////////////////////////////////
-
-	// NOTE: The 0.25 is because we're blending 4 textures (so = 1.0) and we want a relatively normalized pixel
-	// intensity distribution, but this won't happen anyways if intensity is higher than 1.0.
-	float fBlurDistribution = r_DynamicGlowIntensity->value * 0.25f;
-	float fBlurWeight[4] = { fBlurDistribution, fBlurDistribution, fBlurDistribution, 1.0f };
-
-	// Enable and set the Vertex Program.
-	qglEnable( GL_VERTEX_PROGRAM_ARB );
-	qglBindProgramARB( GL_VERTEX_PROGRAM_ARB, tr.glowVShader );
-
-	// Apply Pixel Shaders.
-	if ( qglCombinerParameterfvNV )
-	{
-		BeginPixelShader( GL_REGISTER_COMBINERS_NV, tr.glowPShader );
-
-		// Pass the blur weight to the regcom.
-		qglCombinerParameterfvNV( GL_CONSTANT_COLOR0_NV, (float*)&fBlurWeight );
-	}
-	else if ( qglProgramEnvParameter4fARB )
-	{
-		BeginPixelShader( GL_FRAGMENT_PROGRAM_ARB, tr.glowPShader );
-
-		// Pass the blur weight to the Fragment Program.
-		qglProgramEnvParameter4fARB( GL_FRAGMENT_PROGRAM_ARB, 0, fBlurWeight[0], fBlurWeight[1], fBlurWeight[2], fBlurWeight[3] );
+	if (r_DynamicGlowPasses->integer == 0) {
+		return;
 	}
 
-	/////////////////////////////////////////////////////////
-	// Set the blur texture to the 4 texture stages.
-	/////////////////////////////////////////////////////////
+    qglDisable(GL_CLIP_DISTANCE0);
 
-	// How much to offset each texel by.
-	float fTexelWidthOffset = 0.1f, fTexelHeightOffset = 0.1f;
-
-	GLuint uiTex = tr.screenGlow;
-
-	qglActiveTexture( GL_TEXTURE3 );
-	qglEnable( GL_TEXTURE_RECTANGLE );
-	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-
-	qglActiveTexture( GL_TEXTURE2 );
-	qglEnable( GL_TEXTURE_RECTANGLE );
-	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-
-	qglActiveTexture( GL_TEXTURE1 );
-	qglEnable( GL_TEXTURE_RECTANGLE );
-	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-
-	qglActiveTexture(GL_TEXTURE0 );
-	qglDisable( GL_TEXTURE_2D );
-	qglEnable( GL_TEXTURE_RECTANGLE );
-	qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-
-	/////////////////////////////////////////////////////////
-	// Draw the blur passes (each pass blurs it more, increasing the blur radius ).
-	/////////////////////////////////////////////////////////
-
-	//int iTexWidth = backEnd.viewParms.viewportWidth, iTexHeight = backEnd.viewParms.viewportHeight;
-	int iTexWidth = glConfig.vidWidth, iTexHeight = glConfig.vidHeight;
-
-	for ( int iNumBlurPasses = 0; iNumBlurPasses < r_DynamicGlowPasses->integer; iNumBlurPasses++ )
+    //
+    // Setup
+    //
+	struct blurParams_t
 	{
-		// Load the Texel Offsets into the Vertex Program.
-		qglProgramEnvParameter4fARB( GL_VERTEX_PROGRAM_ARB, 0, -fTexelWidthOffset, -fTexelWidthOffset, 0.0f, 0.0f );
-		qglProgramEnvParameter4fARB( GL_VERTEX_PROGRAM_ARB, 1, -fTexelWidthOffset, fTexelWidthOffset, 0.0f, 0.0f );
-		qglProgramEnvParameter4fARB( GL_VERTEX_PROGRAM_ARB, 2, fTexelWidthOffset, -fTexelWidthOffset, 0.0f, 0.0f );
-		qglProgramEnvParameter4fARB( GL_VERTEX_PROGRAM_ARB, 3, fTexelWidthOffset, fTexelWidthOffset, 0.0f, 0.0f );
+		vec2_t texelBaseOffset;
+		vec2_t texelOffset;
+		float blurWeight;
+	};
 
-		// After first pass put the tex coords to the viewport size.
-		if ( iNumBlurPasses == 1 )
-		{
-			iTexWidth = backEnd.viewParms.viewportWidth;
-			iTexHeight = backEnd.viewParms.viewportHeight;
+    GL_Cull(CT_TWO_SIDED);
+    GL_BindPipeline(PROGRAM_DYNAMIC_GLOW_BLUR, GLS_DEPTHTEST_DISABLE);
 
-			uiTex = tr.blurImage;
-			qglActiveTexture( GL_TEXTURE3 );
-			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-			qglActiveTexture( GL_TEXTURE2 );
-			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-			qglActiveTexture( GL_TEXTURE1 );
-			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-			qglActiveTexture(GL_TEXTURE0 );
-			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
+	//
+	// First pass, from screenGlow -> main fbo -> blurImage
+	//
+    glBindTextureUnit(0, tr.screenGlow);
 
-			// Copy the current image over.
-			qglBindTexture( GL_TEXTURE_RECTANGLE, uiTex );
-			qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
-		}
+    const blurParams_t params0 = {
+        .texelBaseOffset = {0.1f / glConfig.vidWidth, 0.1f / glConfig.vidHeight},
+        .texelOffset = {r_DynamicGlowDelta->value / glConfig.vidWidth,
+                        r_DynamicGlowDelta->value / glConfig.vidHeight},
+        .blurWeight = r_DynamicGlowIntensity->value * 0.25f,
+    };
+    gpuAlloc_t glowParams0 = R_RingAllocCopy(&params0, sizeof(params0), gpu.ssboAlignment);
+    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, glowParams0.offset,
+                      sizeof(params0));
 
-		// Draw the fullscreen quad.
-		qglBegin( GL_QUADS );
-			qglMultiTexCoord2f( GL_TEXTURE0, 0, iTexHeight );
-			qglVertex2f( 0, 0 );
+    glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, 0);
 
-			qglMultiTexCoord2f( GL_TEXTURE0, 0, 0 );
-			qglVertex2f( 0, backEnd.viewParms.viewportHeight );
+    //
+    // Second pass onwards blurImage -> main fbo -> blurImage
+    // After first pass put the tex coords to the viewport size.
+    //
+    const blurParams_t params1 = {
+        .texelBaseOffset = {0.1f / backEnd.viewParms.viewportWidth, 0.1f / backEnd.viewParms.viewportHeight},
+        .texelOffset = {r_DynamicGlowDelta->value / backEnd.viewParms.viewportWidth,
+                        r_DynamicGlowDelta->value / backEnd.viewParms.viewportHeight},
+        .blurWeight = r_DynamicGlowIntensity->value * 0.25f,
+    };
+    gpuAlloc_t glowParams1 = R_RingAllocCopy(&params1, sizeof(params1), gpu.ssboAlignment);
+    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, glowParams1.offset,
+                      sizeof(params1));
 
-			qglMultiTexCoord2f( GL_TEXTURE0, iTexWidth, 0 );
-			qglVertex2f( backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+	glBindTextureUnit(0, tr.blurImage);
 
-			qglMultiTexCoord2f( GL_TEXTURE0, iTexWidth, iTexHeight );
-			qglVertex2f( backEnd.viewParms.viewportWidth, 0 );
-		qglEnd();
+    //
+    // Draw the blur passes (each pass blurs it more, increasing the blur radius ).
+    //
+    for (int iNumBlurPasses = 1; iNumBlurPasses < r_DynamicGlowPasses->integer; iNumBlurPasses++) {
+        qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth,
+                             backEnd.viewParms.viewportHeight);
 
-		qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_RECTANGLE, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+        glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, iNumBlurPasses);
+    }
 
-		// Increase the texel offsets.
-		// NOTE: This is possibly the most important input to the effect. Even by using an exponential function I've been able to
-		// make it look better (at a much higher cost of course). This is cheap though and still looks pretty great. In the future
-		// I might want to use an actual gaussian equation to correctly calculate the pixel coefficients and attenuates, texel
-		// offsets, gaussian amplitude and radius...
-		fTexelWidthOffset += r_DynamicGlowDelta->value;
-		fTexelHeightOffset += r_DynamicGlowDelta->value;
-	}
-
-	// Disable multi-texturing.
-	qglActiveTexture( GL_TEXTURE3 );
-	qglDisable( GL_TEXTURE_RECTANGLE );
-
-	qglActiveTexture( GL_TEXTURE2 );
-	qglDisable( GL_TEXTURE_RECTANGLE );
-
-	qglActiveTexture( GL_TEXTURE1 );
-	qglDisable( GL_TEXTURE_RECTANGLE );
-
-	qglActiveTexture(GL_TEXTURE0 );
-	qglDisable( GL_TEXTURE_RECTANGLE );
-	qglEnable( GL_TEXTURE_2D );
-
-	qglDisable( GL_VERTEX_PROGRAM_ARB );
-	EndPixelShader();
-
-	qglMatrixMode(GL_PROJECTION);
-	qglPopMatrix();
-	qglMatrixMode(GL_MODELVIEW);
-	qglPopMatrix();
-
-	qglDisable( GL_BLEND );
-	qglEnable( GL_DEPTH_TEST );
-
-	glState.currenttmu = 0;	//this matches the last one we activated
+    GL_BindPipeline(PROGRAM_NONE, 0);
 }
 
 // Draw the glow blur over the screen additively.
@@ -2197,26 +2105,26 @@ static inline void RB_DrawGlowOverlay()
 		qglBlendFunc( GL_ONE, GL_ONE );
 	}
 	qglEnable( GL_BLEND );
+	qglDisable( GL_TEXTURE_RECTANGLE );
+	qglEnable( GL_TEXTURE_2D );
 
 	// Now additively render the glow texture.
-	qglBindTexture( GL_TEXTURE_RECTANGLE, tr.blurImage );
+	qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+	qglBindTexture( GL_TEXTURE_2D, tr.blurImage );
 	qglBegin(GL_QUADS);
-		qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-		qglTexCoord2f( 0, r_DynamicGlowHeight->integer );
+		qglTexCoord2f( 0, 1.0f);
 		qglVertex2f( 0, 0 );
 
 		qglTexCoord2f( 0, 0 );
 		qglVertex2f( 0, glConfig.vidHeight );
 
-		qglTexCoord2f( r_DynamicGlowWidth->integer, 0 );
+		qglTexCoord2f( 1.0f, 0 );
 		qglVertex2f( glConfig.vidWidth, glConfig.vidHeight );
 
-		qglTexCoord2f( r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer );
+		qglTexCoord2f(1.0f, 1.0f);
 		qglVertex2f( glConfig.vidWidth, 0 );
 	qglEnd();
 
-	qglDisable( GL_TEXTURE_RECTANGLE );
-	qglEnable( GL_TEXTURE_2D );
 	qglBlendFunc( GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR );
 	qglDisable( GL_BLEND );
 

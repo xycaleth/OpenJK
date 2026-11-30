@@ -1119,6 +1119,8 @@ enum glslProgram_t
 
 	PROGRAM_RECT2D,
 
+	PROGRAM_DYNAMIC_GLOW_BLUR,
+
 	PROGRAM_COUNT
 };
 
