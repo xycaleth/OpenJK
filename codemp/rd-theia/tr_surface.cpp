@@ -1757,16 +1757,8 @@ void RB_SurfaceFlare( srfFlare_t *surf ) {
 	RB_AddQuadStamp( origin, left, up, color );
 }
 
-
-void RB_SurfaceDisplayList( srfDisplayList_t *surf ) {
-	// all appropriate state must be set in RB_BeginSurface
-	// this isn't implemented yet...
-	qglCallList( surf->listNum );
-}
-
 void RB_SurfaceSkip( void *surf ) {
 }
-
 
 void (*rb_surfaceTable[SF_NUM_SURFACE_TYPES])( void *) = {
 	(void(*)(void*))RB_SurfaceBad,			// SF_BAD,
@@ -1785,5 +1777,4 @@ Ghoul2 Insert End
 */
 	(void(*)(void*))RB_SurfaceFlare,		// SF_FLARE,
 	(void(*)(void*))RB_SurfaceEntity,		// SF_ENTITY
-	(void(*)(void*))RB_SurfaceDisplayList	// SF_DISPLAY_LIST
 };
