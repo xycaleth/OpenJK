@@ -4159,8 +4159,6 @@ static void CreateInternalShaders( void ) {
 	shader.defaultShader = qfalse;
 	tr.distortionShader = FinishShader();
 	shader.defaultShader = qtrue;
-
-	ARB_InitGPUShaders();
 }
 
 static void CreateExternalShaders( void ) {

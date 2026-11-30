@@ -39,7 +39,6 @@ set(MPTheiaRendererFiles
 	"${MPDir}/rd-theia/G2_bones.cpp"
 	"${MPDir}/rd-theia/G2_misc.cpp"
 	"${MPDir}/rd-theia/G2_surfaces.cpp"
-	"${MPDir}/rd-theia/tr_arb.cpp"
 	"${MPDir}/rd-theia/tr_backend.cpp"
 	"${MPDir}/rd-theia/tr_bsp.cpp"
 	"${MPDir}/rd-theia/tr_cmds.cpp"

@@ -374,7 +374,3 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #define qglMultiTexCoord2f glMultiTexCoord2f
 #define qglTexImage3D glTexImage3D
 #define qglTexSubImage3D glTexSubImage3D
-#define qglProgramStringARB glProgramStringARB
-#define qglBindProgramARB glBindProgramARB
-#define qglDeleteProgramsARB glDeleteProgramsARB
-#define qglGenProgramsARB glGenProgramsARB

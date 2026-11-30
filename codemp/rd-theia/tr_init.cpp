@@ -278,23 +278,8 @@ static void GLimp_InitExtensions( void )
     }
     glConfig.textureCompression = TC_NONE;
 
-	// GL_ARB_vertex_program / GL_ARB_fragment_program
-	const bool bARBVertexProgram = GLAD_GL_ARB_vertex_program != 0;
-	const bool bARBFragmentProgram = GLAD_GL_ARB_fragment_program != 0;
-	if ( !bARBVertexProgram )
-	{
-		Com_Printf ("...GL_ARB_vertex_program not found\n" );
-	}
-	if ( !bARBFragmentProgram )
-	{
-		Com_Printf ("...GL_ARB_fragment_program not found\n" );
-	}
-
-	glConfigExt.doGammaCorrectionWithShaders = qfalse;
-	if ( r_gammaShaders->integer && bARBVertexProgram && bARBFragmentProgram )
-	{
-		glConfigExt.doGammaCorrectionWithShaders = qtrue;
-	}
+	// The gamma pass is GLSL, so it needs no extension.
+	glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
 
 	// The glow blur is GLSL, so dynamic glow needs no extension.
 	g_bDynamicGlowSupported = true;
@@ -1549,16 +1534,6 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 
 	if ( r_DynamicGlow && r_DynamicGlow->integer )
 	{
-		if ( tr.gammaCorrectVtxShader )
-		{
-			qglDeleteProgramsARB(1, &tr.gammaCorrectVtxShader);
-		}
-
-		if ( tr.gammaCorrectPxShader )
-		{
-			qglDeleteProgramsARB(1, &tr.gammaCorrectPxShader);
-		}
-
 		// Release the scene glow texture.
 		qglDeleteTextures( 1, &tr.screenGlow );
 

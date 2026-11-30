@@ -1026,8 +1026,6 @@ typedef struct trGlobals_s {
 
 	// Gamma correction using vertex/pixel programs
 	GLuint					gammaCorrectLUTImage;
-	GLuint					gammaCorrectVtxShader;
-	GLuint					gammaCorrectPxShader;
 
 	shader_t				*defaultShader;
 	shader_t				*shadowShader;
@@ -1592,10 +1590,6 @@ void		R_InitShaders(qboolean server);
 void		R_ShaderList_f( void );
 void    R_RemapShader(const char *oldShader, const char *newShader, const char *timeOffset);
 
-//
-// tr_arb.c
-//
-void ARB_InitGPUShaders( void );
 
 
 /*
