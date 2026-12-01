@@ -387,6 +387,7 @@ RB_SurfaceBeam
 */
 static void RB_SurfaceBeam( void )
 {
+	#if 0  // THEIA: Disabled until I can find a reference image
 #define NUM_BEAM_SEGS 6
 	refEntity_t *e;
 	int	i;
@@ -435,6 +436,7 @@ static void RB_SurfaceBeam( void )
 		qglVertex3fv( end_points[ i % NUM_BEAM_SEGS] );
 	}
 	qglEnd();
+	#endif
 }
 
 //------------------
