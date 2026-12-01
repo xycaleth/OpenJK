@@ -60,7 +60,8 @@ static const glslProgramDesc_t programDescs[] = {
     {"default_atest_ge192", "default.vert", "default.frag", "#define ALPHA_TEST_GE192\n"},
     {"rect2d", "rect2d.vert", "rect2d.frag", nullptr},
     {"dynamic_glow_blur", "dynamic_glow_blur.vert", "dynamic_glow_blur.frag", nullptr},
-    {"gamma", "gamma.vert", "gamma.frag", nullptr},
+    {"dynamic_glow_resolve", "fullscreen_textured_rect.vert", "dynamic_glow_resolve.frag", nullptr},
+    {"gamma", "fullscreen_textured_rect.vert", "gamma.frag", nullptr},
 };
 static_assert(ARRAY_LEN(programDescs) == PROGRAM_COUNT, "programDescs must match glslProgram_t");
 

@@ -1678,13 +1678,11 @@ const void	*RB_DrawSurfs( const void *data ) {
 		backEnd.viewParms.viewportWidth = oldViewWidth;
 		backEnd.viewParms.viewportHeight = oldViewHeight;
 		SetViewportAndScissor();
-		qglClear( GL_COLOR_BUFFER_BIT );
-
-		// Draw the glow additively over the screen.
 		RB_DrawGlowOverlay();
 
 		// Reset the currently bound texture after we bound textures directly
-		glState.currenttextures[glState.currenttmu] = 0;
+		glState.currenttextures[0] = 0;
+		glState.currenttextures[1] = 0;
 	}
 
 	return (const void *)(cmd + 1);
@@ -1980,78 +1978,20 @@ static inline void RB_BlurGlowTexture()
 // Draw the glow blur over the screen additively.
 static inline void RB_DrawGlowOverlay()
 {
-	qglDisable (GL_CLIP_DISTANCE0);
-	GL_Cull( CT_TWO_SIDED );
-	qglDisable( GL_DEPTH_TEST );
+    qglDisable(GL_CLIP_DISTANCE0);
+    GL_Cull(CT_TWO_SIDED);
 
-	// Go into orthographic 2d mode.
-	qglMatrixMode(GL_PROJECTION);
-	qglPushMatrix();
-	qglLoadIdentity();
-	qglOrtho(0, glConfig.vidWidth, glConfig.vidHeight, 0, -1, 1);
-	qglMatrixMode(GL_MODELVIEW);
-	qglPushMatrix();
-	qglLoadIdentity();
+    GL_BindPipeline(PROGRAM_DYNAMIC_GLOW_RESOLVE, GLS_DEPTHTEST_DISABLE);
 
-	GL_State(0);
+    const uint32_t params[] = {r_DynamicGlowSoft->integer > 0 ? 1u : 0u,
+                               r_DynamicGlow->integer == 2 ? 1u : 0u};
+    gpuAlloc_t glowBuffer = R_RingAllocCopy(params, sizeof(params), gpu.ssboAlignment);
+    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, glowBuffer.offset,
+                      sizeof(params));
 
-	// For debug purposes.
-	if ( r_DynamicGlow->integer != 2 )
-	{
-		// Render the normal scene texture.
-		qglBindTexture( GL_TEXTURE_2D, tr.sceneImage );
-		qglBegin(GL_QUADS);
-			qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-			qglTexCoord2f( 0, 1.0f );
-			qglVertex2f( 0, 0 );
+    glBindTextureUnit(0, tr.sceneImage);
+    glBindTextureUnit(1, tr.blurImage);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
 
-			qglTexCoord2f( 0, 0 );
-			qglVertex2f( 0, glConfig.vidHeight );
-
-			qglTexCoord2f( 1.0f, 0 );
-			qglVertex2f( glConfig.vidWidth, glConfig.vidHeight );
-
-			qglTexCoord2f( 1.0f, 1.0f );
-			qglVertex2f( glConfig.vidWidth, 0 );
-		qglEnd();
-	}
-
-	// One and Inverse Src Color give a very soft addition, while one one is a bit stronger. With one one we can
-	// use additive blending through multitexture though.
-	if ( r_DynamicGlowSoft->integer )
-	{
-		qglBlendFunc( GL_ONE, GL_ONE_MINUS_SRC_COLOR );
-	}
-	else
-	{
-		qglBlendFunc( GL_ONE, GL_ONE );
-	}
-	qglEnable( GL_BLEND );
-
-	// Now additively render the glow texture.
-	qglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
-	qglBindTexture( GL_TEXTURE_2D, tr.blurImage );
-	qglBegin(GL_QUADS);
-		qglTexCoord2f( 0, 1.0f);
-		qglVertex2f( 0, 0 );
-
-		qglTexCoord2f( 0, 0 );
-		qglVertex2f( 0, glConfig.vidHeight );
-
-		qglTexCoord2f( 1.0f, 0 );
-		qglVertex2f( glConfig.vidWidth, glConfig.vidHeight );
-
-		qglTexCoord2f(1.0f, 1.0f);
-		qglVertex2f( glConfig.vidWidth, 0 );
-	qglEnd();
-
-	qglBlendFunc( GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR );
-	qglDisable( GL_BLEND );
-
-	qglMatrixMode(GL_PROJECTION);
-	qglPopMatrix();
-	qglMatrixMode(GL_MODELVIEW);
-	qglPopMatrix();
-
-	qglEnable( GL_DEPTH_TEST );
+    GL_BindPipeline(PROGRAM_NONE, 0);
 }
