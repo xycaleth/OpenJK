@@ -62,6 +62,8 @@ static const glslProgramDesc_t programDescs[] = {
     {"dynamic_glow_blur", "dynamic_glow_blur.vert", "dynamic_glow_blur.frag", nullptr},
     {"dynamic_glow_resolve", "fullscreen_textured_rect.vert", "dynamic_glow_resolve.frag", nullptr},
     {"gamma", "fullscreen_textured_rect.vert", "gamma.frag", nullptr},
+    {"stencil_volume", "stencil_volume.vert", "stencil_volume.frag", nullptr},
+    {"stencil_fill", "fullscreen_textured_rect.vert", "stencil_fill.frag", nullptr},
 };
 static_assert(ARRAY_LEN(programDescs) == PROGRAM_COUNT, "programDescs must match glslProgram_t");
 

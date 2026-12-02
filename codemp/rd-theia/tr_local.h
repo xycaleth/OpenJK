@@ -1114,6 +1114,9 @@ enum glslProgram_t
 	PROGRAM_DYNAMIC_GLOW_RESOLVE,
 	PROGRAM_GAMMA,
 
+	PROGRAM_STENCIL_VOLUME,
+	PROGRAM_STENCIL_FILL,
+
 	PROGRAM_COUNT
 };
 
@@ -1258,7 +1261,6 @@ struct glconfigExt_t
 	glconfig_t *glConfig;
 
 	qboolean doGammaCorrectionWithShaders;
-	qboolean doStencilShadowsInOneDrawcall;
 	const char *originalExtensionString;
 };
 

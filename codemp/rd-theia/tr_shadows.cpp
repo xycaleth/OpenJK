@@ -48,7 +48,7 @@ typedef struct edgeDef_s {
 static	edgeDef_t	edgeDefs[SHADER_MAX_VERTEXES][MAX_EDGE_DEFS];
 static	int			numEdgeDefs[SHADER_MAX_VERTEXES];
 static	int			facing[SHADER_MAX_INDEXES/3];
-static	vec3_t		shadowXyz[SHADER_MAX_VERTEXES];
+static	vec4_t		shadowXyz[SHADER_MAX_VERTEXES] QALIGN(16);
 
 void R_AddEdgeDef( int i1, int i2, int facing ) {
 	int		c;
@@ -68,24 +68,39 @@ void R_RenderShadowEdges( void ) {
 	int		c;
 	int		j;
 	int		i2;
-#if 0
-	int		c_edges, c_rejected;
-	int		c2, k;
-	int		hit[2];
-#endif
-#ifdef _STENCIL_REVERSE
 	int		numTris;
 	int		o1, o2, o3;
-#endif
 
-	// an edge is NOT a silhouette edge if its face doesn't face the light,
-	// or if it has a reverse paired edge that also faces the light.
-	// A well behaved polyhedron would have exactly two faces for each edge,
-	// but lots of models have dangling edges or overfanned edges
-#if 0
-	c_edges = 0;
-	c_rejected = 0;
-#endif
+	size_t numIndexes = 0;
+
+	for ( i = 0 ; i < tess.numVertexes ; i++ ) {
+		c = numEdgeDefs[ i ];
+		for ( j = 0 ; j < c ; j++ ) {
+			if ( !edgeDefs[ i ][ j ].facing ) {
+				continue;
+			}
+
+			numIndexes += 6;
+		}
+	}
+
+	numTris = tess.numIndexes / 3;
+	for ( i = 0 ; i < numTris ; i++ )
+	{
+		if ( !facing[i] )
+		{
+			continue;
+		}
+
+		numIndexes += 6;
+	}
+
+	gpuAlloc_t positionsBuffer = R_RingAlloc(tess.numVertexes * 2 * sizeof(vec4_t), 16);
+	Com_Memcpy(positionsBuffer.ptr, tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
+	Com_Memcpy(positionsBuffer.ptr + tess.numVertexes * sizeof(vec4_t), shadowXyz, tess.numVertexes * sizeof(shadowXyz[0]));
+
+	gpuAlloc_t indexesBuffer = R_RingAlloc(numIndexes * sizeof(glIndex_t), 16);
+	glIndex_t *indexes = (glIndex_t *)indexesBuffer.ptr;
 
 	for ( i = 0 ; i < tess.numVertexes ; i++ ) {
 		c = numEdgeDefs[ i ];
@@ -97,49 +112,20 @@ void R_RenderShadowEdges( void ) {
 			//with this system we can still get edges shared by more than 2 tris which
 			//produces artifacts including seeing the shadow through walls. So for now
 			//we are going to render all edges even though it is a tiny bit slower. -rww
-#if 1
 			i2 = edgeDefs[ i ][ j ].i2;
-			qglBegin( GL_TRIANGLE_STRIP );
-				qglVertex3fv( tess.xyz[ i ] );
-				qglVertex3fv( shadowXyz[ i ] );
-				qglVertex3fv( tess.xyz[ i2 ] );
-				qglVertex3fv( shadowXyz[ i2 ] );
-			qglEnd();
-#else
-			hit[0] = 0;
-			hit[1] = 0;
 
-			i2 = edgeDefs[ i ][ j ].i2;
-			c2 = numEdgeDefs[ i2 ];
-			for ( k = 0 ; k < c2 ; k++ ) {
-				if ( edgeDefs[ i2 ][ k ].i2 == i ) {
-					hit[ edgeDefs[ i2 ][ k ].facing ]++;
-				}
-			}
+			*indexes++ = i;
+			*indexes++ = i + tess.numVertexes;
+			*indexes++ = i2;
 
-			// if it doesn't share the edge with another front facing
-			// triangle, it is a sil edge
-			if (hit[1] != 1)
-			{
-				qglBegin( GL_TRIANGLE_STRIP );
-				qglVertex3fv( tess.xyz[ i ] );
-				qglVertex3fv( shadowXyz[ i ] );
-				qglVertex3fv( tess.xyz[ i2 ] );
-				qglVertex3fv( shadowXyz[ i2 ] );
-				qglEnd();
-				c_edges++;
-			} else {
-				c_rejected++;
-			}
-#endif
+			*indexes++ = i2;
+			*indexes++ = i + tess.numVertexes;
+			*indexes++ = i2 + tess.numVertexes;
 		}
 	}
 
-#ifdef _STENCIL_REVERSE
 	//Carmack Reverse<tm> method requires that volumes
 	//be capped properly -rww
-	numTris = tess.numIndexes / 3;
-
 	for ( i = 0 ; i < numTris ; i++ )
 	{
 		if ( !facing[i] )
@@ -151,18 +137,54 @@ void R_RenderShadowEdges( void ) {
 		o2 = tess.indexes[ i*3 + 1 ];
 		o3 = tess.indexes[ i*3 + 2 ];
 
-		qglBegin(GL_TRIANGLES);
-			qglVertex3fv(tess.xyz[o1]);
-			qglVertex3fv(tess.xyz[o2]);
-			qglVertex3fv(tess.xyz[o3]);
-		qglEnd();
-		qglBegin(GL_TRIANGLES);
-			qglVertex3fv(shadowXyz[o3]);
-			qglVertex3fv(shadowXyz[o2]);
-			qglVertex3fv(shadowXyz[o1]);
-		qglEnd();
+		*indexes++ = o1;
+		*indexes++ = o2;
+		*indexes++ = o3;
+
+		*indexes++ = o3 + tess.numVertexes;
+		*indexes++ = o2 + tess.numVertexes;
+		*indexes++ = o1 + tess.numVertexes;
 	}
-#endif
+
+	struct stencilVolumeParams_t
+	{
+		uint32_t viewOffset;
+		uint32_t entityOffset;
+		uint32_t positionsBufferOffset;
+	};
+
+	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.entityParamsOffset != RB_NO_PARAMS);
+
+	gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(stencilVolumeParams_t), gpu.ssboAlignment);
+	stencilVolumeParams_t *params = (stencilVolumeParams_t *)drawParamsBuffer.ptr;
+	params->viewOffset = backEnd.viewParamsOffset;
+	params->entityOffset = backEnd.entityParamsOffset;
+	params->positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer);
+
+	qglColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
+
+	qglStencilFunc( GL_ALWAYS, 1, 255 );
+	qglEnable( GL_STENCIL_TEST );
+	GL_BindPipeline(PROGRAM_STENCIL_VOLUME, 0);
+	qglDepthFunc(GL_LESS);
+
+	//now using the Carmack Reverse<tm> -rww
+	GL_Cull(CT_TWO_SIDED);
+	qglStencilOpSeparate(GL_FRONT, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
+	qglStencilOpSeparate(GL_BACK, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(stencilVolumeParams_t));
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
+
+	glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexesBuffer.offset));
+
+	GL_BindPipeline(PROGRAM_NONE, 0);
+	qglDisable(GL_STENCIL_TEST);
+	qglDepthFunc(GL_LEQUAL);
+
+	qglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+
 }
 
 //#define _DEBUG_STENCIL_SHADOWS
@@ -328,82 +350,7 @@ void RB_DoShadowTessEnd( vec3_t lightPos )
 		R_AddEdgeDef( i3, i1, facing[ i ] );
 	}
 
-	GL_Bind( tr.whiteImage );
-	//qglEnable( GL_CULL_FACE );
-	GL_State( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
-
-#ifndef _DEBUG_STENCIL_SHADOWS
-	qglColor3f( 0.2f, 0.2f, 0.2f );
-
-	// don't write to the color buffer
-	qglColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
-
-	qglEnable( GL_STENCIL_TEST );
-	qglStencilFunc( GL_ALWAYS, 1, 255 );
-#else
-	qglColor3f( 1.0f, 0.0f, 0.0f );
-	qglPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-	//qglDisable(GL_DEPTH_TEST);
-#endif
-
-#ifdef _STENCIL_REVERSE
-	qglDepthFunc(GL_LESS);
-
-	//now using the Carmack Reverse<tm> -rww
-	if ( glConfigExt.doStencilShadowsInOneDrawcall )
-	{
-		GL_Cull(CT_TWO_SIDED);
-		qglStencilOpSeparate(GL_FRONT, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
-		qglStencilOpSeparate(GL_BACK, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
-
-		R_RenderShadowEdges();
-		qglDisable(GL_STENCIL_TEST);
-	}
-	else
-	{
-		GL_Cull(CT_FRONT_SIDED);
-		qglStencilOp(GL_KEEP, GL_INCR, GL_KEEP);
-
-		R_RenderShadowEdges();
-
-		GL_Cull(CT_BACK_SIDED);
-		qglStencilOp(GL_KEEP, GL_DECR, GL_KEEP);
-
-		R_RenderShadowEdges();
-	}
-
-	qglDepthFunc(GL_LEQUAL);
-#else
-	// mirrors have the culling order reversed
-	if ( backEnd.viewParms.isMirror ) {
-		qglCullFace( GL_FRONT );
-		qglStencilOp( GL_KEEP, GL_KEEP, GL_INCR );
-
-		R_RenderShadowEdges();
-
-		qglCullFace( GL_BACK );
-		qglStencilOp( GL_KEEP, GL_KEEP, GL_DECR );
-
-		R_RenderShadowEdges();
-	} else {
-		qglCullFace( GL_BACK );
-		qglStencilOp( GL_KEEP, GL_KEEP, GL_INCR );
-
-		R_RenderShadowEdges();
-
-		qglCullFace( GL_FRONT );
-		qglStencilOp( GL_KEEP, GL_KEEP, GL_DECR );
-
-		R_RenderShadowEdges();
-	}
-#endif
-
-	// reenable writing to the color buffer
-	qglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
-
-#ifdef _DEBUG_STENCIL_SHADOWS
-	qglPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-#endif
+	R_RenderShadowEdges();
 }
 
 
@@ -433,45 +380,14 @@ void RB_ShadowFinish( void ) {
 	qglStencilFunc( GL_NOTEQUAL, 0, 255 );
 
 	qglStencilOp( GL_KEEP, GL_KEEP, GL_KEEP );
+	GL_BindPipeline(PROGRAM_STENCIL_FILL, GLS_DEPTHTEST_DISABLE | GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA);
 
-	bool planeZeroBack = false;
-	if (qglIsEnabled(GL_CLIP_DISTANCE0))
-	{
-		planeZeroBack = true;
-		qglDisable (GL_CLIP_DISTANCE0);
-	}
 	GL_Cull(CT_TWO_SIDED);
-	//qglDisable (GL_CULL_FACE);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
 
-	GL_Bind( tr.whiteImage );
+	GL_BindPipeline(PROGRAM_NONE, 0);
 
-	qglPushMatrix();
-    qglLoadIdentity ();
-
-//	qglColor3f( 0.6f, 0.6f, 0.6f );
-//	GL_State( GLS_DEPTHMASK_TRUE | GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO );
-
-//	qglColor3f( 1, 0, 0 );
-//	GL_State( GLS_DEPTHMASK_TRUE | GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
-
-	qglColor4f( 0.0f, 0.0f, 0.0f, 0.5f );
-	//GL_State( GLS_DEPTHMASK_TRUE | GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
-	GL_State( GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
-
-	qglBegin( GL_QUADS );
-	qglVertex3f( -100, 100, -10 );
-	qglVertex3f( 100, 100, -10 );
-	qglVertex3f( 100, -100, -10 );
-	qglVertex3f( -100, -100, -10 );
-	qglEnd ();
-
-	qglColor4f(1,1,1,1);
 	qglDisable( GL_STENCIL_TEST );
-	if (planeZeroBack)
-	{
-		qglEnable (GL_CLIP_DISTANCE0);
-	}
-	qglPopMatrix();
 }
 
 

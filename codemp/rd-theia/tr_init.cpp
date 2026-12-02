@@ -563,7 +563,6 @@ static void InitOpenGL( void )
 		qglGetIntegerv( GL_MAX_TEXTURE_UNITS, &glConfig.maxActiveTextures );
 		glConfig.textureEnvAddAvailable = qtrue;
 		glConfig.clampToEdgeAvailable = qtrue;
-		glConfigExt.doStencilShadowsInOneDrawcall = qtrue;
 		glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
 
 		qglGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY, &glConfig.maxTextureFilterAnisotropy );
