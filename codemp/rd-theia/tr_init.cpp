@@ -1083,7 +1083,6 @@ void GL_SetDefaultState( void )
 	glDisable( GL_CULL_FACE );
 	glDisable( GL_BLEND );
 
-	glVertexArrayElementBuffer(gpu.globalVao, gpu.ringBuffer);
 	glBindVertexArray(gpu.globalVao);
 
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
