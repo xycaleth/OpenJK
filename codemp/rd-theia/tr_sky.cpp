@@ -769,9 +769,6 @@ void RB_StageIteratorSky( void )
 		RB_DebugGroup group( "sky box" );
 		GL_BindPipeline(PROGRAM_DEFAULT, 0);
 
-		glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer );
-		glBindBufferBase( GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer );
-
 		DrawSkyBox( tess.shader );
 	}
 

@@ -1335,9 +1335,6 @@ public:
 		//
 		// Render
 		//
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
-
 		RB_BindDrawParams({
 			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 			.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),

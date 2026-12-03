@@ -23,7 +23,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // tr_init.c -- functions that are not called every frame
 
-#include "sys/sys_public.h"
 #include "tr_local.h"
 
 #include <algorithm>
@@ -522,7 +521,7 @@ static void InitOpenGL( void )
 		windowDesc.api = GRAPHICS_API_OPENGL;
 		windowDesc.gl.majorVersion = 4;
 		windowDesc.gl.minorVersion = 6;
-		windowDesc.gl.profile = GLPROFILE_COMPATIBILITY;
+		windowDesc.gl.profile = GLPROFILE_CORE;
 		if ( r_debugContext->integer )
 			windowDesc.gl.contextFlags = GLCONTEXT_DEBUG;
 		memset(&glConfig, 0, sizeof(glConfig));
@@ -535,7 +534,7 @@ static void InitOpenGL( void )
 		const int glVersion = gladLoadGL( (GLADloadfunc)ri.GL_GetProcAddress );
 		if ( !glVersion || !GLAD_GL_VERSION_4_6 )
 		{
-			Com_Error( ERR_FATAL, "rd-theia requires an OpenGL 4.6 compatibility context (got %d.%d)\n",
+			Com_Error( ERR_FATAL, "rd-theia requires an OpenGL 4.6 core context (got %d.%d)\n",
 				GLAD_VERSION_MAJOR( glVersion ), GLAD_VERSION_MINOR( glVersion ) );
 		}
 		Com_Printf( "Loaded OpenGL %d.%d\n", GLAD_VERSION_MAJOR( glVersion ), GLAD_VERSION_MINOR( glVersion ) );
@@ -1084,7 +1083,10 @@ void GL_SetDefaultState( void )
 	glDisable( GL_CULL_FACE );
 	glDisable( GL_BLEND );
 
-	//glBindVertexArray(gpu.globalVao);
+	glVertexArrayElementBuffer(gpu.globalVao, gpu.ringBuffer);
+	glBindVertexArray(gpu.globalVao);
+
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 }
 
 // Prints every GL extension, space-separated. One Printf per name stays under

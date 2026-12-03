@@ -173,9 +173,7 @@ void R_RenderShadowEdges( void ) {
 	glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
 	glStencilOpSeparate(GL_BACK, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
 
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(stencilVolumeParams_t));
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexesBuffer.offset));
 	backEnd.pc.c_drawCalls++;

@@ -184,8 +184,6 @@ static void DrawTris (shaderCommands_t *input) {
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
 
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	RB_BindDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(pb),
@@ -226,8 +224,6 @@ static void DrawNormals (shaderCommands_t *input) {
 		VectorCopy(input->xyz[i], positions[i * 2]);
 		VectorMA (input->xyz[i], 2, input->normal[i], positions[i * 2 + 1]);
 	}
-
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	RB_BindDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(pb),
@@ -1648,9 +1644,6 @@ void RB_StageIteratorGeneric( void )
 		// a call to va() every frame!
 		GLimp_LogComment( va("--- RB_StageIteratorGeneric( %s ) ---\n", tess.shader->name) );
 	}
-
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
