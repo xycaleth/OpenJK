@@ -521,14 +521,8 @@ static void Upload32( unsigned *data,
 						 qboolean picmip,
 						 qboolean isLightmap,
 						 int *pformat,
-						 word *pUploadWidth, word *pUploadHeight, bool bRectangle = false )
+						 word *pUploadWidth, word *pUploadHeight )
 {
-	GLuint uiTarget = GL_TEXTURE_2D;
-	if ( bRectangle )
-	{
-		uiTarget = GL_TEXTURE_RECTANGLE;
-	}
-
 	if (format == GL_RGBA)
 	{
 		int			samples;
@@ -633,13 +627,13 @@ static void Upload32( unsigned *data,
 		// copy or resample data as appropriate for first MIP level
 		if (!mipmap)
 		{
-			glTexImage2D( uiTarget, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+			glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
 			goto done;
 		}
 
 		R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
 
-		glTexImage2D( uiTarget, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+		glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
 
 		if (mipmap)
 		{
@@ -662,7 +656,7 @@ static void Upload32( unsigned *data,
 					R_BlendOverTexture( (byte *)data, width * height, mipBlendColors[miplevel] );
 				}
 
-				glTexImage2D( uiTarget, miplevel, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+				glTexImage2D( GL_TEXTURE_2D, miplevel, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
 			}
 		}
 	}
@@ -674,8 +668,8 @@ done:
 
 	if (mipmap)
 	{
-		glTexParameterf(uiTarget, GL_TEXTURE_MIN_FILTER, gl_filter_min);
-		glTexParameterf(uiTarget, GL_TEXTURE_MAG_FILTER, gl_filter_max);
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
 		if(r_ext_texture_filter_anisotropic->integer>1 && glConfig.maxTextureFilterAnisotropy>0)
 		{
 			glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, r_ext_texture_filter_anisotropic->value );
@@ -683,8 +677,8 @@ done:
 	}
 	else
 	{
-		glTexParameterf(uiTarget, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-		glTexParameterf(uiTarget, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 	}
 
 	GL_CheckErrors();
@@ -890,7 +884,7 @@ This is the only way any image_t are created
 ================
 */
 image_t *R_CreateImage( const char *name, const byte *pic, int width, int height,
-					   GLenum format, qboolean mipmap, qboolean allowPicmip, int glWrapClampMode, bool bRectangle )
+					   GLenum format, qboolean mipmap, qboolean allowPicmip, int glWrapClampMode )
 {
 	image_t		*image;
 	qboolean	isLightmap = qfalse;
@@ -920,7 +914,7 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 	image = (image_t*) Z_Malloc( sizeof( image_t ), TAG_IMAGE_T, qtrue );
 //	memset(image,0,sizeof(*image));	// qtrue above does this
 
-	glCreateTextures(bRectangle ? GL_TEXTURE_RECTANGLE : GL_TEXTURE_2D, 1, &image->texnum);
+	glCreateTextures(GL_TEXTURE_2D, 1, &image->texnum);
 	glObjectLabel(GL_TEXTURE, image->texnum, -1, name);
 
 	// record which map it was used on...
@@ -938,17 +932,7 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 
 	GL_SelectTexture( 0 );
 
-	GLuint uiTarget = GL_TEXTURE_2D;
-	if ( bRectangle )
-	{
-		uiTarget = GL_TEXTURE_RECTANGLE;
-		glWrapClampMode = GL_CLAMP_TO_EDGE;	// default mode supported by rectangle.
-		glBindTexture( uiTarget, image->texnum );
-	}
-	else
-	{
-		GL_Bind(image);
-	}
+	GL_Bind(image);
 
 	Upload32( (unsigned *)pic,	format,
 								(qboolean)image->mipmap,
@@ -956,12 +940,12 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 								isLightmap,
 								&image->internalFormat,
 								&image->width,
-								&image->height, bRectangle );
+								&image->height );
 
-	glTexParameterf( uiTarget, GL_TEXTURE_WRAP_S, glWrapClampMode );
-	glTexParameterf( uiTarget, GL_TEXTURE_WRAP_T, glWrapClampMode );
+	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, glWrapClampMode );
+	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, glWrapClampMode );
 
-	glBindTexture( uiTarget, 0 );	//jfm: i don't know why this is here, but it breaks lightmaps when there's only 1
+	glBindTexture( GL_TEXTURE_2D, 0 );	//jfm: i don't know why this is here, but it breaks lightmaps when there's only 1
 	glState.currenttextures[glState.currenttmu] = 0;	//mark it not bound
 
 	const char *psNewName = GenerateImageMappingName(name);
