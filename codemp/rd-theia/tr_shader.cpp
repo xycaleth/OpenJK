@@ -2470,11 +2470,6 @@ static qboolean CollapseMultitexture( void ) {
 		return qfalse;
 	}
 
-	// GL_ADD is a separate extension
-	if ( collapse[i].multitextureEnv == TEX_ENV_ADD && !glConfig.textureEnvAddAvailable ) {
-		return qfalse;
-	}
-
 	// make sure waveforms have identical parameters
 	if ( ( stages[0].rgbGen != stages[1].rgbGen ) ||
 		( stages[0].alphaGen != stages[1].alphaGen ) )  {
