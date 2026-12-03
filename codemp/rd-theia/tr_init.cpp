@@ -1059,11 +1059,6 @@ void GL_SetDefaultState( void )
 
 	glCullFace(GL_FRONT);
 
-	// initialize downstream texture unit
-	GL_SelectTexture( 1 );
-	GL_TextureMode( r_textureMode->string );
-	GL_SelectTexture( 0 );
-
 	GL_TextureMode( r_textureMode->string );
 
 	glDepthFunc( GL_LEQUAL );
