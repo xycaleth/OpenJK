@@ -423,7 +423,7 @@ static void DrawSkySide( struct image_s *image, const int mins[2], const int max
         .colorBufferStride = 0,
     });
 
-    qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+    glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
 }
 
 static void DrawSkyBox( shader_t *shader )
@@ -758,9 +758,9 @@ void RB_StageIteratorSky( void )
 	// front of everything to allow developers to see how
 	// much sky is getting sucked in
 	if ( r_showsky->integer ) {
-		qglDepthRange( 0.0, 0.0 );
+		glDepthRange( 0.0, 0.0 );
 	} else {
-		qglDepthRange( 1.0, 1.0 );
+		glDepthRange( 1.0, 1.0 );
 	}
 
 	// draw the outer skybox
@@ -790,7 +790,7 @@ void RB_StageIteratorSky( void )
 
 
 	// back to normal depth range
-	qglDepthRange( 0.0, 1.0 );
+	glDepthRange( 0.0, 1.0 );
 
 	// note that sky was drawn so we will draw a sun later
 	backEnd.skyRenderedThisView = qtrue;

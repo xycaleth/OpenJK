@@ -161,17 +161,17 @@ void R_RenderShadowEdges( void ) {
 	params->entityOffset = backEnd.entityParamsOffset;
 	params->positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer);
 
-	qglColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
+	glColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
 
-	qglStencilFunc( GL_ALWAYS, 1, 255 );
-	qglEnable( GL_STENCIL_TEST );
+	glStencilFunc( GL_ALWAYS, 1, 255 );
+	glEnable( GL_STENCIL_TEST );
 	GL_BindPipeline(PROGRAM_STENCIL_VOLUME, 0);
-	qglDepthFunc(GL_LESS);
+	glDepthFunc(GL_LESS);
 
 	//now using the Carmack Reverse<tm> -rww
 	GL_Cull(CT_TWO_SIDED);
-	qglStencilOpSeparate(GL_FRONT, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
-	qglStencilOpSeparate(GL_BACK, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
+	glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
+	glStencilOpSeparate(GL_BACK, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(stencilVolumeParams_t));
@@ -180,10 +180,10 @@ void R_RenderShadowEdges( void ) {
 	glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexesBuffer.offset));
 
 	GL_BindPipeline(PROGRAM_NONE, 0);
-	qglDisable(GL_STENCIL_TEST);
-	qglDepthFunc(GL_LEQUAL);
+	glDisable(GL_STENCIL_TEST);
+	glDepthFunc(GL_LEQUAL);
 
-	qglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+	glColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
 
 }
 
@@ -376,10 +376,10 @@ void RB_ShadowFinish( void ) {
 	return;
 #endif
 
-	qglEnable( GL_STENCIL_TEST );
-	qglStencilFunc( GL_NOTEQUAL, 0, 255 );
+	glEnable( GL_STENCIL_TEST );
+	glStencilFunc( GL_NOTEQUAL, 0, 255 );
 
-	qglStencilOp( GL_KEEP, GL_KEEP, GL_KEEP );
+	glStencilOp( GL_KEEP, GL_KEEP, GL_KEEP );
 	GL_BindPipeline(PROGRAM_STENCIL_FILL, GLS_DEPTHTEST_DISABLE | GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA);
 
 	GL_Cull(CT_TWO_SIDED);
@@ -387,7 +387,7 @@ void RB_ShadowFinish( void ) {
 
 	GL_BindPipeline(PROGRAM_NONE, 0);
 
-	qglDisable( GL_STENCIL_TEST );
+	glDisable( GL_STENCIL_TEST );
 }
 
 
@@ -455,8 +455,8 @@ void RB_CaptureScreenImage(void)
 	{
 		tmp = (byte *)Z_Malloc((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), TAG_ICARUS, qtrue);
 	}
-	qglReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-	qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
+	glReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
 	*/
 
 	if (radX > glConfig.maxTextureSize)
@@ -498,7 +498,7 @@ void RB_CaptureScreenImage(void)
 		cY = 0;
 	}
 
-	qglCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
+	glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
 }
 
 //yeah.. not really shadow-related.. but it's stencil-related. -rww
@@ -537,11 +537,11 @@ void RB_DistortionFill(void)
 		RB_CaptureScreenImage();
 	}
 
-	qglEnable(GL_STENCIL_TEST);
-	qglStencilFunc(GL_NOTEQUAL, 0, 0xFFFFFFFF);
-	qglStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+	glEnable(GL_STENCIL_TEST);
+	glStencilFunc(GL_NOTEQUAL, 0, 0xFFFFFFFF);
+	glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
 
-	qglDisable (GL_CLIP_DISTANCE0);
+	glDisable (GL_CLIP_DISTANCE0);
 	GL_Cull( CT_TWO_SIDED );
 
 	if (tr_distortionStretch)
@@ -606,6 +606,6 @@ void RB_DistortionFill(void)
 		RB_DistortionQuad(spost, spost2, alpha, stateBits);
 	}
 
-	qglDisable( GL_STENCIL_TEST );
+	glDisable( GL_STENCIL_TEST );
 }
 

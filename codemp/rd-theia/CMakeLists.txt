@@ -33,7 +33,6 @@ set(MPTheiaRendererIncludeDirectories
 	)
 
 set(MPTheiaRendererFiles
-	"${MPDir}/rd-theia/qgl.h"
 	"${MPDir}/rd-theia/G2_API.cpp"
 	"${MPDir}/rd-theia/G2_bolts.cpp"
 	"${MPDir}/rd-theia/G2_bones.cpp"

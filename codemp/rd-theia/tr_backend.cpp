@@ -89,7 +89,7 @@ void GL_Bind( image_t *image ) {
 	if ( glState.currenttextures[glState.currenttmu] != texnum ) {
 		image->frameUsed = tr.frameCount;
 		glState.currenttextures[glState.currenttmu] = texnum;
-		qglBindTexture (GL_TEXTURE_2D, texnum);
+		glBindTexture (GL_TEXTURE_2D, texnum);
 	}
 }
 
@@ -105,22 +105,22 @@ void GL_SelectTexture( int unit )
 
 	if ( unit == 0 )
 	{
-		qglActiveTexture( GL_TEXTURE0 );
+		glActiveTexture( GL_TEXTURE0 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE0 )\n" );
 	}
 	else if ( unit == 1 )
 	{
-		qglActiveTexture( GL_TEXTURE1 );
+		glActiveTexture( GL_TEXTURE1 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE1 )\n" );
 	}
 	else if ( unit == 2 )
 	{
-		qglActiveTexture( GL_TEXTURE2 );
+		glActiveTexture( GL_TEXTURE2 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE2 )\n" );
 	}
 	else if ( unit == 3 )
 	{
-		qglActiveTexture( GL_TEXTURE3 );
+		glActiveTexture( GL_TEXTURE3 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE3 )\n" );
 	}
 	else {
@@ -175,32 +175,32 @@ void GL_Cull( int cullType ) {
 
 	if ( cullType == CT_TWO_SIDED )
 	{
-		qglDisable( GL_CULL_FACE );
+		glDisable( GL_CULL_FACE );
 	}
 	else
 	{
-		qglEnable( GL_CULL_FACE );
+		glEnable( GL_CULL_FACE );
 
 		if ( cullType == CT_BACK_SIDED )
 		{
 			if ( backEnd.viewParms.isMirror )
 			{
-				qglCullFace( GL_FRONT );
+				glCullFace( GL_FRONT );
 			}
 			else
 			{
-				qglCullFace( GL_BACK );
+				glCullFace( GL_BACK );
 			}
 		}
 		else
 		{
 			if ( backEnd.viewParms.isMirror )
 			{
-				qglCullFace( GL_BACK );
+				glCullFace( GL_BACK );
 			}
 			else
 			{
-				qglCullFace( GL_FRONT );
+				glCullFace( GL_FRONT );
 			}
 		}
 	}
@@ -231,11 +231,11 @@ void GL_State( uint32_t stateBits )
 	{
 		if ( stateBits & GLS_DEPTHFUNC_EQUAL )
 		{
-			qglDepthFunc( GL_EQUAL );
+			glDepthFunc( GL_EQUAL );
 		}
 		else
 		{
-			qglDepthFunc( GL_LEQUAL );
+			glDepthFunc( GL_LEQUAL );
 		}
 	}
 
@@ -315,12 +315,12 @@ void GL_State( uint32_t stateBits )
 				break;
 			}
 
-			qglEnable( GL_BLEND );
-			qglBlendFunc( srcFactor, dstFactor );
+			glEnable( GL_BLEND );
+			glBlendFunc( srcFactor, dstFactor );
 		}
 		else
 		{
-			qglDisable( GL_BLEND );
+			glDisable( GL_BLEND );
 		}
 	}
 
@@ -331,11 +331,11 @@ void GL_State( uint32_t stateBits )
 	{
 		if ( stateBits & GLS_DEPTHMASK_TRUE )
 		{
-			qglDepthMask( GL_TRUE );
+			glDepthMask( GL_TRUE );
 		}
 		else
 		{
-			qglDepthMask( GL_FALSE );
+			glDepthMask( GL_FALSE );
 		}
 	}
 
@@ -346,11 +346,11 @@ void GL_State( uint32_t stateBits )
 	{
 		if ( stateBits & GLS_POLYMODE_LINE )
 		{
-			qglPolygonMode( GL_FRONT_AND_BACK, GL_LINE );
+			glPolygonMode( GL_FRONT_AND_BACK, GL_LINE );
 		}
 		else
 		{
-			qglPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
+			glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 		}
 	}
 
@@ -361,11 +361,11 @@ void GL_State( uint32_t stateBits )
 	{
 		if ( stateBits & GLS_DEPTHTEST_DISABLE )
 		{
-			qglDisable( GL_DEPTH_TEST );
+			glDisable( GL_DEPTH_TEST );
 		}
 		else
 		{
-			qglEnable( GL_DEPTH_TEST );
+			glEnable( GL_DEPTH_TEST );
 		}
 	}
 
@@ -389,8 +389,8 @@ static void RB_Hyperspace( void ) {
 	}
 
 	c = ( backEnd.refdef.time & 255 ) / 255.0f;
-	qglClearColor( c, c, c, 1 );
-	qglClear( GL_COLOR_BUFFER_BIT );
+	glClearColor( c, c, c, 1 );
+	glClear( GL_COLOR_BUFFER_BIT );
 
 	backEnd.isHyperspace = qtrue;
 }
@@ -398,9 +398,9 @@ static void RB_Hyperspace( void ) {
 
 void SetViewportAndScissor( void ) {
 	// set the window clipping
-	qglViewport( backEnd.viewParms.viewportX, backEnd.viewParms.viewportY,
+	glViewport( backEnd.viewParms.viewportX, backEnd.viewParms.viewportY,
 		backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
-	qglScissor( backEnd.viewParms.viewportX, backEnd.viewParms.viewportY,
+	glScissor( backEnd.viewParms.viewportX, backEnd.viewParms.viewportY,
 		backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 }
 
@@ -473,7 +473,7 @@ void RB_BeginDrawingView (void) {
 				// try clearing first with the portal sky fog color, then the world fog color, then finally a default
 				clearBits |= GL_COLOR_BUFFER_BIT;
 				//rwwFIXMEFIXME: Clear with fog color if there is one
-				qglClearColor ( 0.5, 0.5, 0.5, 1.0 );
+				glClearColor ( 0.5, 0.5, 0.5, 1.0 );
 			}
 		}
 	}
@@ -483,9 +483,9 @@ void RB_BeginDrawingView (void) {
 		{
 			clearBits |= GL_COLOR_BUFFER_BIT;	// FIXME: only if sky shaders have been used
 #ifdef _DEBUG
-			qglClearColor( 0.8f, 0.7f, 0.4f, 1.0f );	// FIXME: get color of sky
+			glClearColor( 0.8f, 0.7f, 0.4f, 1.0f );	// FIXME: get color of sky
 #else
-			qglClearColor( 0.0f, 0.0f, 0.0f, 1.0f );	// FIXME: get color of sky
+			glClearColor( 0.0f, 0.0f, 0.0f, 1.0f );	// FIXME: get color of sky
 #endif
 		}
 	}
@@ -497,7 +497,7 @@ void RB_BeginDrawingView (void) {
 			const fog_t		*fog = &tr.world->fogs[tr.world->globalFog];
 
 			clearBits |= GL_COLOR_BUFFER_BIT;
-			qglClearColor(fog->parms.color[0],  fog->parms.color[1], fog->parms.color[2], 1.0f );
+			glClearColor(fog->parms.color[0],  fog->parms.color[1], fog->parms.color[2], 1.0f );
 		}
 	}
 
@@ -510,7 +510,7 @@ void RB_BeginDrawingView (void) {
 
 	if (clearBits)
 	{
-		qglClear( clearBits );
+		glClear( clearBits );
 	}
 
 	if ( ( backEnd.refdef.rdflags & RDF_HYPERSPACE ) )
@@ -531,9 +531,9 @@ void RB_BeginDrawingView (void) {
 	// clip to the plane of the portal: default.vert writes gl_ClipDistance[0]
 	// from view.clipPlane
 	if ( backEnd.viewParms.isPortal ) {
-		qglEnable (GL_CLIP_DISTANCE0);
+		glEnable (GL_CLIP_DISTANCE0);
 	} else {
-		qglDisable (GL_CLIP_DISTANCE0);
+		glDisable (GL_CLIP_DISTANCE0);
 	}
 }
 
@@ -877,15 +877,15 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				switch ( depthRange ) {
 					default:
 					case 0:
-						qglDepthRange (0, 1);
+						glDepthRange (0, 1);
 						break;
 
 					case 1:
-						qglDepthRange (0, .3);
+						glDepthRange (0, .3);
 						break;
 
 					case 2:
-						qglDepthRange (0, 0);
+						glDepthRange (0, 0);
 						break;
 				}
 
@@ -909,7 +909,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	}
 
 #ifdef _CRAZY_ATTRIB_DEBUG
-	qglPopAttrib();
+	glPopAttrib();
 	glState.glStateBits = -1;
 #endif
 
@@ -969,15 +969,15 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			{
 				default:
 				case 0:
-					qglDepthRange (0, 1);
+					glDepthRange (0, 1);
 					break;
 
 				case 1:
-					qglDepthRange (0, .3);
+					glDepthRange (0, .3);
 					break;
 
 				case 2:
-					qglDepthRange (0, 0);
+					glDepthRange (0, 0);
 					break;
 			}
 
@@ -1001,8 +1001,8 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 					{
 						tmp = (byte *)Z_Malloc((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), TAG_ICARUS, qtrue);
 					}
-					qglReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-					qglTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
+					glReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
+					glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
 #endif
 
 					if (radX > glConfig.maxTextureSize)
@@ -1044,7 +1044,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 						cY = 0;
 					}
 
-					qglCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
+					glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
 				}
 				lastPostEnt = ENTITYNUM_NONE;
 			}
@@ -1109,7 +1109,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 					}
 
 					//now copy a portion of the screen to this texture
-					qglCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, rad, rad, 0);
+					glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, rad, rad, 0);
 
 					lastPostEnt = pRender->entNum;
 				}
@@ -1121,7 +1121,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	}
 
 	if ( depthRange ) {
-		qglDepthRange (0, 1);
+		glDepthRange (0, 1);
 	}
 
 	if (tr_stencilled && !tr_distortionPrePost)
@@ -1160,8 +1160,8 @@ void	RB_SetGL2D (void) {
 	backEnd.projection2D = qtrue;
 
 	// set 2D virtual screen size
-	qglViewport( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-	qglScissor( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+	glViewport( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+	glScissor( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 	gpuViewParams_t view;
 	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
 	RB_SetNoClipPlane( view );
@@ -1172,8 +1172,8 @@ void	RB_SetGL2D (void) {
 			  GLS_SRCBLEND_SRC_ALPHA |
 			  GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA );
 
-	qglDisable( GL_CULL_FACE );
-	qglDisable( GL_CLIP_DISTANCE0 );
+	glDisable( GL_CULL_FACE );
+	glDisable( GL_CLIP_DISTANCE0 );
 
 	// set time for 2D shaders
 	backEnd.refdef.time = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
@@ -1220,22 +1220,22 @@ void RE_StretchRaw (int x, int y, int w, int h, int cols, int rows, const byte *
 	if ( cols != tr.scratchImage[client]->width || rows != tr.scratchImage[client]->height ) {
 		tr.scratchImage[client]->width = cols;
 		tr.scratchImage[client]->height = rows;
-		qglTexImage2D( GL_TEXTURE_2D, 0, GL_RGB8, cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+		glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB8, cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 	} else {
 		if (dirty) {
 			// otherwise, just subimage upload it so that drivers can tell we are going to be changing
 			// it and don't try and do a texture compression
-			qglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data );
+			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data );
 		}
 	}
 
 	if ( r_speeds->integer ) {
 		end = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
-		ri.Printf( PRINT_ALL, "qglTexSubImage2D %i, %i: %i msec\n", cols, rows, end - start );
+		ri.Printf( PRINT_ALL, "glTexSubImage2D %i, %i: %i msec\n", cols, rows, end - start );
 	}
 
 	RB_SetGL2D();
@@ -1257,16 +1257,16 @@ void RE_UploadCinematic (int cols, int rows, const byte *data, int client, qbool
 		// Note: q3 has the commented sections being uploaded width/height
 		tr.scratchImage[client]->width = /*tr.scratchImage[client]->width =*/ cols;
 		tr.scratchImage[client]->height = /*tr.scratchImage[client]->height =*/ rows;
-		qglTexImage2D( GL_TEXTURE_2D, 0, GL_RGB8, cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-		qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+		glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB8, cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 	} else {
 		if (dirty) {
 			// otherwise, just subimage upload it so that drivers can tell we are going to be changing
 			// it and don't try and do a texture compression
-			qglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data );
+			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, data );
 		}
 	}
 }
@@ -1606,13 +1606,13 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_DebugGroup group( "dynamic glow" );
 
 		// Copy the normal scene to texture.
-		qglBindTexture( GL_TEXTURE_2D, tr.sceneImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		glBindTexture( GL_TEXTURE_2D, tr.sceneImage );
+		glCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 		glState.currenttextures[glState.currenttmu] = 0;
 
 		// Just clear colors, but leave the depth buffer intact so we can 'share' it.
-		qglClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-		qglClear( GL_COLOR_BUFFER_BIT );
+		glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+		glClear( GL_COLOR_BUFFER_BIT );
 
 		// Render the glowing objects.
 		g_bRenderGlowingObjects = true;
@@ -1620,8 +1620,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		g_bRenderGlowingObjects = false;
 
 		// Copy the glow scene to texture.
-		qglBindTexture( GL_TEXTURE_2D, tr.screenGlow );
-		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+		glBindTexture( GL_TEXTURE_2D, tr.screenGlow );
+		glCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 
 		// Resize the viewport to the blur texture size.
 		const int oldViewWidth = backEnd.viewParms.viewportWidth;
@@ -1634,8 +1634,8 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_BlurGlowTexture();
 
 		// Copy the finished glow scene back to texture.
-		qglBindTexture( GL_TEXTURE_2D, tr.blurImage );
-		qglCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+		glBindTexture( GL_TEXTURE_2D, tr.blurImage );
+		glCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 
 		// Set the viewport back to normal.
 		backEnd.viewParms.viewportWidth = oldViewWidth;
@@ -1663,15 +1663,15 @@ const void	*RB_DrawBuffer( const void *data ) {
 
 	cmd = (const drawBufferCommand_t *)data;
 
-	qglDrawBuffer( cmd->buffer );
+	glDrawBuffer( cmd->buffer );
 
 	// clear screen for debugging
 	if (tr.world && tr.world->globalFog != -1)
 	{
 		const fog_t		*fog = &tr.world->fogs[tr.world->globalFog];
 
-		qglClearColor(fog->parms.color[0],  fog->parms.color[1], fog->parms.color[2], 1.0f );
-		qglClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+		glClearColor(fog->parms.color[0],  fog->parms.color[1], fog->parms.color[2], 1.0f );
+		glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
 	}
 	else if ( r_clear->integer ) {
 		int i = r_clear->integer;
@@ -1682,34 +1682,34 @@ const void	*RB_DrawBuffer( const void *data ) {
 		switch (i)
 		{
 		default:
-			qglClearColor( 1, 0, 0.5, 1 ); // default q3 pink
+			glClearColor( 1, 0, 0.5, 1 ); // default q3 pink
 			break;
 		case 1:
-			qglClearColor( 1.0, 0.0, 0.0, 1.0); //red
+			glClearColor( 1.0, 0.0, 0.0, 1.0); //red
 			break;
 		case 2:
-			qglClearColor( 0.0, 1.0, 0.0, 1.0); //green
+			glClearColor( 0.0, 1.0, 0.0, 1.0); //green
 			break;
 		case 3:
-			qglClearColor( 1.0, 1.0, 0.0, 1.0); //yellow
+			glClearColor( 1.0, 1.0, 0.0, 1.0); //yellow
 			break;
 		case 4:
-			qglClearColor( 0.0, 0.0, 1.0, 1.0); //blue
+			glClearColor( 0.0, 0.0, 1.0, 1.0); //blue
 			break;
 		case 5:
-			qglClearColor( 0.0, 1.0, 1.0, 1.0); //cyan
+			glClearColor( 0.0, 1.0, 1.0, 1.0); //cyan
 			break;
 		case 6:
-			qglClearColor( 1.0, 0.0, 1.0, 1.0); //magenta
+			glClearColor( 1.0, 0.0, 1.0, 1.0); //magenta
 			break;
 		case 7:
-			qglClearColor( 1.0, 1.0, 1.0, 1.0); //white
+			glClearColor( 1.0, 1.0, 1.0, 1.0); //white
 			break;
 		case 8:
-			qglClearColor( 0.0, 0.0, 0.0, 1.0); //black
+			glClearColor( 0.0, 0.0, 0.0, 1.0); //black
 			break;
 		}
-		qglClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+		glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
 	}
 
 	return (const void *)(cmd + 1);
@@ -1720,15 +1720,15 @@ static void RB_GammaCorrectRender()
 	RB_SetGL2D();
 
 	GL_SelectTexture(0);
-	qglBindTexture(GL_TEXTURE_2D, tr.sceneImage);
-	qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
+	glBindTexture(GL_TEXTURE_2D, tr.sceneImage);
+	glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
 	glState.currenttextures[0] = 0;
 
 	GL_SelectTexture(1);
-	qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
+	glBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 
 	GL_BindPipeline(PROGRAM_GAMMA, GLS_DEPTHTEST_DISABLE);
-	qglDrawArrays(GL_TRIANGLES, 0, 3);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
 	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	GL_SelectTexture(0);
@@ -1764,7 +1764,7 @@ const void	*RB_SwapBuffers( const void *data ) {
 		unsigned char *stencilReadback;
 
 		stencilReadback = (unsigned char *)Hunk_AllocateTempMemory( glConfig.vidWidth * glConfig.vidHeight );
-		qglReadPixels( 0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencilReadback );
+		glReadPixels( 0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, stencilReadback );
 
 		for ( i = 0; i < glConfig.vidWidth * glConfig.vidHeight; i++ ) {
 			sum += stencilReadback[i];
@@ -1877,7 +1877,7 @@ static inline void RB_BlurGlowTexture()
 		return;
 	}
 
-    qglDisable(GL_CLIP_DISTANCE0);
+    glDisable(GL_CLIP_DISTANCE0);
 
     //
     // Setup
@@ -1929,7 +1929,7 @@ static inline void RB_BlurGlowTexture()
     // Draw the blur passes (each pass blurs it more, increasing the blur radius ).
     //
     for (int iNumBlurPasses = 1; iNumBlurPasses < r_DynamicGlowPasses->integer; iNumBlurPasses++) {
-        qglCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth,
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth,
                              backEnd.viewParms.viewportHeight);
 
         glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, iNumBlurPasses);
@@ -1941,7 +1941,7 @@ static inline void RB_BlurGlowTexture()
 // Draw the glow blur over the screen additively.
 static inline void RB_DrawGlowOverlay()
 {
-    qglDisable(GL_CLIP_DISTANCE0);
+    glDisable(GL_CLIP_DISTANCE0);
     GL_Cull(CT_TWO_SIDED);
 
     GL_BindPipeline(PROGRAM_DYNAMIC_GLOW_RESOLVE, GLS_DEPTHTEST_DISABLE);

@@ -22,7 +22,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // tr_image.c
-#include "qgl.h"
 #include "tr_local.h"
 #include "../rd-common/tr_common.h"
 
@@ -100,14 +99,14 @@ void GL_TextureMode( const char *string ) {
 	{
 		if ( glt->mipmap ) {
 			GL_Bind (glt);
-			qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
-			qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
+			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
+			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
 
 			if(glConfig.maxTextureFilterAnisotropy>0) {
 				if(r_ext_texture_filter_anisotropic->integer>1) {
-					qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, r_ext_texture_filter_anisotropic->value);
+					glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, r_ext_texture_filter_anisotropic->value);
 				} else {
-					qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 1.0f);
+					glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 1.0f);
 				}
 			}
 		}
@@ -501,7 +500,7 @@ static void R_Images_DeleteImageContents( image_t *pImage )
 	assert(pImage);	// should never be called with NULL
 	if (pImage)
 	{
-		qglDeleteTextures(1, &pImage->texnum);
+		glDeleteTextures(1, &pImage->texnum);
 		Z_Free(pImage);
 	}
 }
@@ -634,13 +633,13 @@ static void Upload32( unsigned *data,
 		// copy or resample data as appropriate for first MIP level
 		if (!mipmap)
 		{
-			qglTexImage2D( uiTarget, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+			glTexImage2D( uiTarget, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
 			goto done;
 		}
 
 		R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
 
-		qglTexImage2D( uiTarget, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+		glTexImage2D( uiTarget, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
 
 		if (mipmap)
 		{
@@ -663,7 +662,7 @@ static void Upload32( unsigned *data,
 					R_BlendOverTexture( (byte *)data, width * height, mipBlendColors[miplevel] );
 				}
 
-				qglTexImage2D( uiTarget, miplevel, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+				glTexImage2D( uiTarget, miplevel, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
 			}
 		}
 	}
@@ -675,17 +674,17 @@ done:
 
 	if (mipmap)
 	{
-		qglTexParameterf(uiTarget, GL_TEXTURE_MIN_FILTER, gl_filter_min);
-		qglTexParameterf(uiTarget, GL_TEXTURE_MAG_FILTER, gl_filter_max);
+		glTexParameterf(uiTarget, GL_TEXTURE_MIN_FILTER, gl_filter_min);
+		glTexParameterf(uiTarget, GL_TEXTURE_MAG_FILTER, gl_filter_max);
 		if(r_ext_texture_filter_anisotropic->integer>1 && glConfig.maxTextureFilterAnisotropy>0)
 		{
-			qglTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, r_ext_texture_filter_anisotropic->value );
+			glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, r_ext_texture_filter_anisotropic->value );
 		}
 	}
 	else
 	{
-		qglTexParameterf(uiTarget, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-		qglTexParameterf(uiTarget, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+		glTexParameterf(uiTarget, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+		glTexParameterf(uiTarget, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 	}
 
 	GL_CheckErrors();
@@ -695,9 +694,9 @@ static void GL_ResetBinds(void)
 {
 	memset( glState.currenttextures, 0, sizeof( glState.currenttextures ) );
 	GL_SelectTexture( 1 );
-	qglBindTexture( GL_TEXTURE_2D, 0 );
+	glBindTexture( GL_TEXTURE_2D, 0 );
 	GL_SelectTexture( 0 );
-	qglBindTexture( GL_TEXTURE_2D, 0 );
+	glBindTexture( GL_TEXTURE_2D, 0 );
 }
 
 
@@ -944,7 +943,7 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 	{
 		uiTarget = GL_TEXTURE_RECTANGLE;
 		glWrapClampMode = GL_CLAMP_TO_EDGE;	// default mode supported by rectangle.
-		qglBindTexture( uiTarget, image->texnum );
+		glBindTexture( uiTarget, image->texnum );
 	}
 	else
 	{
@@ -959,10 +958,10 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 								&image->width,
 								&image->height, bRectangle );
 
-	qglTexParameterf( uiTarget, GL_TEXTURE_WRAP_S, glWrapClampMode );
-	qglTexParameterf( uiTarget, GL_TEXTURE_WRAP_T, glWrapClampMode );
+	glTexParameterf( uiTarget, GL_TEXTURE_WRAP_S, glWrapClampMode );
+	glTexParameterf( uiTarget, GL_TEXTURE_WRAP_T, glWrapClampMode );
 
-	qglBindTexture( uiTarget, 0 );	//jfm: i don't know why this is here, but it breaks lightmaps when there's only 1
+	glBindTexture( uiTarget, 0 );	//jfm: i don't know why this is here, but it breaks lightmaps when there's only 1
 	glState.currenttextures[glState.currenttmu] = 0;	//mark it not bound
 
 	const char *psNewName = GenerateImageMappingName(name);
@@ -1156,7 +1155,7 @@ static void R_CreateFogImage( void ) {
 	borderColor[2] = 1.0;
 	borderColor[3] = 1;
 
-	qglTexParameterfv( GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor );
+	glTexParameterfv( GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor );
 }
 
 /*
@@ -1215,22 +1214,22 @@ void R_CreateBuiltinImages( void ) {
 	// Create the scene glow image. - AReis
 	glCreateTextures(GL_TEXTURE_2D, 1, &tr.screenGlow);
 	glObjectLabel(GL_TEXTURE, tr.screenGlow, -1, "screen glow");
-	qglBindTexture( GL_TEXTURE_2D, tr.screenGlow );
+	glBindTexture( GL_TEXTURE_2D, tr.screenGlow );
 	glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16, glConfig.vidWidth, glConfig.vidHeight);
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 
 	// Create the scene image. - AReis
 	glCreateTextures(GL_TEXTURE_2D, 1, &tr.sceneImage);
 	glObjectLabel(GL_TEXTURE, tr.sceneImage, -1, "scene image");
-	qglBindTexture( GL_TEXTURE_2D, tr.sceneImage );
+	glBindTexture( GL_TEXTURE_2D, tr.sceneImage );
 	glTexStorage2D( GL_TEXTURE_2D, 1, GL_RGBA16, glConfig.vidWidth, glConfig.vidHeight);
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 
 	// Create the minimized scene blur image.
 	if ( r_DynamicGlowWidth->integer > glConfig.vidWidth  )
@@ -1243,24 +1242,24 @@ void R_CreateBuiltinImages( void ) {
 	}
 	glCreateTextures(GL_TEXTURE_2D, 1, &tr.blurImage);
 	glObjectLabel(GL_TEXTURE, tr.blurImage, -1, "blur image");
-	qglBindTexture( GL_TEXTURE_2D, tr.blurImage );
+	glBindTexture( GL_TEXTURE_2D, tr.blurImage );
 	glTexStorage2D( GL_TEXTURE_2D, 1, GL_RGBA16, r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer);
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
-	qglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 
 	if ( glConfigExt.doGammaCorrectionWithShaders )
 	{
 		glCreateTextures(GL_TEXTURE_3D, 1, &tr.gammaCorrectLUTImage);
 		glObjectLabel(GL_TEXTURE, tr.gammaCorrectLUTImage, -1, "gamma correct LUT");
-		qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
-		qglTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 64, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-		qglTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
+		glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 64, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 	}
 
 	// with overbright bits active, we need an image which is some fraction of full color,
@@ -1407,9 +1406,9 @@ void R_SetGammaCorrectionLUT()
 			}
 		}
 
-		qglBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
-		qglPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-		qglTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, 64, 64, 64, GL_RGB, GL_UNSIGNED_BYTE, lutTable);
+		glBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+		glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, 64, 64, 64, GL_RGB, GL_UNSIGNED_BYTE, lutTable);
 
 		ri.Hunk_FreeTempMemory(lutTable);
 	}

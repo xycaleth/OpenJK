@@ -178,7 +178,7 @@ static void DrawTris (shaderCommands_t *input) {
 
 	GL_Bind( tr.whiteImage );
 	GL_BindPipeline(PROGRAM_DEFAULT, GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE);
-	qglDepthRange( 0, 0 );
+	glDepthRange( 0, 0 );
 
 	const uint8_t white[4] = {255, 255, 255, 255};
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(white, sizeof(white));
@@ -194,13 +194,13 @@ static void DrawTris (shaderCommands_t *input) {
 		.colorBufferStride = 0,
 	});
 
-	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
 	GL_BindPipeline(PROGRAM_NONE, 0);
 
-	qglDepthRange( 0, 1 );
+	glDepthRange( 0, 1 );
 }
 
 
@@ -218,7 +218,7 @@ static void DrawNormals (shaderCommands_t *input) {
 
 	GL_Bind( tr.whiteImage );
 
-	qglDepthRange( 0, 0 );	// never occluded
+	glDepthRange( 0, 0 );	// never occluded
 	GL_BindPipeline(PROGRAM_DEFAULT, GLS_POLYMODE_LINE | GLS_DEPTHMASK_TRUE);
 
 	const uint8_t white[4] = {255, 255, 255, 255};
@@ -246,7 +246,7 @@ static void DrawNormals (shaderCommands_t *input) {
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
 	GL_BindPipeline(PROGRAM_NONE, 0);
 
-	qglDepthRange( 0, 1 );
+	glDepthRange( 0, 1 );
 }
 
 /*
@@ -303,7 +303,7 @@ static void DrawMultitextured(
 	// this is an ugly hack to work around a GeForce driver
 	// bug with multitexture and clip planes
 	if ( backEnd.viewParms.isPortal ) {
-		qglPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
+		glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 	}
 
 	//
@@ -332,7 +332,7 @@ static void DrawMultitextured(
 		.fog = fogState,
 	});
 
-	qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 	GL_SelectTexture( 0 );
 }
@@ -914,7 +914,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
-			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 			GL_SelectTexture(0);
 		}
@@ -936,7 +936,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
-			qglDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 		}
 
 
@@ -985,7 +985,7 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 		.fog = fogState,
 	});
 
-	qglDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	glDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 }
 
 /*
@@ -1570,10 +1570,10 @@ static fogState_t RB_IterateStagesGeneric(
 			{ //draw it to the stencil buffer!
 				tr_stencilled = true;
 				lStencilled = true;
-				qglEnable(GL_STENCIL_TEST);
-				qglStencilFunc(GL_ALWAYS, 1, 0xFFFFFFFF);
-				qglStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
-				qglColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+				glEnable(GL_STENCIL_TEST);
+				glStencilFunc(GL_ALWAYS, 1, 0xFFFFFFFF);
+				glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+				glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
 
 				//don't depthmask, don't blend.. don't do anything
 				stateBits = 0;
@@ -1607,13 +1607,13 @@ static fogState_t RB_IterateStagesGeneric(
 			//
 			// draw
 			//
-			qglDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
 
 			if (lStencilled)
 			{ //re-enable the color buffer, disable stencil test
 				lStencilled = false;
-				qglDisable(GL_STENCIL_TEST);
-				qglColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+				glDisable(GL_STENCIL_TEST);
+				glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 			}
 		}
 
@@ -1665,8 +1665,8 @@ void RB_StageIteratorGeneric( void )
 	// set polygon offset if necessary
 	if ( input->shader->polygonOffset )
 	{
-		qglEnable( GL_POLYGON_OFFSET_FILL );
-		qglPolygonOffset( r_offsetFactor->value, r_offsetUnits->value );
+		glEnable( GL_POLYGON_OFFSET_FILL );
+		glPolygonOffset( r_offsetFactor->value, r_offsetUnits->value );
 	}
 
 	//
@@ -1702,7 +1702,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	if ( input->shader->polygonOffset )
 	{
-		qglDisable( GL_POLYGON_OFFSET_FILL );
+		glDisable( GL_POLYGON_OFFSET_FILL );
 	}
 
 	// Now check for surfacesprites.

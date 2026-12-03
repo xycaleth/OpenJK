@@ -177,7 +177,7 @@ void CQuickSpriteSystem::StartGroup(textureBundle_t *bundle, uint32_t glbits, co
 		mUseFog = qfalse;
 	}
 
-	qglDisable(GL_CULL_FACE);
+	glDisable(GL_CULL_FACE);
 }
 
 
@@ -185,7 +185,7 @@ void CQuickSpriteSystem::EndGroup(void)
 {
 	Flush();
 
-	qglEnable(GL_CULL_FACE);
+	glEnable(GL_CULL_FACE);
 }
 
 void CQuickSpriteSystem::Add(float *pointdata, color4ub_t color, vec2_t fog)

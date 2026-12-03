@@ -23,7 +23,6 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // tr_init.c -- functions that are not called every frame
 
-#include "qgl.h"
 #include "tr_local.h"
 
 #include <algorithm>
@@ -541,31 +540,31 @@ static void InitOpenGL( void )
 		}
 		Com_Printf( "Loaded OpenGL %d.%d\n", GLAD_VERSION_MAJOR( glVersion ), GLAD_VERSION_MINOR( glVersion ) );
 
-		Com_Printf( "GL_RENDERER: %s\n", (char *)qglGetString (GL_RENDERER) );
+		Com_Printf( "GL_RENDERER: %s\n", (char *)glGetString (GL_RENDERER) );
 
 		// get our config strings
-		glConfig.vendor_string = (const char *)qglGetString (GL_VENDOR);
-		glConfig.renderer_string = (const char *)qglGetString (GL_RENDERER);
-		glConfig.version_string = (const char *)qglGetString (GL_VERSION);
-		glConfig.extensions_string = (const char *)qglGetString (GL_EXTENSIONS);
+		glConfig.vendor_string = (const char *)glGetString (GL_VENDOR);
+		glConfig.renderer_string = (const char *)glGetString (GL_RENDERER);
+		glConfig.version_string = (const char *)glGetString (GL_VERSION);
+		glConfig.extensions_string = (const char *)glGetString (GL_EXTENSIONS);
 
 		glConfigExt.originalExtensionString = glConfig.extensions_string;
 		glConfig.extensions_string = TruncateGLExtensionsString(glConfigExt.originalExtensionString, 128);
 
 		// OpenGL driver constants
-		qglGetIntegerv( GL_MAX_TEXTURE_SIZE, &glConfig.maxTextureSize );
+		glGetIntegerv( GL_MAX_TEXTURE_SIZE, &glConfig.maxTextureSize );
 
 		// stubbed or broken drivers may have reported 0...
 		glConfig.maxTextureSize = Q_max(0, glConfig.maxTextureSize);
 
 		// Core in GL 4.6: multitexture, texture_env_add, clamp_to_edge,
 		// texture_rectangle, filter_anisotropic, TexImage3D, StencilOpSeparate.
-		qglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS, &glConfig.maxActiveTextures );
+		glGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS, &glConfig.maxActiveTextures );
 		glConfig.textureEnvAddAvailable = qtrue;
 		glConfig.clampToEdgeAvailable = qtrue;
 		glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
 
-		qglGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY, &glConfig.maxTextureFilterAnisotropy );
+		glGetFloatv( GL_MAX_TEXTURE_MAX_ANISOTROPY, &glConfig.maxTextureFilterAnisotropy );
 		ri.Cvar_SetValue( "r_ext_texture_filter_anisotropic_avail", glConfig.maxTextureFilterAnisotropy );
 
 		// initialize extensions
@@ -594,7 +593,7 @@ void GL_CheckErrors( void ) {
     GLenum	err;
     char	s[64];
 
-    err = qglGetError();
+    err = glGetError();
     if ( err == GL_NO_ERROR ) {
         return;
     }
@@ -660,7 +659,7 @@ byte *RB_ReadPixels(int x, int y, int width, int height, size_t *offset, int *pa
 	int padwidth, linelen;
 	GLint packAlign;
 
-	qglGetIntegerv(GL_PACK_ALIGNMENT, &packAlign);
+	glGetIntegerv(GL_PACK_ALIGNMENT, &packAlign);
 
 	linelen = width * 3;
 	padwidth = PAD(linelen, packAlign);
@@ -669,7 +668,7 @@ byte *RB_ReadPixels(int x, int y, int width, int height, size_t *offset, int *pa
 	buffer = (byte *)Hunk_AllocateTempMemory(padwidth * height + *offset + packAlign - 1);
 
 	bufstart = (byte *)PADP((intptr_t) buffer + *offset, packAlign);
-	qglReadPixels(x, y, width, height, GL_RGB, GL_UNSIGNED_BYTE, bufstart);
+	glReadPixels(x, y, width, height, GL_RGB, GL_UNSIGNED_BYTE, bufstart);
 
 	*offset = bufstart - buffer;
 	*padlen = padwidth - linelen;
@@ -991,7 +990,7 @@ const void *RB_TakeVideoFrameCmd( const void *data )
 
 	cmd = (const videoFrameCommand_t *)data;
 
-	qglGetIntegerv(GL_PACK_ALIGNMENT, &packAlign);
+	glGetIntegerv(GL_PACK_ALIGNMENT, &packAlign);
 
 	linelen = cmd->width * 3;
 
@@ -1004,7 +1003,7 @@ const void *RB_TakeVideoFrameCmd( const void *data )
 
 	cBuf = (byte *)PADP(cmd->captureBuffer, packAlign);
 
-	qglReadPixels(0, 0, cmd->width, cmd->height, GL_RGB,
+	glReadPixels(0, 0, cmd->width, cmd->height, GL_RGB,
 		GL_UNSIGNED_BYTE, cBuf);
 
 	memcount = padwidth * cmd->height;
@@ -1060,9 +1059,9 @@ const void *RB_TakeVideoFrameCmd( const void *data )
 */
 void GL_SetDefaultState( void )
 {
-	qglClearDepth( 1.0f );
+	glClearDepth( 1.0f );
 
-	qglCullFace(GL_FRONT);
+	glCullFace(GL_FRONT);
 
 	// initialize downstream texture unit
 	GL_SelectTexture( 1 );
@@ -1071,7 +1070,7 @@ void GL_SetDefaultState( void )
 
 	GL_TextureMode( r_textureMode->string );
 
-	qglDepthFunc( GL_LEQUAL );
+	glDepthFunc( GL_LEQUAL );
 
 	//
 	// make sure our GL state vector is set correctly
@@ -1081,12 +1080,12 @@ void GL_SetDefaultState( void )
 	glState.currentProgram = 0;
 	glUseProgram( 0 );
 
-	qglPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
-	qglDepthMask( GL_TRUE );
-	qglDisable( GL_DEPTH_TEST );
-	qglEnable( GL_SCISSOR_TEST );
-	qglDisable( GL_CULL_FACE );
-	qglDisable( GL_BLEND );
+	glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+	glDepthMask( GL_TRUE );
+	glDisable( GL_DEPTH_TEST );
+	glEnable( GL_SCISSOR_TEST );
+	glDisable( GL_CULL_FACE );
+	glDisable( GL_BLEND );
 
 	//glBindVertexArray(gpu.globalVao);
 }
@@ -1495,7 +1494,7 @@ void R_Init( void ) {
 	R_InitWorldEffects();
 
 #if defined(_DEBUG)
-	int	err = qglGetError();
+	int	err = glGetError();
 	if ( err != GL_NO_ERROR )
 		ri.Printf( PRINT_ALL,  "glGetError() = 0x%x\n", err);
 #endif
@@ -1522,15 +1521,15 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 	if ( r_DynamicGlow && r_DynamicGlow->integer )
 	{
 		// Release the scene glow texture.
-		qglDeleteTextures( 1, &tr.screenGlow );
+		glDeleteTextures( 1, &tr.screenGlow );
 
 		// Release the scene texture.
-		qglDeleteTextures( 1, &tr.sceneImage );
+		glDeleteTextures( 1, &tr.sceneImage );
 
-		qglDeleteTextures(1, &tr.gammaCorrectLUTImage);
+		glDeleteTextures(1, &tr.gammaCorrectLUTImage);
 
 		// Release the blur texture.
-		qglDeleteTextures( 1, &tr.blurImage );
+		glDeleteTextures( 1, &tr.blurImage );
 	}
 
 	R_ShutdownWorldEffects();

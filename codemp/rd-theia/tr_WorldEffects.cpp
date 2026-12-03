@@ -1218,13 +1218,13 @@ public:
 
         // Enable And Disable Things
         //---------------------------
-        // qglDisable(GL_CULL_FACE);
+        // glDisable(GL_CULL_FACE);
         // naughty, you are making the assumption that culling is on when you get here. -rww
         GL_Cull(CT_TWO_SIDED);
 
-        qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                          mFilterMode == 0 ? GL_LINEAR : GL_NEAREST);
-        qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+        glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
                          mFilterMode == 0 ? GL_LINEAR : GL_NEAREST);
 
         // Setup
