@@ -625,21 +625,16 @@ static void Upload32( unsigned *data,
 		*pUploadHeight = height;
 
 		// copy or resample data as appropriate for first MIP level
-		if (!mipmap)
-		{
+		if (!mipmap) {
 			glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
-			goto done;
-		}
+		} else {
+			R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
 
-		R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
+			const int numMips = 1 + floor(log2(Q_max(width, height)));
+			glTexStorage2D( GL_TEXTURE_2D, numMips, *pformat, width, height );
+			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data );
 
-		glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
-
-		if (mipmap)
-		{
-			int		miplevel;
-
-			miplevel = 0;
+			int miplevel = 0;
 			while (width > 1 || height > 1)
 			{
 				R_MipMap( (byte *)data, width, height );
@@ -656,15 +651,10 @@ static void Upload32( unsigned *data,
 					R_BlendOverTexture( (byte *)data, width * height, mipBlendColors[miplevel] );
 				}
 
-				glTexImage2D( GL_TEXTURE_2D, miplevel, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+				glTexSubImage2D( GL_TEXTURE_2D, miplevel, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data );
 			}
 		}
 	}
-	else
-	{
-	}
-
-done:
 
 	if (mipmap)
 	{
