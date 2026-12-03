@@ -1518,20 +1518,6 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 	for ( size_t i = 0; i < numCommands; i++ )
 		ri.Cmd_RemoveCommand( commands[i].cmd );
 
-	if ( r_DynamicGlow && r_DynamicGlow->integer )
-	{
-		// Release the scene glow texture.
-		glDeleteTextures( 1, &tr.screenGlow );
-
-		// Release the scene texture.
-		glDeleteTextures( 1, &tr.sceneImage );
-
-		glDeleteTextures(1, &tr.gammaCorrectLUTImage);
-
-		// Release the blur texture.
-		glDeleteTextures( 1, &tr.blurImage );
-	}
-
 	R_ShutdownWorldEffects();
 	R_ShutdownFonts();
 	if ( tr.registered ) {
@@ -1546,6 +1532,13 @@ void RE_Shutdown( qboolean destroyWindow, qboolean restarting ) {
 			}
 		}
 	}
+
+	glDeleteTextures( 1, &tr.screenGlow );
+	glDeleteTextures( 1, &tr.sceneImage );
+	if (glConfigExt.doGammaCorrectionWithShaders) {
+		glDeleteTextures(1, &tr.gammaCorrectLUTImage);
+	}
+	glDeleteTextures( 1, &tr.blurImage );
 
 	// shut down platform specific OpenGL stuff
 	if ( destroyWindow ) {
