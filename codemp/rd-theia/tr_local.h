@@ -1263,7 +1263,6 @@ struct glconfigExt_t
 	glconfig_t *glConfig;
 
 	qboolean doGammaCorrectionWithShaders;
-	const char *originalExtensionString;
 };
 
 int		 R_Images_StartIteration(void);

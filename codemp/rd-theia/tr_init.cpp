@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // tr_init.c -- functions that are not called every frame
 
+#include "sys/sys_public.h"
 #include "tr_local.h"
 
 #include <algorithm>
@@ -275,33 +276,32 @@ static void GLimp_InitExtensions( void )
     glConfig.textureCompression = TC_NONE;
 }
 
-// Truncates the GL extensions string by only allowing up to 'maxExtensions' extensions in the string.
-static const char *TruncateGLExtensionsString (const char *extensionsString, int maxExtensions)
+// Joins the first 'maxExtensions' GL extension names into a space-separated
+// hunk string. Core profiles have no glGetString(GL_EXTENSIONS).
+static const char *R_GetGLExtensionsString (int maxExtensions)
 {
-	const char *p = extensionsString;
-	const char *q;
-	int numExtensions = 0;
-	size_t extensionsLen = strlen (extensionsString);
+	GLint numExtensions = 0;
+	glGetIntegerv( GL_NUM_EXTENSIONS, &numExtensions );
+	numExtensions = Q_min( numExtensions, maxExtensions );
 
-	char *truncatedExtensions;
+	size_t len = 0;
+	for ( GLint i = 0; i < numExtensions; i++ )
+		len += strlen( (const char *)glGetStringi( GL_EXTENSIONS, i ) ) + 1;
 
-	while ( (q = strchr (p, ' ')) != NULL && numExtensions < maxExtensions )
+	char *extensions = (char *)Hunk_Alloc( len + 1, h_low );
+	char *p = extensions;
+	for ( GLint i = 0; i < numExtensions; i++ )
 	{
-		p = q + 1;
-		numExtensions++;
+		const char *name = (const char *)glGetStringi( GL_EXTENSIONS, i );
+		const size_t nameLen = strlen( name );
+		if ( i > 0 )
+			*p++ = ' ';
+		memcpy( p, name, nameLen );
+		p += nameLen;
 	}
+	*p = '\0';
 
-	if ( q != NULL )
-	{
-		// We still have more extensions. We'll call this the end
-
-		extensionsLen = p - extensionsString - 1;
-	}
-
-	truncatedExtensions = (char *)Hunk_Alloc(extensionsLen + 1, h_low);
-	Q_strncpyz (truncatedExtensions, extensionsString, extensionsLen + 1);
-
-	return truncatedExtensions;
+	return extensions;
 }
 
 static void R_CreateRingBuffer()
@@ -546,10 +546,7 @@ static void InitOpenGL( void )
 		glConfig.vendor_string = (const char *)glGetString (GL_VENDOR);
 		glConfig.renderer_string = (const char *)glGetString (GL_RENDERER);
 		glConfig.version_string = (const char *)glGetString (GL_VERSION);
-		glConfig.extensions_string = (const char *)glGetString (GL_EXTENSIONS);
-
-		glConfigExt.originalExtensionString = glConfig.extensions_string;
-		glConfig.extensions_string = TruncateGLExtensionsString(glConfigExt.originalExtensionString, 128);
+		glConfig.extensions_string = R_GetGLExtensionsString( 128 );
 
 		// OpenGL driver constants
 		glGetIntegerv( GL_MAX_TEXTURE_SIZE, &glConfig.maxTextureSize );
@@ -1090,41 +1087,14 @@ void GL_SetDefaultState( void )
 	//glBindVertexArray(gpu.globalVao);
 }
 
-/*
-================
-R_PrintLongString
-
-Workaround for ri.Printf's 1024 characters buffer limit.
-================
-*/
-void R_PrintLongString(const char *string)
+// Prints every GL extension, space-separated. One Printf per name stays under
+// ri.Printf's 1024-character limit and never splits a name across buffers.
+static void R_PrintGLExtensions( void )
 {
-	char buffer[1024];
-	const char *p = string;
-	int remainingLength = strlen(string);
-
-	while (remainingLength > 0)
-	{
-		// Take as much characters as possible from the string without splitting words between buffers
-		// This avoids the client console splitting a word up when one half fits on the current line,
-		// but the second half would have to be written on a new line
-		int charsToTake = sizeof(buffer) - 1;
-		if (remainingLength > charsToTake) {
-			while (p[charsToTake - 1] > ' ' && p[charsToTake] > ' ') {
-				charsToTake--;
-				if (charsToTake == 0) {
-					charsToTake = sizeof(buffer) - 1;
-					break;
-				}
-			}
-		} else if (remainingLength < charsToTake) {
-			charsToTake = remainingLength;
-		}
-
-		Q_strncpyz( buffer, p, charsToTake + 1 );
-		ri.Printf( PRINT_ALL, "%s", buffer );
-		remainingLength -= charsToTake;
-		p += charsToTake;
+	GLint numExtensions = 0;
+	glGetIntegerv( GL_NUM_EXTENSIONS, &numExtensions );
+	for ( GLint i = 0; i < numExtensions; i++ ) {
+		ri.Printf( PRINT_ALL, i > 0 ? " %s" : "%s", (const char *)glGetStringi( GL_EXTENSIONS, i ) );
 	}
 }
 
@@ -1157,7 +1127,7 @@ void GfxInfo_f( void )
 	ri.Printf( PRINT_ALL, "\nGL_VENDOR: %s\n", glConfig.vendor_string );
 	ri.Printf( PRINT_ALL, "GL_RENDERER: %s\n", glConfig.renderer_string );
 	ri.Printf( PRINT_ALL, "GL_VERSION: %s\n", glConfig.version_string );
-	R_PrintLongString( glConfigExt.originalExtensionString );
+	R_PrintGLExtensions();
 	ri.Printf( PRINT_ALL, "\n");
 	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_SIZE: %d\n", glConfig.maxTextureSize );
 	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_IMAGE_UNITS: %d\n", glConfig.maxActiveTextures );
