@@ -1729,7 +1729,6 @@ static void RB_GammaCorrectRender()
 
 	GL_BindPipeline(PROGRAM_GAMMA, GLS_DEPTHTEST_DISABLE);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
-	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	GL_SelectTexture(0);
 }
@@ -1934,8 +1933,6 @@ static inline void RB_BlurGlowTexture()
 
         glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, iNumBlurPasses);
     }
-
-    GL_BindPipeline(PROGRAM_NONE, 0);
 }
 
 // Draw the glow blur over the screen additively.
@@ -1955,6 +1952,4 @@ static inline void RB_DrawGlowOverlay()
     glBindTextureUnit(0, tr.sceneImage);
     glBindTextureUnit(1, tr.blurImage);
     glDrawArrays(GL_TRIANGLES, 0, 3);
-
-    GL_BindPipeline(PROGRAM_NONE, 0);
 }

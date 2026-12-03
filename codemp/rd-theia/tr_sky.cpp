@@ -772,9 +772,6 @@ void RB_StageIteratorSky( void )
 		glBindBufferBase( GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer );
 
 		DrawSkyBox( tess.shader );
-
-		glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
-		GL_BindPipeline(PROGRAM_NONE, 0);
 	}
 
 	// generate the vertexes for all the clouds, which will be drawn

@@ -99,8 +99,6 @@ void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits)
 	*(draw2DParams_t *)alloc.ptr = params;
 	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-
-	GL_BindPipeline(PROGRAM_NONE, 0);
 }
 
 /*
@@ -196,10 +194,6 @@ static void DrawTris (shaderCommands_t *input) {
 
 	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
 
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
-	GL_BindPipeline(PROGRAM_NONE, 0);
-
 	glDepthRange( 0, 1 );
 }
 
@@ -231,7 +225,6 @@ static void DrawNormals (shaderCommands_t *input) {
 		VectorMA (input->xyz[i], 2, input->normal[i], positions[i * 2 + 1]);
 	}
 
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	RB_BindDrawParams({
@@ -241,10 +234,6 @@ static void DrawNormals (shaderCommands_t *input) {
 	});
 
 	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
-
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, 0);
-	GL_BindPipeline(PROGRAM_NONE, 0);
 
 	glDepthRange( 0, 1 );
 }
@@ -1650,7 +1639,6 @@ void RB_StageIteratorGeneric( void )
 		GLimp_LogComment( va("--- RB_StageIteratorGeneric( %s ) ---\n", tess.shader->name) );
 	}
 
-	glBindBuffer(GL_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
@@ -1716,10 +1704,6 @@ void RB_StageIteratorGeneric( void )
 			}
 		}
 	}
-
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-	GL_BindPipeline(PROGRAM_NONE, 0);
 }
 
 

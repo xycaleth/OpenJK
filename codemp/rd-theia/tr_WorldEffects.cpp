@@ -1347,8 +1347,6 @@ public:
         glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE,
                        BUFFER_OFFSET(indexesBuffer.offset));
 
-        GL_BindPipeline(PROGRAM_NONE, 0);
-
 		backEnd.pc.c_vertexes += numVertexes;
 		backEnd.pc.c_indexes += numIndexes;
 		backEnd.pc.c_totalIndexes += numIndexes;
