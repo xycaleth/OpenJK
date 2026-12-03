@@ -152,6 +152,7 @@ static void GL_UseProgram( glslProgram_t program ) {
 	}
 	glState.currentProgram = name;
 	glUseProgram( name );
+	backEnd.pc.c_programBinds++;
 }
 
 void GL_BindPipeline(glslProgram_t program, uint32_t stateBits)
@@ -223,6 +224,7 @@ void GL_State( uint32_t stateBits )
 	{
 		return;
 	}
+	backEnd.pc.c_stateChanges++;
 
 	//
 	// check depthFunc bits
@@ -1729,6 +1731,7 @@ static void RB_GammaCorrectRender()
 
 	GL_BindPipeline(PROGRAM_GAMMA, GLS_DEPTHTEST_DISABLE);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
+	backEnd.pc.c_drawCalls++;
 
 	GL_SelectTexture(0);
 }
@@ -1907,6 +1910,7 @@ static inline void RB_BlurGlowTexture()
                       sizeof(params0));
 
     glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, 0);
+    backEnd.pc.c_drawCalls++;
 
     //
     // Second pass onwards blurImage -> main fbo -> blurImage
@@ -1932,6 +1936,7 @@ static inline void RB_BlurGlowTexture()
                              backEnd.viewParms.viewportHeight);
 
         glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, iNumBlurPasses);
+        backEnd.pc.c_drawCalls++;
     }
 }
 
@@ -1952,4 +1957,5 @@ static inline void RB_DrawGlowOverlay()
     glBindTextureUnit(0, tr.sceneImage);
     glBindTextureUnit(1, tr.blurImage);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+    backEnd.pc.c_drawCalls++;
 }

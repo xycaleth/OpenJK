@@ -944,6 +944,7 @@ typedef struct glstate_s {
 
 typedef struct backEndCounters_s {
 	int		c_surfaces, c_shaders, c_vertexes, c_indexes, c_totalIndexes;
+	int		c_drawCalls, c_programBinds, c_stateChanges;
 	float	c_overDraw;
 
 	int		c_dlightVertexes;

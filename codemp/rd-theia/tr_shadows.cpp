@@ -178,6 +178,7 @@ void R_RenderShadowEdges( void ) {
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
 
 	glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexesBuffer.offset));
+	backEnd.pc.c_drawCalls++;
 
 	glDisable(GL_STENCIL_TEST);
 	glDepthFunc(GL_LEQUAL);
@@ -383,6 +384,7 @@ void RB_ShadowFinish( void ) {
 
 	GL_Cull(CT_TWO_SIDED);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
+	backEnd.pc.c_drawCalls++;
 
 	glDisable( GL_STENCIL_TEST );
 }

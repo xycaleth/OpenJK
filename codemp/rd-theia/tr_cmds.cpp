@@ -82,6 +82,10 @@ void R_PerformanceCounters( void ) {
 			gpu.ringBufferLastFrameBytes * toKB, gpu.ringBufferHighWater * toKB, gpu.ringBufferRegionSize * toKB,
 			100.0f * gpu.ringBufferHighWater / gpu.ringBufferRegionSize );
 	}
+	else if (r_speeds->integer == 9) {
+		ri.Printf( PRINT_ALL, "draw calls: %i program binds: %i state changes: %i\n",
+			backEnd.pc.c_drawCalls, backEnd.pc.c_programBinds, backEnd.pc.c_stateChanges );
+	}
 
 	memset( &tr.pc, 0, sizeof( tr.pc ) );
 	memset( &backEnd.pc, 0, sizeof( backEnd.pc ) );

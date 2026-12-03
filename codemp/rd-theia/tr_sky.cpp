@@ -424,6 +424,7 @@ static void DrawSkySide( struct image_s *image, const int mins[2], const int max
     });
 
     glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+    backEnd.pc.c_drawCalls++;
 }
 
 static void DrawSkyBox( shader_t *shader )

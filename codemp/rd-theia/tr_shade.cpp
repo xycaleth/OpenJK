@@ -99,6 +99,7 @@ void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits)
 	*(draw2DParams_t *)alloc.ptr = params;
 	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	backEnd.pc.c_drawCalls++;
 }
 
 /*
@@ -193,6 +194,7 @@ static void DrawTris (shaderCommands_t *input) {
 	});
 
 	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+	backEnd.pc.c_drawCalls++;
 
 	glDepthRange( 0, 1 );
 }
@@ -234,6 +236,7 @@ static void DrawNormals (shaderCommands_t *input) {
 	});
 
 	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
+	backEnd.pc.c_drawCalls++;
 
 	glDepthRange( 0, 1 );
 }
@@ -322,6 +325,7 @@ static void DrawMultitextured(
 	});
 
 	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	backEnd.pc.c_drawCalls++;
 
 	GL_SelectTexture( 0 );
 }
@@ -586,6 +590,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			});
 
 			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
+			backEnd.pc.c_drawCalls++;
 
 			GL_SelectTexture(0);
 		}
@@ -608,6 +613,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			});
 
 			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
+			backEnd.pc.c_drawCalls++;
 		}
 
 
@@ -904,6 +910,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			});
 
 			glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			backEnd.pc.c_drawCalls++;
 
 			GL_SelectTexture(0);
 		}
@@ -926,6 +933,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			});
 
 			glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			backEnd.pc.c_drawCalls++;
 		}
 
 
@@ -975,6 +983,7 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 	});
 
 	glDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	backEnd.pc.c_drawCalls++;
 }
 
 /*
@@ -1597,6 +1606,7 @@ static fogState_t RB_IterateStagesGeneric(
 			// draw
 			//
 			glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			backEnd.pc.c_drawCalls++;
 
 			if (lStencilled)
 			{ //re-enable the color buffer, disable stencil test

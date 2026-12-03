@@ -118,6 +118,7 @@ void CQuickSpriteSystem::Flush(void)
 	});
 
 	glDrawElements(GL_TRIANGLES, mNumIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	backEnd.pc.c_drawCalls++;
 
 	backEnd.pc.c_vertexes += mNextVert;
 	backEnd.pc.c_indexes += mNumIndexes;
@@ -149,6 +150,7 @@ void CQuickSpriteSystem::Flush(void)
 		});
 
 		glDrawElements(GL_TRIANGLES, mNumIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+		backEnd.pc.c_drawCalls++;
 
 		// Second pass from fog
 		backEnd.pc.c_totalIndexes += mNumIndexes;
