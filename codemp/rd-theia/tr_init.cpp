@@ -560,7 +560,7 @@ static void InitOpenGL( void )
 
 		// Core in GL 4.6: multitexture, texture_env_add, clamp_to_edge,
 		// texture_rectangle, filter_anisotropic, TexImage3D, StencilOpSeparate.
-		qglGetIntegerv( GL_MAX_TEXTURE_UNITS, &glConfig.maxActiveTextures );
+		qglGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS, &glConfig.maxActiveTextures );
 		glConfig.textureEnvAddAvailable = qtrue;
 		glConfig.clampToEdgeAvailable = qtrue;
 		glConfigExt.doGammaCorrectionWithShaders = r_gammaShaders->integer ? qtrue : qfalse;
@@ -1064,17 +1064,13 @@ void GL_SetDefaultState( void )
 
 	qglCullFace(GL_FRONT);
 
-	qglColor4f (1,1,1,1);
-
 	// initialize downstream texture unit
 	GL_SelectTexture( 1 );
 	GL_TextureMode( r_textureMode->string );
 	GL_SelectTexture( 0 );
 
-	qglEnable(GL_TEXTURE_2D);
 	GL_TextureMode( r_textureMode->string );
 
-	qglShadeModel( GL_SMOOTH );
 	qglDepthFunc( GL_LEQUAL );
 
 	//
@@ -1165,7 +1161,7 @@ void GfxInfo_f( void )
 	R_PrintLongString( glConfigExt.originalExtensionString );
 	ri.Printf( PRINT_ALL, "\n");
 	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_SIZE: %d\n", glConfig.maxTextureSize );
-	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_UNITS: %d\n", glConfig.maxActiveTextures );
+	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_IMAGE_UNITS: %d\n", glConfig.maxActiveTextures );
 	ri.Printf( PRINT_ALL, "\nPIXELFORMAT: color(%d-bits) Z(%d-bit) stencil(%d-bits)\n", glConfig.colorBits, glConfig.depthBits, glConfig.stencilBits );
 	ri.Printf( PRINT_ALL, "MODE: %d, %d x %d %s%s hz:",
 				ri.Cvar_VariableIntegerValue("r_mode"),

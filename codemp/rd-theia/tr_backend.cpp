@@ -41,15 +41,6 @@ bool g_bRenderGlowingObjects = false;
 extern void R_RotateForViewer(void);
 extern void R_SetupFrustum(void);
 
-static const float s_flipMatrix[16] = {
-	// convert from our coordinate system (looking down X)
-	// to OpenGL's coordinate system (looking down -Z)
-	0, 0, -1, 0,
-	-1, 0, 0, 0,
-	0, 1, 0, 0,
-	0, 0, 0, 1
-};
-
 static const float s_identityMatrix[16] = {
 	1, 0, 0, 0,
 	0, 1, 0, 0,
@@ -70,12 +61,9 @@ static void RB_MakeOrthoMatrix(float left, float right, float bottom, float top,
 	out[15] = 1.0f;
 }
 
-// Load a modelview that GLSL draws use: into FF, and as the entity params.
-// FF-only loads (portal clip plane, world effects) call qglLoadMatrixf directly.
+// Write the modelview that GLSL draws use as the entity params.
 void RB_SetModelView( const float *modelView )
 {
-	qglLoadMatrixf( modelView );
-
 	gpuEntityParams_t params;
 	Com_Memcpy( params.modelView, modelView, sizeof( params.modelView ) );
 	RB_SetEntityParams( params );
@@ -119,29 +107,21 @@ void GL_SelectTexture( int unit )
 	{
 		qglActiveTexture( GL_TEXTURE0 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE0 )\n" );
-		qglClientActiveTexture( GL_TEXTURE0 );
-		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE0 )\n" );
 	}
 	else if ( unit == 1 )
 	{
 		qglActiveTexture( GL_TEXTURE1 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE1 )\n" );
-		qglClientActiveTexture( GL_TEXTURE1 );
-		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE1 )\n" );
 	}
 	else if ( unit == 2 )
 	{
 		qglActiveTexture( GL_TEXTURE2 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE2 )\n" );
-		qglClientActiveTexture( GL_TEXTURE2 );
-		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE2 )\n" );
 	}
 	else if ( unit == 3 )
 	{
 		qglActiveTexture( GL_TEXTURE3 );
 		GLimp_LogComment( "glActiveTexture( GL_TEXTURE3 )\n" );
-		qglClientActiveTexture( GL_TEXTURE3 );
-		GLimp_LogComment( "glClientActiveTexture( GL_TEXTURE3 )\n" );
 	}
 	else {
 		Com_Error( ERR_DROP, "GL_SelectTexture: unit = %i", unit );
@@ -417,10 +397,6 @@ static void RB_Hyperspace( void ) {
 
 
 void SetViewportAndScissor( void ) {
-	qglMatrixMode(GL_PROJECTION);
-	qglLoadMatrixf( backEnd.viewParms.projectionMatrix );
-	qglMatrixMode(GL_MODELVIEW);
-
 	// set the window clipping
 	qglViewport( backEnd.viewParms.viewportX, backEnd.viewParms.viewportY,
 		backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
@@ -448,7 +424,7 @@ void RB_BeginDrawingView (void) {
 	//
 	SetViewportAndScissor();
 
-	// portal plane in Quake view space, for glClipPlane through s_flipMatrix
+	// portal plane in Quake view space
 	double portalPlane[4];
 	if ( backEnd.viewParms.isPortal ) {
 		float	plane[4];
@@ -467,8 +443,8 @@ void RB_BeginDrawingView (void) {
 	gpuViewParams_t view;
 	Com_Memcpy( view.projection, backEnd.viewParms.projectionMatrix, sizeof( view.projection ) );
 	if ( backEnd.viewParms.isPortal ) {
-		// the same plane in GL eye space: s_flipMatrix is orthonormal, so the plane
-		// turns like a vector (quake x -> -z, y -> -x, z -> y)
+		// the same plane in GL eye space: the flip from Quake to GL axes is orthonormal,
+		// so the plane turns like a vector (quake x -> -z, y -> -x, z -> y)
 		view.clipPlane[0] = (float)-portalPlane[1];
 		view.clipPlane[1] = (float)portalPlane[2];
 		view.clipPlane[2] = (float)-portalPlane[0];
@@ -552,14 +528,9 @@ void RB_BeginDrawingView (void) {
 	// we will only draw a sun if there was sky rendered in this view
 	backEnd.skyRenderedThisView = qfalse;
 
-	// clip to the plane of the portal
-	// default.vert writes gl_ClipDistance[0] from view.clipPlane. glClipPlane is only
-	// for the immediate-mode draws that still run fixed function (shadow volumes,
-	// world effects); it takes the plane through the inverse of this modelview.
-	// GL_CLIP_PLANE0 and GL_CLIP_DISTANCE0 are the same enable.
+	// clip to the plane of the portal: default.vert writes gl_ClipDistance[0]
+	// from view.clipPlane
 	if ( backEnd.viewParms.isPortal ) {
-		qglLoadMatrixf( s_flipMatrix );
-		qglClipPlane (GL_CLIP_PLANE0, portalPlane);
 		qglEnable (GL_CLIP_DISTANCE0);
 	} else {
 		qglDisable (GL_CLIP_DISTANCE0);
@@ -1149,15 +1120,10 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 		}
 	}
 
-	// go back to the world modelview matrix
-	qglLoadMatrixf( backEnd.viewParms.world.modelMatrix );
 	if ( depthRange ) {
 		qglDepthRange (0, 1);
 	}
 
-#if 0
-	RB_DrawSun();
-#endif
 	if (tr_stencilled && !tr_distortionPrePost)
 	{ //draw in the stencil buffer's cutout
 		RB_DistortionFill();
@@ -1200,9 +1166,6 @@ void	RB_SetGL2D (void) {
 	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
 	RB_SetNoClipPlane( view );
 	RB_SetViewParams( view );
-	qglMatrixMode(GL_PROJECTION);
-	qglLoadMatrixf( view.projection );
-	qglMatrixMode(GL_MODELVIEW);
 	RB_SetModelView( s_identityMatrix );
 
 	GL_State( GLS_DEPTHTEST_DISABLE |
