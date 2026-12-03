@@ -1474,6 +1474,7 @@ void	GL_CheckErrors( void );
 void	GL_State( uint32_t stateVector );
 void	GL_Cull( int cullType );
 void	GL_BindPipeline(glslProgram_t program, uint32_t stateBits);
+void	RB_SetModelView( const float *modelView );
 
 #define GLS_SRCBLEND_ZERO						0x00000001
 #define GLS_SRCBLEND_ONE						0x00000002

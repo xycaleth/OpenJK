@@ -72,7 +72,7 @@ static void RB_MakeOrthoMatrix(float left, float right, float bottom, float top,
 
 // Load a modelview that GLSL draws use: into FF, and as the entity params.
 // FF-only loads (portal clip plane, world effects) call qglLoadMatrixf directly.
-static void RB_SetModelView( const float *modelView )
+void RB_SetModelView( const float *modelView )
 {
 	qglLoadMatrixf( modelView );
 

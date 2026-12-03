@@ -757,7 +757,6 @@ private:
 
 
 	int			mParticleCountRender;
-	int			mGLModeEnum;
 
 	bool		mPopulated;
 
@@ -840,8 +839,6 @@ public:
 		}
 
 		mVertexCount = VertexCount;
-
-		mGLModeEnum = (mVertexCount==3)?(GL_TRIANGLES):(GL_QUADS);
 	}
 
 
@@ -1209,115 +1206,155 @@ public:
 	// Render -
 	////////////////////////////////////////////////////////////////////////////////////
 	void		Render()
-	{
-		CWeatherParticle*	part=0;
-		int			particleNum;
+    {
+        CWeatherParticle *part = 0;
+        int particleNum;
 
+        // Set The GL State And Image Binding
+        //------------------------------------
+        GL_BindPipeline(PROGRAM_DEFAULT,
+                        mBlendMode == 0 ? GLS_ALPHA : GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE);
+        GL_Bind(mImage);
 
-		// Set The GL State And Image Binding
-		//------------------------------------
-		GL_State((mBlendMode==0)?(GLS_ALPHA):(GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE));
-		GL_Bind(mImage);
+        // Enable And Disable Things
+        //---------------------------
+        // qglDisable(GL_CULL_FACE);
+        // naughty, you are making the assumption that culling is on when you get here. -rww
+        GL_Cull(CT_TWO_SIDED);
 
+        qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                         mFilterMode == 0 ? GL_LINEAR : GL_NEAREST);
+        qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+                         mFilterMode == 0 ? GL_LINEAR : GL_NEAREST);
 
-		// Enable And Disable Things
-		//---------------------------
-		//qglDisable(GL_CULL_FACE);
-		//naughty, you are making the assumption that culling is on when you get here. -rww
-		GL_Cull(CT_TWO_SIDED);
+        // Setup
+        //-------
+        gpuAlloc_t positionsBuffer =
+            R_RingAlloc(sizeof(vec4_t) * mParticleCount * mVertexCount, 16);
+        gpuAlloc_t colorsBuffer = R_RingAlloc(sizeof(color4ub_t) * mParticleCount * mVertexCount, 16);
+        gpuAlloc_t texCoordsBuffer =
+            R_RingAlloc(sizeof(vec2_t) * mParticleCount * mVertexCount, 16);
+        gpuAlloc_t indexesBuffer = R_RingAlloc(sizeof(glIndex_t) * mParticleCount * 6, 16);
 
-		qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, (mFilterMode==0)?(GL_LINEAR):(GL_NEAREST));
-		qglTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, (mFilterMode==0)?(GL_LINEAR):(GL_NEAREST));
+        vec4_t *positions = (vec4_t *)positionsBuffer.ptr;
+        color4ub_t *colors = (color4ub_t *)colorsBuffer.ptr;
+        vec2_t *texCoords = (vec2_t *)texCoordsBuffer.ptr;
+        glIndex_t *indexes = (glIndex_t *)indexesBuffer.ptr;
 
+        size_t numVertexes = 0;
+        glIndex_t numIndexes = 0;
+        for (particleNum = 0; particleNum < mParticleCount; particleNum++) {
+            part = &mParticles[particleNum];
+            if (!part->mFlags.get_bit(CWeatherParticle::FLAG_RENDER)) {
+                continue;
+            }
 
-		// Setup Matrix Mode And Translation
-		//-----------------------------------
-		qglMatrixMode(GL_MODELVIEW);
-		qglPushMatrix();
+            color4ub_t color = {};
+            if (mBlendMode == 0) {
+                // Blend Mode Zero -> Apply Alpha Just To Alpha Channel
+                color[0] = (byte)(mColor[0] * 255.0f);
+                color[1] = (byte)(mColor[1] * 255.0f);
+                color[2] = (byte)(mColor[2] * 255.0f);
+                color[3] = (byte)(part->mAlpha * 255.0f);
+            } else {
+                // Otherwise Apply Alpha To All Channels
+                color[0] = (byte)(mColor[0] * part->mAlpha * 255.0f);
+                color[1] = (byte)(mColor[1] * part->mAlpha * 255.0f);
+                color[2] = (byte)(mColor[2] * part->mAlpha * 255.0f);
+                color[3] = (byte)(mColor[3] * part->mAlpha * 255.0f);
+            }
 
+            for (int j = 0; j < mVertexCount; j++) {
+				colors[numVertexes + j][0] = color[0];
+				colors[numVertexes + j][1] = color[1];
+				colors[numVertexes + j][2] = color[2];
+				colors[numVertexes + j][3] = color[3];
+            }
 
-		// Begin
-		//-------
-		qglBegin(mGLModeEnum);
-		for (particleNum=0; particleNum<mParticleCount; particleNum++)
-		{
-			part = &(mParticles[particleNum]);
-			if (!part->mFlags.get_bit(CWeatherParticle::FLAG_RENDER))
-			{
-				continue;
-			}
+            if (mVertexCount == 3) {
+                const glIndex_t v0 = numVertexes + 0;
+                const glIndex_t v1 = numVertexes + 1;
+                const glIndex_t v2 = numVertexes + 2;
 
-			// Blend Mode Zero -> Apply Alpha Just To Alpha Channel
-			//------------------------------------------------------
-			if (mBlendMode==0)
-			{
-				qglColor4f(mColor[0], mColor[1], mColor[2], part->mAlpha);
-			}
+                VectorSet2(texCoords[v0], 1.0f, 0.0f);
+                VectorSet2(texCoords[v1], 0.0f, 1.0f);
+                VectorSet2(texCoords[v2], 0.0f, 0.0f);
 
-			// Otherwise Apply Alpha To All Channels
-			//---------------------------------------
-			else
-			{
-				qglColor4f(mColor[0]*part->mAlpha, mColor[1]*part->mAlpha, mColor[2]*part->mAlpha, mColor[3]*part->mAlpha);
-			}
+                VectorSet(positions[v0], part->mPosition[0], part->mPosition[1],
+                          part->mPosition[2]);
+                VectorSet(positions[v1], part->mPosition[0] + mCameraLeft[0],
+                          part->mPosition[1] + mCameraLeft[1], part->mPosition[2] + mCameraLeft[2]);
+                VectorSet(positions[v2], part->mPosition[0] + mCameraLeftPlusUp[0],
+                          part->mPosition[1] + mCameraLeftPlusUp[1],
+                          part->mPosition[2] + mCameraLeftPlusUp[2]);
 
-			// Render A Triangle
-			//-------------------
-			if (mVertexCount==3)
-			{
- 				qglTexCoord2f(1.0, 0.0);
-				qglVertex3f(part->mPosition[0],
-							part->mPosition[1],
-							part->mPosition[2]);
+                indexes[numIndexes + 0] = v0;
+                indexes[numIndexes + 1] = v1;
+                indexes[numIndexes + 2] = v2;
 
-				qglTexCoord2f(0.0, 1.0);
-				qglVertex3f(part->mPosition[0] + mCameraLeft[0],
-							part->mPosition[1] + mCameraLeft[1],
-							part->mPosition[2] + mCameraLeft[2]);
+                numIndexes += 3;
+            }
+            else {
+                const glIndex_t v0 = numVertexes + 0;
+                const glIndex_t v1 = numVertexes + 1;
+                const glIndex_t v2 = numVertexes + 2;
+                const glIndex_t v3 = numVertexes + 3;
 
-				qglTexCoord2f(0.0, 0.0);
-				qglVertex3f(part->mPosition[0] + mCameraLeftPlusUp[0],
-							part->mPosition[1] + mCameraLeftPlusUp[1],
-							part->mPosition[2] + mCameraLeftPlusUp[2]);
-			}
+                VectorSet2(texCoords[v0], 0.0f, 0.0f);
+                VectorSet2(texCoords[v1], 1.0f, 0.0f);
+                VectorSet2(texCoords[v2], 1.0f, 1.0f);
+                VectorSet2(texCoords[v3], 0.0f, 1.0f);
 
-			// Render A Quad
-			//---------------
-			else
-			{
-				// Left bottom.
-				qglTexCoord2f( 0.0, 0.0 );
-				qglVertex3f(part->mPosition[0] - mCameraLeftMinusUp[0],
-							part->mPosition[1] - mCameraLeftMinusUp[1],
-							part->mPosition[2] - mCameraLeftMinusUp[2] );
+                VectorSet(positions[v0], part->mPosition[0] - mCameraLeftMinusUp[0],
+                          part->mPosition[1] - mCameraLeftMinusUp[1],
+                          part->mPosition[2] - mCameraLeftMinusUp[2]);
+                VectorSet(positions[v1], part->mPosition[0] - mCameraLeftPlusUp[0],
+                          part->mPosition[1] - mCameraLeftPlusUp[1],
+                          part->mPosition[2] - mCameraLeftPlusUp[2]);
+                VectorSet(positions[v2], part->mPosition[0] + mCameraLeftMinusUp[0],
+                          part->mPosition[1] + mCameraLeftMinusUp[1],
+                          part->mPosition[2] + mCameraLeftMinusUp[2]);
+                VectorSet(positions[v3], part->mPosition[0] + mCameraLeftPlusUp[0],
+                          part->mPosition[1] + mCameraLeftPlusUp[1],
+                          part->mPosition[2] + mCameraLeftPlusUp[2]);
 
-				// Right bottom.
-				qglTexCoord2f( 1.0, 0.0 );
-				qglVertex3f(part->mPosition[0] - mCameraLeftPlusUp[0],
-							part->mPosition[1] - mCameraLeftPlusUp[1],
-							part->mPosition[2] - mCameraLeftPlusUp[2] );
+                indexes[numIndexes + 0] = v0;
+                indexes[numIndexes + 1] = v1;
+                indexes[numIndexes + 2] = v2;
 
-				// Right top.
-				qglTexCoord2f( 1.0, 1.0 );
-				qglVertex3f(part->mPosition[0] + mCameraLeftMinusUp[0],
-							part->mPosition[1] + mCameraLeftMinusUp[1],
-							part->mPosition[2] + mCameraLeftMinusUp[2] );
+                indexes[numIndexes + 3] = v0;
+                indexes[numIndexes + 4] = v2;
+                indexes[numIndexes + 5] = v3;
 
-				// Left top.
-				qglTexCoord2f( 0.0, 1.0 );
-				qglVertex3f(part->mPosition[0] + mCameraLeftPlusUp[0],
-							part->mPosition[1] + mCameraLeftPlusUp[1],
-							part->mPosition[2] + mCameraLeftPlusUp[2] );
-			}
-		}
-		qglEnd();
+                numIndexes += 6;
+            }
 
-		//qglEnable(GL_CULL_FACE);
-		//you don't need to do this when you are properly setting cull state.
-		qglPopMatrix();
+            numVertexes += mVertexCount;
+        }
 
-		mParticlesRendered += mParticleCountRender;
-	}
+		//
+		// Render
+		//
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ringBuffer);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
+
+		RB_BindDrawParams({
+			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
+			.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
+			.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
+		});
+
+        glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE,
+                       BUFFER_OFFSET(indexesBuffer.offset));
+
+        GL_BindPipeline(PROGRAM_NONE, 0);
+
+		backEnd.pc.c_vertexes += numVertexes;
+		backEnd.pc.c_indexes += numIndexes;
+		backEnd.pc.c_totalIndexes += numIndexes;
+
+        mParticlesRendered += mParticleCountRender;
+    }
 };
 ratl::vector_vs<CWeatherParticleCloud, MAX_PARTICLE_CLOUDS>	mParticleClouds;
 
@@ -1361,8 +1398,12 @@ void RB_RenderWorldEffects(void)
 	}
 
 	SetViewportAndScissor();
-	qglMatrixMode(GL_MODELVIEW);
-	qglLoadMatrixf(backEnd.viewParms.world.modelMatrix);
+
+	gpuViewParams_t view;
+	Com_Memcpy( view.projection, backEnd.viewParms.projectionMatrix, sizeof( view.projection ) );
+	RB_SetNoClipPlane( view );
+	RB_SetViewParams( view );
+	RB_SetModelView(backEnd.viewParms.world.modelMatrix);
 
 
 	// Calculate Elapsed Time For Scale Purposes
