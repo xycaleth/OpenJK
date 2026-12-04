@@ -1228,7 +1228,7 @@ void R_CreateBuiltinImages( void ) {
 		glCreateTextures(GL_TEXTURE_3D, 1, &tr.gammaCorrectLUTImage);
 		glObjectLabel(GL_TEXTURE, tr.gammaCorrectLUTImage, -1, "gamma correct LUT");
 		glBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
-		glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 64, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+		glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, 64, 64, 64);
 		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
