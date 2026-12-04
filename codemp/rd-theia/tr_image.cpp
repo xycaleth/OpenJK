@@ -505,10 +505,6 @@ static void R_Images_DeleteImageContents( image_t *pImage )
 	}
 }
 
-
-
-
-
 /*
 ===============
 Upload32
@@ -625,15 +621,24 @@ static void Upload32( unsigned *data,
 		*pUploadHeight = height;
 
 		// copy or resample data as appropriate for first MIP level
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		if (!mipmap) {
-			glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data );
+			glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr );
+
+			gpuAlloc_t stagingAlloc = R_StagingBufferAllocCopy(data, width * height * 4, 4);
+
+			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset) );
 		} else {
-			R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
 
 			const int numMips = 1 + floor(log2(Q_max(width, height)));
 			glTexStorage2D( GL_TEXTURE_2D, numMips, *pformat, width, height );
-			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data );
+			
+			gpuAlloc_t stagingAlloc = R_StagingBufferAllocCopy(data, width * height * 4, 4);
 
+			//R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
+			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset) );
+
+			#if 0
 			int miplevel = 0;
 			while (width > 1 || height > 1)
 			{
@@ -653,6 +658,7 @@ static void Upload32( unsigned *data,
 
 				glTexSubImage2D( GL_TEXTURE_2D, miplevel, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data );
 			}
+			#endif
 		}
 	}
 

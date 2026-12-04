@@ -1099,6 +1099,7 @@ typedef struct trGlobals_s {
 // because R_Init clears tr on every renderer restart, while the context
 // survives restarts that don't destroy the window.
 #define RING_BUFFER_FRAMES 3
+#define MAX_STAGING_FENCES (64)
 #define BUFFER_OFFSET(offset) ((const GLvoid*)(uintptr_t)(offset))
 
 enum glslProgram_t
@@ -1146,6 +1147,12 @@ struct gpuFog_t
 	float		density;					// GL_FOG_DENSITY for FOG_MODE_EXP2
 };
 
+struct gpuStagingFence_t
+{
+	GLsync	sync;
+	size_t	offset; // new offset in gpu.stagingBufferData after the last copy
+};
+
 struct gpuGlobals_t
 {
 	GLuint	globalVao;
@@ -1155,6 +1162,7 @@ struct gpuGlobals_t
 	GLuint	fogBuffer;
 
 	size_t	ssboAlignment;			// GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT
+	size_t	maxSsboBlockSize;		// GL_MAX_SHADER_STORAGE_BLOCK_SIZE
 
 	GLuint	programs[PROGRAM_COUNT];
 
@@ -1167,6 +1175,15 @@ struct gpuGlobals_t
 	size_t  ringBufferLastFrameBytes;	// bytes used by the last completed frame, for r_speeds 8
 	size_t  ringBufferHighWater;		// most bytes any one frame has used since init, for r_speeds 8
 	GLsync  ringBufferSyncs[RING_BUFFER_FRAMES];
+
+	GLuint	stagingBuffer;			// upload source for buffer and texture copies
+	byte	*stagingBufferData;		// persistently mapped, write-only: never read from it
+	size_t	stagingBufferSize;		// bytes
+
+	size_t  stagingBufferHead;
+	size_t  stagingBufferTail;
+	size_t  stagingBufferUsedBytes;
+	GLsync	stagingBufferSyncs[MAX_STAGING_FENCES];
 };
 
 // Debug groups show up as nested markers in RenderDoc and Nsight.
@@ -1248,6 +1265,12 @@ gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
 // Allocate from the current frame's ring buffer region and copy data into it.
 gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo = 16);
 
+// Allocate size bytes from the staging buffer, the source for texture and buffer uploads.
+gpuAlloc_t R_StagingBufferAlloc(size_t size, size_t alignment);
+
+// Allocate from the staging buffer and copy data into it.
+gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size, size_t alignment);
+
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.
 void R_RingEndFrame();
@@ -1289,6 +1312,7 @@ extern cvar_t	*r_verbose;				// used for verbose debug spew
 extern cvar_t	*r_znear;				// near Z clip plane
 
 extern cvar_t	*r_ringBufferMbPerFrame;	// MB of streamed vertex/index data per frame
+extern cvar_t	*r_stagingBufferMbSize;		// MB of the staging buffer
 extern cvar_t	*r_debugContext;			// 1: debug context + message log, 2: also break on errors
 extern cvar_t	*r_glslPath;				// directory to load GLSL from; empty = embedded sources
 

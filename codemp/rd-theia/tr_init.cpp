@@ -47,6 +47,7 @@ cvar_t	*r_detailTextures;
 cvar_t	*r_znear;
 
 cvar_t	*r_ringBufferMbPerFrame;
+cvar_t	*r_stagingBufferMbSize;
 cvar_t	*r_debugContext;
 cvar_t	*r_glslPath;
 
@@ -308,12 +309,10 @@ static void R_CreateRingBuffer()
 	gpu.ringBufferRegionSize = (size_t)r_ringBufferMbPerFrame->integer * 1024 * 1024;
 	const size_t totalSize = gpu.ringBufferRegionSize * RING_BUFFER_FRAMES;
 
-	GLint64 maxBlockSize = 0;
-	glGetInteger64v(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxBlockSize);
-	if ((GLint64)totalSize > maxBlockSize)
+	if (totalSize > gpu.maxSsboBlockSize)
 	{
-		Com_Error(ERR_FATAL, "r_ringBufferMbPerFrame %d needs %zu bytes, but GL_MAX_SHADER_STORAGE_BLOCK_SIZE is %lld\n",
-			r_ringBufferMbPerFrame->integer, totalSize, (long long)maxBlockSize);
+		Com_Error(ERR_FATAL, "r_ringBufferMbPerFrame %d needs %zu bytes, but GL_MAX_SHADER_STORAGE_BLOCK_SIZE is %zu\n",
+			r_ringBufferMbPerFrame->integer, totalSize, gpu.maxSsboBlockSize);
 	}
 
 	const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
@@ -327,6 +326,29 @@ static void R_CreateRingBuffer()
 
 	glVertexArrayElementBuffer(gpu.globalVao, gpu.ringBuffer);
 	glObjectLabel(GL_BUFFER, gpu.ringBuffer, -1, "ring buffer");
+}
+
+static void R_CreateStagingBuffer()
+{
+	gpu.stagingBufferSize = (size_t)r_stagingBufferMbSize->integer * 1024 * 1024;
+	if (gpu.stagingBufferSize > gpu.maxSsboBlockSize)
+	{
+		Com_Error(ERR_FATAL, "r_stagingBufferMbSize %d needs %zu bytes, but GL_MAX_SHADER_STORAGE_BLOCK_SIZE is %zu\n",
+			r_stagingBufferMbSize->integer, gpu.stagingBufferSize, gpu.maxSsboBlockSize);
+	}
+
+	const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+	glCreateBuffers(1, &gpu.stagingBuffer);
+	glNamedBufferStorage(gpu.stagingBuffer, gpu.stagingBufferSize, NULL, flags);
+	gpu.stagingBufferData = (byte *)glMapNamedBufferRange(gpu.stagingBuffer, 0, gpu.stagingBufferSize, flags);
+	if (gpu.stagingBufferData == nullptr)
+	{
+		Com_Error(ERR_FATAL, "Failed to map %zu byte staging buffer\n", gpu.stagingBufferSize);
+	}
+
+	glObjectLabel(GL_BUFFER, gpu.stagingBuffer, -1, "staging buffer");
+
+	glBindBuffer(GL_PIXEL_UNPACK_BUFFER, gpu.stagingBuffer);
 }
 
 static const char *R_GLDebugSourceName(GLenum source)
@@ -421,50 +443,6 @@ static void R_InitGLDebug()
 	Com_Printf("GL debug output enabled%s\n", r_debugContext->integer >= 2 ? ", breaking on errors" : "");
 }
 
-gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
-{
-	assert(alignAsPowerOfTwo != 0 && (alignAsPowerOfTwo & (alignAsPowerOfTwo - 1)) == 0);
-
-	const size_t head = (gpu.ringBufferHead + alignAsPowerOfTwo - 1) & ~(alignAsPowerOfTwo - 1);
-	if (head + size > gpu.ringBufferRegionSize)
-	{
-		Com_Error(ERR_FATAL, "Ring buffer overflow: %zu + %zu > %zu bytes (raise r_ringBufferMbPerFrame)\n",
-			head, size, gpu.ringBufferRegionSize);
-	}
-	gpu.ringBufferHead = head + size;
-
-	const size_t offset = gpu.ringBufferFrame * gpu.ringBufferRegionSize + head;
-	return { gpu.ringBufferData + offset, offset };
-}
-
-gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo)
-{
-	gpuAlloc_t alloc = R_RingAlloc(size, alignAsPowerOfTwo);
-	Com_Memcpy(alloc.ptr, data, size);
-	return alloc;
-}
-
-void R_RingEndFrame()
-{
-	// Signalled when the GPU has finished with everything written this frame.
-	gpu.ringBufferSyncs[gpu.ringBufferFrame] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-
-	gpu.ringBufferLastFrameBytes = gpu.ringBufferHead;
-	gpu.ringBufferHighWater = Q_max(gpu.ringBufferHighWater, gpu.ringBufferHead);
-
-	gpu.ringBufferFrame = (gpu.ringBufferFrame + 1) % RING_BUFFER_FRAMES;
-	gpu.ringBufferHead = 0;
-
-	// The next region was last written RING_BUFFER_FRAMES - 1 frames ago.
-	GLsync &sync = gpu.ringBufferSyncs[gpu.ringBufferFrame];
-	if (sync != nullptr)
-	{
-		while (glClientWaitSync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000) == GL_TIMEOUT_EXPIRED);
-		glDeleteSync(sync);
-		sync = nullptr;
-	}
-}
-
 static void R_InitGPUResources()
 {
 	R_InitGLDebug();
@@ -473,9 +451,14 @@ static void R_InitGPUResources()
 	glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &ssboAlignment);
 	gpu.ssboAlignment = (size_t)ssboAlignment;
 
+	GLint64 maxSsboBlockSize = 0;
+	glGetInteger64v(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxSsboBlockSize);
+	gpu.maxSsboBlockSize = (size_t)maxSsboBlockSize;
+
 	glCreateVertexArrays(1, &gpu.globalVao);
 	glObjectLabel(GL_VERTEX_ARRAY, gpu.globalVao, -1, "global vao");
 	R_CreateRingBuffer();
+	R_CreateStagingBuffer();
 	GLSL_InitPrograms();
 }
 
@@ -489,6 +472,7 @@ static void R_ShutdownGPUResources()
 	}
 
 	glDeleteBuffers(1, &gpu.ringBuffer);
+	glDeleteBuffers(1, &gpu.stagingBuffer);
 	glDeleteBuffers(1, &gpu.fogBuffer);
 	glDeleteVertexArrays(1, &gpu.globalVao);
 	gpu = {};
@@ -1231,6 +1215,8 @@ void R_Register( void )
 	r_gammaShaders						= ri.Cvar_Get( "r_gammaShaders",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "" );
 	r_ringBufferMbPerFrame			= ri.Cvar_Get( "r_ringBufferMbPerFrame",			"12",							CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of streamed vertex and index data per frame" );
 	ri.Cvar_CheckRange( r_ringBufferMbPerFrame, 1, 1024, qtrue );
+	r_stagingBufferMbSize			= ri.Cvar_Get( "r_stagingBufferMbSize",			"32",							CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of the staging buffer for uploads" );
+	ri.Cvar_CheckRange( r_stagingBufferMbSize, 1, 1024, qtrue );
 	r_debugContext					= ri.Cvar_Get( "r_debugContext",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "1: GL debug context, log driver errors and warnings. 2: also break into the debugger on errors" );
 	ri.Cvar_CheckRange( r_debugContext, 0, 2, qtrue );
 #if defined(_DEBUG) && defined(THEIA_GLSL_SOURCE_DIR)

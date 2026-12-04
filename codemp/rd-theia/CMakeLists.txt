@@ -45,6 +45,7 @@ set(MPTheiaRendererFiles
 	"${MPDir}/rd-theia/tr_decals.cpp"
 	"${MPDir}/rd-theia/tr_ghoul2.cpp"
 	"${MPDir}/rd-theia/tr_glsl.cpp"
+	"${MPDir}/rd-theia/tr_gpu.cpp"
 	"${MPDir}/rd-theia/tr_image.cpp"
 	"${MPDir}/rd-theia/tr_init.cpp"
 	"${MPDir}/rd-theia/tr_light.cpp"
