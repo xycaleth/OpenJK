@@ -444,26 +444,9 @@ void RB_CaptureScreenImage(void)
 	int cX, cY;
 
 	GL_Bind( tr.screenImage );
-	//using this method, we could pixel-filter the texture and all sorts of crazy stuff.
-	//but, it is slow as hell.
-	/*
-	static byte *tmp = NULL;
-	if (!tmp)
-	{
-		tmp = (byte *)Z_Malloc((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), TAG_ICARUS, qtrue);
-	}
-	glReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-	*/
 
-	if (radX > glConfig.maxTextureSize)
-	{
-		radX = glConfig.maxTextureSize;
-	}
-	if (radY > glConfig.maxTextureSize)
-	{
-		radY = glConfig.maxTextureSize;
-	}
+	radX = Q_min(glConfig.maxTextureSize, radX);
+	radY = Q_min(glConfig.maxTextureSize, radY);
 
 	while (glConfig.vidWidth < radX)
 	{
@@ -477,23 +460,8 @@ void RB_CaptureScreenImage(void)
 	cX = x-(radX/2);
 	cY = y-(radY/2);
 
-	if (cX+radX > glConfig.vidWidth)
-	{ //would it go off screen?
-		cX = glConfig.vidWidth-radX;
-	}
-	else if (cX < 0)
-	{ //cap it off at 0
-		cX = 0;
-	}
-
-	if (cY+radY > glConfig.vidHeight)
-	{ //would it go off screen?
-		cY = glConfig.vidHeight-radY;
-	}
-	else if (cY < 0)
-	{ //cap it off at 0
-		cY = 0;
-	}
+	cX = Com_Clampi(0, glConfig.vidWidth - radX, cX);
+	cY = Com_Clampi(0, glConfig.vidHeight - radY, cY);
 
 	glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
 }
