@@ -985,27 +985,11 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 				if (r)
 				{
-					int cX, cY;
-					cX = glConfig.vidWidth-x-(rad/2);
-					cY = glConfig.vidHeight-y-(rad/2);
+					int cX = glConfig.vidWidth-x-(rad/2);
+					int cY = glConfig.vidHeight-y-(rad/2);
 
-					if (cX+rad > glConfig.vidWidth)
-					{ //would it go off screen?
-						cX = glConfig.vidWidth-rad;
-					}
-					else if (cX < 0)
-					{ //cap it off at 0
-						cX = 0;
-					}
-
-					if (cY+rad > glConfig.vidHeight)
-					{ //would it go off screen?
-						cY = glConfig.vidHeight-rad;
-					}
-					else if (cY < 0)
-					{ //cap it off at 0
-						cY = 0;
-					}
+					cX = Com_Clampi(0, glConfig.vidWidth - rad, cX);
+					cY = Com_Clampi(0, glConfig.vidHeight - rad, cY);
 
 					//now copy a portion of the screen to this texture
 					glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, rad, rad, 0);
