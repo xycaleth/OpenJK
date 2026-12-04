@@ -933,35 +933,19 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 			RB_BeginSurface( pRender->shader, pRender->fogNum );
 
-			/*
-			if (!pRender->eValid && pRender->entNum == REFENTITYNUM_WORLD)
-			{ //world/other surface
-				backEnd.currentEntity = &tr.worldEntity;
-				backEnd.refdef.floatTime = originalTime;
-				backEnd.ori = backEnd.viewParms.world;
-				// we have to reset the shaderTime as well otherwise image animations on
-				// the world (like water) continue with the wrong frame
-				tess.shaderTime = backEnd.refdef.floatTime - tess.shader->timeOffset;
+			backEnd.currentEntity = &backEnd.refdef.entities[pRender->entNum];
 
+			backEnd.refdef.floatTime = originalTime - backEnd.currentEntity->e.shaderTime;
+			// we have to reset the shaderTime as well otherwise image animations start
+			// from the wrong frame
+			tess.shaderTime = backEnd.refdef.floatTime - tess.shader->timeOffset;
+
+			// set up the transformation matrix
+			R_RotateForEntity( backEnd.currentEntity, &backEnd.viewParms, &backEnd.ori );
+
+			// set up the dynamic lighting if needed
+			if ( backEnd.currentEntity->needDlights ) {
 				R_TransformDlights( backEnd.refdef.num_dlights, backEnd.refdef.dlights, &backEnd.ori );
-			}
-			else
-			*/
-			{ //ent
-				backEnd.currentEntity = &backEnd.refdef.entities[pRender->entNum];
-
-				backEnd.refdef.floatTime = originalTime - backEnd.currentEntity->e.shaderTime;
-				// we have to reset the shaderTime as well otherwise image animations start
-				// from the wrong frame
-				tess.shaderTime = backEnd.refdef.floatTime - tess.shader->timeOffset;
-
-				// set up the transformation matrix
-				R_RotateForEntity( backEnd.currentEntity, &backEnd.viewParms, &backEnd.ori );
-
-				// set up the dynamic lighting if needed
-				if ( backEnd.currentEntity->needDlights ) {
-					R_TransformDlights( backEnd.refdef.num_dlights, backEnd.refdef.dlights, &backEnd.ori );
-				}
 			}
 
 			RB_SetModelView( backEnd.ori.modelMatrix );
@@ -983,74 +967,6 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 					break;
 			}
 
-			/*
-			if (!pRender->eValid)
-			{ //special full-screen "distortion" (or refraction or whatever the heck you want to call it)
-				if (!tr_stencilled)
-				{ //only need to do this once every frame (that a surface using it is around)
-					int radX = 2048;
-					int radY = 2048;
-					int x = glConfig.vidWidth/2;
-					int y = glConfig.vidHeight/2;
-					int cX, cY;
-
-					GL_Bind( tr.screenImage );
-					//using this method, we could pixel-filter the texture and all sorts of crazy stuff.
-					//but, it is slow as hell.
-#if 0
-					static byte *tmp = NULL;
-					if (!tmp)
-					{
-						tmp = (byte *)Z_Malloc((sizeof(byte)*4)*(glConfig.vidWidth*glConfig.vidHeight), TAG_ICARUS, qtrue);
-					}
-					glReadPixels(0, 0, glConfig.vidWidth, glConfig.vidHeight, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-					glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
-#endif
-
-					if (radX > glConfig.maxTextureSize)
-					{
-						radX = glConfig.maxTextureSize;
-					}
-					if (radY > glConfig.maxTextureSize)
-					{
-						radY = glConfig.maxTextureSize;
-					}
-
-					while (glConfig.vidWidth < radX)
-					{
-						radX /= 2;
-					}
-					while (glConfig.vidHeight < radY)
-					{
-						radY /= 2;
-					}
-
-					cX = x-(radX/2);
-					cY = y-(radY/2);
-
-					if (cX+radX > glConfig.vidWidth)
-					{ //would it go off screen?
-						cX = glConfig.vidWidth-radX;
-					}
-					else if (cX < 0)
-					{ //cap it off at 0
-						cX = 0;
-					}
-
-					if (cY+radY > glConfig.vidHeight)
-					{ //would it go off screen?
-						cY = glConfig.vidHeight-radY;
-					}
-					else if (cY < 0)
-					{ //cap it off at 0
-						cY = 0;
-					}
-
-					glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
-				}
-				lastPostEnt = ENTITYNUM_NONE;
-			}
-			*/
 			if (!pRender->eValid)
 			{
 			}
@@ -1064,27 +980,8 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				//stomp over this texture num in texture memory.
 				GL_Bind( tr.screenImage );
 
-#if 0 //yeah.. this kinda worked but it was stupid
-				if (pRender->eValid)
-				{
-					r = R_WorldCoordToScreenCoord( backEnd.currentEntity->e.origin, &x, &y );
-					rad = backEnd.currentEntity->e.radius;
-				}
-				else
-				{
-					vec3_t v;
-					//probably a little bit expensive.. but we're doing this for looks, not speed!
-					if (!R_AverageTessXYZ(v))
-					{ //failed, just use first vert I guess
-						VectorCopy(tess.xyz[0], v);
-					}
-					r = R_WorldCoordToScreenCoord( v, &x, &y );
-					rad = 256;
-				}
-#else
 				r = R_WorldCoordToScreenCoord( backEnd.currentEntity->e.origin, &x, &y );
 				rad = backEnd.currentEntity->e.radius;
-#endif
 
 				if (r)
 				{
