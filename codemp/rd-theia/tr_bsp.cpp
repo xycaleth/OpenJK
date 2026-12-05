@@ -94,6 +94,17 @@ static void HSVtoRGB( float h, float s, float v, float rgb[3] )
 	}
 }
 
+static bool R_PatchesOverlap(const srfGridMesh_t *grid1, const srfGridMesh_t *grid2)
+{
+	const float pad = 0.15f;
+	for (int i = 0; i < 3; ++i) {
+		if (grid1->meshBounds[0][i] > (grid2->meshBounds[1][i] + pad)) return false;
+		if (grid1->meshBounds[1][i] < (grid2->meshBounds[0][i] - pad)) return false;
+	}
+
+	return true;
+}
+
 /*
 ===============
 R_ColorShiftLightingBytes
@@ -680,6 +691,8 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 	for ( j = start; j < worldData.numsurfaces; j++ ) {
 		//
 		grid2 = (srfGridMesh_t *) worldData.surfaces[j].data;
+		// check for self comparison
+		if ( grid1 == grid2 ) continue;
 		// if this surface is not a grid
 		if ( grid2->surfaceType != SF_GRID ) continue;
 		// if the LOD errors are already fixed for this patch
@@ -690,6 +703,7 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 		if ( grid1->lodOrigin[0] != grid2->lodOrigin[0] ) continue;
 		if ( grid1->lodOrigin[1] != grid2->lodOrigin[1] ) continue;
 		if ( grid1->lodOrigin[2] != grid2->lodOrigin[2] ) continue;
+		if ( !R_PatchesOverlap(grid1, grid2) ) continue;
 		//
 		touch = qfalse;
 		for (n = 0; n < 2; n++) {
@@ -1251,6 +1265,8 @@ int R_TryStitchingPatch( int grid1num, world_t &worldData ) {
 	for ( j = 0; j < worldData.numsurfaces; j++ ) {
 		//
 		grid2 = (srfGridMesh_t *) worldData.surfaces[j].data;
+		// don't stitch against itself
+		if ( j == grid1num ) continue;
 		// if this surface is not a grid
 		if ( grid2->surfaceType != SF_GRID ) continue;
 		// grids in the same LOD group should have the exact same lod radius
@@ -1259,6 +1275,8 @@ int R_TryStitchingPatch( int grid1num, world_t &worldData ) {
 		if ( grid1->lodOrigin[0] != grid2->lodOrigin[0] ) continue;
 		if ( grid1->lodOrigin[1] != grid2->lodOrigin[1] ) continue;
 		if ( grid1->lodOrigin[2] != grid2->lodOrigin[2] ) continue;
+		// grid bounds need to overlap
+		if ( !R_PatchesOverlap(grid1, grid2) ) continue;
 		//
 		while (R_StitchPatches(grid1num, j, worldData))
 		{
