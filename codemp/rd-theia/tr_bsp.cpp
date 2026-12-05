@@ -688,6 +688,16 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 	int j, k, l, m, n, offset1, offset2, touch;
 	srfGridMesh_t *grid2;
 
+	const bool grid1HasMergedWidthPointsStart =
+		R_MergedWidthPoints(grid1, 0);
+	const bool grid1HasMergedWidthPointsEnd =
+		R_MergedWidthPoints(grid1, (grid1->height - 1) * grid1->width);
+
+	const bool grid1HasMergedHeightPointsStart =
+		R_MergedHeightPoints(grid1, 0);
+	const bool grid1HasMergedHeightPointsEnd =
+		R_MergedHeightPoints(grid1, grid1->width - 1);
+
 	for ( j = start; j < worldData.numsurfaces; j++ ) {
 		//
 		grid2 = (srfGridMesh_t *) worldData.surfaces[j].data;
@@ -704,19 +714,38 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 		if ( grid1->lodOrigin[1] != grid2->lodOrigin[1] ) continue;
 		if ( grid1->lodOrigin[2] != grid2->lodOrigin[2] ) continue;
 		if ( !R_PatchesOverlap(grid1, grid2) ) continue;
+
+		const bool grid2HasMergedWidthPointsStart =
+			R_MergedWidthPoints(grid2, 0);
+		const bool grid2HasMergedWidthPointsEnd =
+			R_MergedWidthPoints(grid2, (grid2->height - 1) * grid2->width);
+
+		const bool grid2HasMergedHeightPointsStart =
+			R_MergedHeightPoints(grid2, 0);
+		const bool grid2HasMergedHeightPointsEnd =
+			R_MergedHeightPoints(grid2, grid2->width - 1);
 		//
 		touch = qfalse;
 		for (n = 0; n < 2; n++) {
 			//
-			if (n) offset1 = (grid1->height-1) * grid1->width;
-			else offset1 = 0;
-			if (R_MergedWidthPoints(grid1, offset1)) continue;
+			if (n) {
+				offset1 = (grid1->height-1) * grid1->width;
+				if (grid1HasMergedWidthPointsEnd) continue;
+			} else {
+				offset1 = 0;
+				if (grid1HasMergedWidthPointsStart) continue;
+			}
+
 			for (k = 1; k < grid1->width-1; k++) {
 				for (m = 0; m < 2; m++) {
+					if (m) {
+						offset2 = (grid2->height-1) * grid2->width;
+						if (grid2HasMergedWidthPointsEnd) continue;
+					} else {
+						offset2 = 0;
+						if (grid2HasMergedWidthPointsStart) continue;
+					}
 
-					if (m) offset2 = (grid2->height-1) * grid2->width;
-					else offset2 = 0;
-					if (R_MergedWidthPoints(grid2, offset2)) continue;
 					for ( l = 1; l < grid2->width-1; l++) {
 					//
 						if ( fabs(grid1->verts[k + offset1].xyz[0] - grid2->verts[l + offset2].xyz[0]) > .1) continue;
@@ -728,10 +757,14 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 					}
 				}
 				for (m = 0; m < 2; m++) {
+					if (m) {
+						offset2 = grid2->width-1;
+						if (grid2HasMergedHeightPointsEnd) continue;
+					} else {
+						offset2 = 0;
+						if (grid2HasMergedHeightPointsStart) continue;
+					}
 
-					if (m) offset2 = grid2->width-1;
-					else offset2 = 0;
-					if (R_MergedHeightPoints(grid2, offset2)) continue;
 					for ( l = 1; l < grid2->height-1; l++) {
 					//
 						if ( fabs(grid1->verts[k + offset1].xyz[0] - grid2->verts[grid2->width * l + offset2].xyz[0]) > .1) continue;
@@ -746,15 +779,25 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 		}
 		for (n = 0; n < 2; n++) {
 			//
-			if (n) offset1 = grid1->width-1;
-			else offset1 = 0;
-			if (R_MergedHeightPoints(grid1, offset1)) continue;
+			if (n) {
+				offset1 = grid1->width-1;
+				if (grid1HasMergedHeightPointsEnd) continue;
+			} else {
+				offset1 = 0;
+				if (grid1HasMergedHeightPointsStart) continue;
+			}
+
 			for (k = 1; k < grid1->height-1; k++) {
 				for (m = 0; m < 2; m++) {
 
-					if (m) offset2 = (grid2->height-1) * grid2->width;
-					else offset2 = 0;
-					if (R_MergedWidthPoints(grid2, offset2)) continue;
+					if (m) {
+						offset2 = (grid2->height-1) * grid2->width;
+						if (grid2HasMergedWidthPointsEnd) continue;
+					} else {
+						offset2 = 0;
+						if (grid2HasMergedWidthPointsStart) continue;
+					}
+
 					for ( l = 1; l < grid2->width-1; l++) {
 					//
 						if ( fabs(grid1->verts[grid1->width * k + offset1].xyz[0] - grid2->verts[l + offset2].xyz[0]) > .1) continue;
@@ -767,9 +810,14 @@ void R_FixSharedVertexLodError_r( int start, srfGridMesh_t *grid1, world_t &worl
 				}
 				for (m = 0; m < 2; m++) {
 
-					if (m) offset2 = grid2->width-1;
-					else offset2 = 0;
-					if (R_MergedHeightPoints(grid2, offset2)) continue;
+					if (m) {
+						offset2 = grid2->width-1;
+						if (grid2HasMergedHeightPointsEnd) continue;
+					} else {
+						offset2 = 0;
+						if (grid2HasMergedHeightPointsStart) continue;
+					}
+
 					for ( l = 1; l < grid2->height-1; l++) {
 					//
 						if ( fabs(grid1->verts[grid1->width * k + offset1].xyz[0] - grid2->verts[grid2->width * l + offset2].xyz[0]) > .1) continue;
