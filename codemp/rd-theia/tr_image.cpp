@@ -415,48 +415,24 @@ static void R_MipMap (byte *in, int width, int height) {
 	}
 }
 
-
-/*
-==================
-R_BlendOverTexture
-
-Apply a color blend over a set of pixels
-==================
-*/
-static void R_BlendOverTexture( byte *data, int pixelCount, byte blend[4] ) {
-	int		i;
-	int		inverseAlpha;
-	int		premult[3];
-
-	inverseAlpha = 255 - blend[3];
-	premult[0] = blend[0] * blend[3];
-	premult[1] = blend[1] * blend[3];
-	premult[2] = blend[2] * blend[3];
-
-	for ( i = 0 ; i < pixelCount ; i++, data+=4 ) {
-		data[0] = ( data[0] * inverseAlpha + premult[0] ) >> 9;
-		data[1] = ( data[1] * inverseAlpha + premult[1] ) >> 9;
-		data[2] = ( data[2] * inverseAlpha + premult[2] ) >> 9;
-	}
-}
-
-byte	mipBlendColors[16][4] = {
-	{0,0,0,0},
-	{255,0,0,128},
-	{0,255,0,128},
-	{0,0,255,128},
-	{255,0,0,128},
-	{0,255,0,128},
-	{0,0,255,128},
-	{255,0,0,128},
-	{0,255,0,128},
-	{0,0,255,128},
-	{255,0,0,128},
-	{0,255,0,128},
-	{0,0,255,128},
-	{255,0,0,128},
-	{0,255,0,128},
-	{0,0,255,128},
+// r_colorMipLevels tints, color is pre-multiplied
+static vec4_t mipBlendColors[16] = {
+	{0.0f, 0.0f, 0.0f, 0.0f},
+	{0.5f, 0.0f, 0.0f, 0.5f},
+	{0.0f, 0.5f, 0.0f, 0.5f},
+	{0.0f, 0.0f, 0.5f, 0.5f},
+	{0.5f, 0.0f, 0.0f, 0.5f},
+	{0.0f, 0.5f, 0.0f, 0.5f},
+	{0.0f, 0.0f, 0.5f, 0.5f},
+	{0.5f, 0.0f, 0.0f, 0.5f},
+	{0.0f, 0.5f, 0.0f, 0.5f},
+	{0.0f, 0.0f, 0.5f, 0.5f},
+	{0.5f, 0.0f, 0.0f, 0.5f},
+	{0.0f, 0.5f, 0.0f, 0.5f},
+	{0.0f, 0.0f, 0.5f, 0.5f},
+	{0.5f, 0.0f, 0.0f, 0.5f},
+	{0.0f, 0.5f, 0.0f, 0.5f},
+	{0.0f, 0.0f, 0.5f, 0.5f},
 };
 
 
@@ -669,6 +645,7 @@ static void Upload32( GLuint texnum,
 			R_UploadTextureWithStaging((byte *)data, width, height);
 			
 			GL_BindComputeProgram(COMPUTE_PROGRAM_TEXCOPY_DOWNMIP);
+			glProgramUniform4fv(gpu.computePrograms[COMPUTE_PROGRAM_TEXCOPY_DOWNMIP], 0, 1, mipBlendColors[0]);
 
 			int miplevel = 0;
 			while (width > 1 || height > 1)
@@ -680,15 +657,12 @@ static void Upload32( GLuint texnum,
 				height = Q_max(1, height >> 1);
 				miplevel++;
 
+				if (r_colorMipLevels->integer) {
+					glProgramUniform4fv(gpu.computePrograms[COMPUTE_PROGRAM_TEXCOPY_DOWNMIP], 0, 1, mipBlendColors[miplevel]);
+				}
+
 				glDispatchCompute((width + 7) / 8, (height + 7) / 8, 1);
 				glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
-
-				#if 0
-				if ( r_colorMipLevels->integer )
-				{
-					R_BlendOverTexture( (byte *)data, width * height, mipBlendColors[miplevel] );
-				}
-				#endif
 			}
 
 			glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
