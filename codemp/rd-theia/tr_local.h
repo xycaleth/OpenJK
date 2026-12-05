@@ -1466,6 +1466,29 @@ Ghoul2 Insert End
 */
 
 extern	cvar_t	*r_patchStitching;
+extern	cvar_t	*r_logLoadTimes;
+
+// Load-time accounting, printed by RE_EndRegistration when r_logLoadTimes is set.
+// Microseconds since RE_RegisterMedia_LevelLoadBegin.
+struct loadTimes_t {
+	int64_t	findShader;		// outermost R_FindShader calls, images included
+	int64_t	imageDecode;	// R_LoadImage in R_FindImageFile
+	int64_t	imageCreate;	// R_CreateImage in R_FindImageFile
+	int64_t	registerModel;	// outermost RE_RegisterModel calls
+	int		numShaders, numImages, numModels;
+};
+extern loadTimes_t tr_loadTimes;
+int64_t R_LoadTimeUs( void );
+void R_LoadTimesReset( void );
+void R_LoadTimesPrint( void );
+
+// Adds the time from construction to destruction to acc.
+struct R_LoadTimer {
+	int64_t &acc;
+	int64_t	start;
+	explicit R_LoadTimer( int64_t &a ) : acc( a ), start( R_LoadTimeUs() ) {}
+	~R_LoadTimer() { acc += R_LoadTimeUs() - start; }
+};
 
 //====================================================================
 

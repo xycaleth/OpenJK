@@ -3360,7 +3360,23 @@ most world construction surfaces.
 
 ===============
 */
+static shader_t *R_FindShader_Actual( const char *name, const int *lightmapIndex, const byte *styles, qboolean mipRawImage );
+
 shader_t *R_FindShader( const char *name, const int *lightmapIndex, const byte *styles, qboolean mipRawImage )
+{
+	static int depth;
+	if ( depth ) {
+		return R_FindShader_Actual( name, lightmapIndex, styles, mipRawImage );
+	}
+	depth++;
+	R_LoadTimer timer( tr_loadTimes.findShader );
+	shader_t *sh = R_FindShader_Actual( name, lightmapIndex, styles, mipRawImage );
+	tr_loadTimes.numShaders++;
+	depth--;
+	return sh;
+}
+
+static shader_t *R_FindShader_Actual( const char *name, const int *lightmapIndex, const byte *styles, qboolean mipRawImage )
 {
 	char		strippedName[MAX_QPATH];
 	char		fileName[MAX_QPATH];

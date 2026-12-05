@@ -986,7 +986,10 @@ image_t	*R_FindImageFile( const char *name, qboolean mipmap, qboolean allowPicmi
 	//
 	// load the pic from disk
 	//
-	R_LoadImage( name, &pic, &width, &height );
+	{
+		R_LoadTimer timer( tr_loadTimes.imageDecode );
+		R_LoadImage( name, &pic, &width, &height );
+	}
 	if ( pic == NULL ) {                                    // if we dont get a successful load
 		return NULL;                                        // bail
 	}
@@ -1000,7 +1003,11 @@ image_t	*R_FindImageFile( const char *name, qboolean mipmap, qboolean allowPicmi
 		return NULL;
 	}
 
-	image = R_CreateImage( ( char * ) name, pic, width, height, GL_RGBA, mipmap, allowPicmip, glWrapClampMode );
+	{
+		R_LoadTimer timer( tr_loadTimes.imageCreate );
+		image = R_CreateImage( ( char * ) name, pic, width, height, GL_RGBA, mipmap, allowPicmip, glWrapClampMode );
+	}
+	tr_loadTimes.numImages++;
 	Z_Free( pic );
 	return image;
 }

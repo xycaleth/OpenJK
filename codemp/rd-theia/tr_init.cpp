@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 
 #include <algorithm>
+#include <chrono>
 #include <csignal>
 #include "../rd-common/tr_common.h"
 #include "tr_WorldEffects.h"
@@ -218,6 +219,30 @@ cvar_t *r_aviMotionJpegQuality;
 cvar_t *r_screenshotJpegQuality;
 
 cvar_t	*r_patchStitching;
+cvar_t	*r_logLoadTimes;
+
+loadTimes_t tr_loadTimes;
+
+int64_t R_LoadTimeUs( void ) {
+	return std::chrono::duration_cast<std::chrono::microseconds>(
+		std::chrono::steady_clock::now().time_since_epoch() ).count();
+}
+
+void R_LoadTimesReset( void ) {
+	tr_loadTimes = {};
+}
+
+void R_LoadTimesPrint( void ) {
+	if ( !r_logLoadTimes || !r_logLoadTimes->integer ) {
+		return;
+	}
+	const loadTimes_t &t = tr_loadTimes;
+	ri.Printf( PRINT_ALL, "load times since level load began (ms, nested):\n" );
+	ri.Printf( PRINT_ALL, "  R_FindShader    %8.1f  (%d calls, images included)\n", t.findShader / 1000.0, t.numShaders );
+	ri.Printf( PRINT_ALL, "  image decode    %8.1f  (%d images)\n", t.imageDecode / 1000.0, t.numImages );
+	ri.Printf( PRINT_ALL, "  image create    %8.1f\n", t.imageCreate / 1000.0 );
+	ri.Printf( PRINT_ALL, "  RE_RegisterModel%8.1f  (%d calls, shaders and images included)\n", t.registerModel / 1000.0, t.numModels );
+}
 
 void RE_SetLightStyle(int style, int color);
 void RE_GetBModelVerts( int bmodelIndex, vec3_t *verts, vec3_t normal );
@@ -1360,6 +1385,7 @@ Ghoul2 Insert End
 	ri.Cvar_CheckRange( r_screenshotJpegQuality, 10, 100, qtrue );
 
 	r_patchStitching = ri.Cvar_Get("r_patchStitching", "1", CVAR_ARCHIVE, "Enable stitching of neighbouring patch surfaces" );
+	r_logLoadTimes = ri.Cvar_Get("r_logLoadTimes", "0", CVAR_NONE, "Print where map load time goes" );
 
 	for ( size_t i = 0; i < numCommands; i++ )
 		ri.Cmd_AddCommand( commands[i].cmd, commands[i].func, "" );
@@ -1515,6 +1541,7 @@ Flush pending render commands
 */
 void RE_EndRegistration( void ) {
 	R_IssuePendingRenderCommands();
+	R_LoadTimesPrint();
 }
 
 void RE_GetLightStyle(int style, color4ub_t color)

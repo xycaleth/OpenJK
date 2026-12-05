@@ -1370,6 +1370,7 @@ static	void R_LoadSurfaces( lump_t *surfs, lump_t *verts, lump_t *indexLump, wor
 	worldData.surfaces = out;
 	worldData.numsurfaces = count;
 
+	int64_t tParse = R_LoadTimeUs();
 	for ( i = 0 ; i < count ; i++, in++, out++ ) {
 		switch ( LittleLong( in->surfaceType ) ) {
 		case MST_PATCH:
@@ -1393,14 +1394,23 @@ static	void R_LoadSurfaces( lump_t *surfs, lump_t *verts, lump_t *indexLump, wor
 		}
 	}
 
+	int64_t tStitch = R_LoadTimeUs();
 	if ( r_patchStitching->integer ) {
 		R_StitchAllPatches(worldData);
 	}
 
+	int64_t tLodFix = R_LoadTimeUs();
 	R_FixSharedVertexLodError(worldData);
 
+	int64_t tMove = R_LoadTimeUs();
 	if ( r_patchStitching->integer ) {
 		R_MovePatchSurfacesToHunk(worldData);
+	}
+	int64_t tEnd = R_LoadTimeUs();
+
+	if ( r_logLoadTimes->integer ) {
+		ri.Printf( PRINT_ALL, "R_LoadSurfaces (ms): parse %.1f (shaders included), stitch %.1f, lod fix %.1f, move to hunk %.1f\n",
+			( tStitch - tParse ) / 1000.0, ( tLodFix - tStitch ) / 1000.0, ( tMove - tLodFix ) / 1000.0, ( tEnd - tMove ) / 1000.0 );
 	}
 
 	ri.Printf( PRINT_ALL, "...loaded %d faces, %i meshes, %i trisurfs, %i flares\n", numFaces, numMeshes, numTriSurfs, numFlares );
@@ -2122,15 +2132,26 @@ void RE_LoadWorldMap_Actual( const char *name, world_t &worldData, int index )
 	}
 
 	// load into heap
+	int64_t t0 = R_LoadTimeUs();
 	R_LoadShaders( &header->lumps[LUMP_SHADERS], worldData );
+	int64_t t1 = R_LoadTimeUs();
 	R_LoadLightmaps( &header->lumps[LUMP_LIGHTMAPS], name, worldData );
+	int64_t t2 = R_LoadTimeUs();
 	R_LoadPlanes (&header->lumps[LUMP_PLANES], worldData);
 	R_LoadFogs( &header->lumps[LUMP_FOGS], &header->lumps[LUMP_BRUSHES], &header->lumps[LUMP_BRUSHSIDES], worldData, index );
+	int64_t t3 = R_LoadTimeUs();
 	R_LoadSurfaces( &header->lumps[LUMP_SURFACES], &header->lumps[LUMP_DRAWVERTS], &header->lumps[LUMP_DRAWINDEXES], worldData, index );
+	int64_t t4 = R_LoadTimeUs();
 	R_LoadMarksurfaces (&header->lumps[LUMP_LEAFSURFACES], worldData);
 	R_LoadNodesAndLeafs (&header->lumps[LUMP_NODES], &header->lumps[LUMP_LEAFS], worldData);
 	R_LoadSubmodels (&header->lumps[LUMP_MODELS], worldData, index);
 	R_LoadVisibility( &header->lumps[LUMP_VISIBILITY], worldData );
+	int64_t t5 = R_LoadTimeUs();
+
+	if ( r_logLoadTimes->integer ) {
+		ri.Printf( PRINT_ALL, "RE_LoadWorldMap (ms): shaders lump %.1f, lightmaps %.1f, planes+fogs %.1f, surfaces %.1f, nodes+vis %.1f\n",
+			( t1 - t0 ) / 1000.0, ( t2 - t1 ) / 1000.0, ( t3 - t2 ) / 1000.0, ( t4 - t3 ) / 1000.0, ( t5 - t4 ) / 1000.0 );
+	}
 
 	worldData.dataSize = (byte *)Hunk_Alloc(0, h_low) - startMarker;
 

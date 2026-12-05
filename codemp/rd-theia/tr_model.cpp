@@ -514,6 +514,8 @@ static void RE_RegisterModels_DeleteAll(void)
 static int giRegisterMedia_CurrentLevel=0;
 void RE_RegisterMedia_LevelLoadBegin(const char *psMapName, ForceReload_e eForceReload)
 {
+	R_LoadTimesReset();
+
 	// for development purposes we may want to ditch certain media just before loading a map...
 	//
 	bool bDeleteModels	= eForceReload == eForceReload_MODELS || eForceReload == eForceReload_ALL;
@@ -1441,7 +1443,14 @@ qhandle_t RE_RegisterModel( const char *name )
 	const qboolean bWhatitwas = gbInsideRegisterModel;
 	gbInsideRegisterModel = qtrue;	// !!!!!!!!!!!!!!
 
-	qhandle_t q = RE_RegisterModel_Actual( name );
+	qhandle_t q;
+	if ( bWhatitwas ) {
+		q = RE_RegisterModel_Actual( name );
+	} else {
+		R_LoadTimer timer( tr_loadTimes.registerModel );
+		q = RE_RegisterModel_Actual( name );
+		tr_loadTimes.numModels++;
+	}
 
 	gbInsideRegisterModel = bWhatitwas;
 
