@@ -32,6 +32,10 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 // A program's `defines` go in right after the main file's #version line, so
 // several programs can be built from the same files.
+//
+// Graphics programs (vertex + fragment, glslProgram_t) and compute programs
+// (glslComputeProgram_t) are listed separately, so neither can be given the
+// other's stages or bound where the other is expected.
 
 #include "tr_local.h"
 
@@ -67,6 +71,19 @@ static const glslProgramDesc_t programDescs[] = {
 };
 static_assert(ARRAY_LEN(programDescs) == PROGRAM_COUNT, "programDescs must match glslProgram_t");
 
+struct glslComputeProgramDesc_t
+{
+    const char *name;
+    const char *computeFile;
+    const char *defines; // as in glslProgramDesc_t
+};
+
+static const glslComputeProgramDesc_t computeProgramDescs[] = {
+    {"texcopy_downmip", "texcopy_downmip.compute", nullptr},
+};
+static_assert(ARRAY_LEN(computeProgramDescs) == COMPUTE_PROGRAM_COUNT,
+              "computeProgramDescs must match glslComputeProgram_t");
+
 static const int MAX_INCLUDE_DEPTH = 16;
 
 enum glslSource_t
@@ -79,20 +96,59 @@ enum glslStage_t
 {
     STAGE_VERTEX,
     STAGE_FRAGMENT,
+    STAGE_COMPUTE,
     STAGE_COUNT
 };
 
-static const char *const stageNames[STAGE_COUNT] = {"vert", "frag"};
+static const char *const stageNames[STAGE_COUNT] = {"vert", "frag", "comp"};
+static const GLenum stageTypes[STAGE_COUNT] = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER,
+                                               GL_COMPUTE_SHADER};
 
 // Where the live version of each program came from, for glsl_list.
 struct glslProgramInfo_t
 {
     glslSource_t source;
     std::string dir;                             // r_glslPath at load time, if from disk
-    std::vector<std::string> files[STAGE_COUNT]; // main file first, then includes in order
+    std::vector<std::string> files[STAGE_COUNT]; // main file first, then includes in order; empty
+                                                 // for stages the program doesn't have
 };
 
 static glslProgramInfo_t programInfo[PROGRAM_COUNT];
+static glslProgramInfo_t computeProgramInfo[COMPUTE_PROGRAM_COUNT];
+
+// One graphics or compute program, so loading, reloading and listing can walk
+// both lists with the same code.
+struct glslProgramSlot_t
+{
+    const char *name;
+    const char *defines;
+    const char *files[STAGE_COUNT]; // null for stages the program doesn't have
+    GLuint *program;                // in gpu.programs or gpu.computePrograms
+    glslProgramInfo_t *info;
+};
+
+static const int SLOT_COUNT = (int)PROGRAM_COUNT + (int)COMPUTE_PROGRAM_COUNT;
+
+// Graphics programs first, then compute programs.
+static glslProgramSlot_t GLSL_Slot(int i)
+{
+    if (i < PROGRAM_COUNT) {
+        const glslProgramDesc_t &desc = programDescs[i];
+        return {desc.name,
+                desc.defines,
+                {desc.vertexFile, desc.fragmentFile, nullptr},
+                &gpu.programs[i],
+                &programInfo[i]};
+    }
+
+    i -= PROGRAM_COUNT;
+    const glslComputeProgramDesc_t &desc = computeProgramDescs[i];
+    return {desc.name,
+            desc.defines,
+            {nullptr, nullptr, desc.computeFile},
+            &gpu.computePrograms[i],
+            &computeProgramInfo[i]};
+}
 
 static bool GLSL_ReadEmbedded(const char *name, std::string &out)
 {
@@ -274,18 +330,18 @@ static void GLSL_PrintLog(const char *log, const std::vector<std::string> &files
     }
 }
 
-static GLuint GLSL_CompileStage(glslSource_t source, const glslProgramDesc_t &desc, GLenum stage,
-                                const char *file, std::vector<std::string> &files)
+static GLuint GLSL_CompileStage(glslSource_t source, const glslProgramSlot_t &slot, int stage,
+                                std::vector<std::string> &files)
 {
-    const char *programName = desc.name;
+    const char *file = slot.files[stage];
     std::string text;
     files.clear();
-    if (!GLSL_Preprocess(source, file, desc.defines, text, files, 0)) {
+    if (!GLSL_Preprocess(source, file, slot.defines, text, files, 0)) {
         return 0;
     }
 
-    GLuint shader = glCreateShader(stage);
-    glObjectLabel(GL_SHADER, shader, -1, va("%s (%s)", file, programName));
+    GLuint shader = glCreateShader(stageTypes[stage]);
+    glObjectLabel(GL_SHADER, shader, -1, va("%s (%s)", file, slot.name));
     const char *str = text.c_str();
     glShaderSource(shader, 1, &str, nullptr);
     glCompileShader(shader);
@@ -299,7 +355,7 @@ static GLuint GLSL_CompileStage(glslSource_t source, const glslProgramDesc_t &de
         std::vector<char> log(logLength > 1 ? logLength : 1, '\0');
         glGetShaderInfoLog(shader, (GLsizei)log.size(), nullptr, log.data());
         Com_Printf("%sGLSL: %s %s (%s, %s):\n", status == GL_TRUE ? S_COLOR_YELLOW : S_COLOR_RED,
-                   status == GL_TRUE ? "warnings in" : "failed to compile", file, programName,
+                   status == GL_TRUE ? "warnings in" : "failed to compile", file, slot.name,
                    GLSL_SourceName(source));
         GLSL_PrintLog(log.data(), files);
     }
@@ -311,30 +367,42 @@ static GLuint GLSL_CompileStage(glslSource_t source, const glslProgramDesc_t &de
     return shader;
 }
 
-static GLuint GLSL_BuildProgram(glslSource_t source, const glslProgramDesc_t &desc,
+static GLuint GLSL_BuildProgram(glslSource_t source, const glslProgramSlot_t &slot,
                                 glslProgramInfo_t &info)
 {
     info.source = source;
     info.dir = source == GLSL_SOURCE_DISK ? r_glslPath->string : "";
-    GLuint vs = GLSL_CompileStage(source, desc, GL_VERTEX_SHADER, desc.vertexFile,
-                                  info.files[STAGE_VERTEX]);
-    GLuint fs = GLSL_CompileStage(source, desc, GL_FRAGMENT_SHADER, desc.fragmentFile,
-                                  info.files[STAGE_FRAGMENT]);
-    if (!vs || !fs) {
-        glDeleteShader(vs);
-        glDeleteShader(fs);
+
+    GLuint shaders[STAGE_COUNT] = {};
+    bool compiled = true;
+    for (int stage = 0; stage < STAGE_COUNT; stage++) {
+        info.files[stage].clear();
+        if (slot.files[stage]) {
+            shaders[stage] = GLSL_CompileStage(source, slot, stage, info.files[stage]);
+            compiled &= shaders[stage] != 0;
+        }
+    }
+    if (!compiled) {
+        for (GLuint shader : shaders) {
+            glDeleteShader(shader);
+        }
         return 0;
     }
 
     GLuint program = glCreateProgram();
-    glObjectLabel(GL_PROGRAM, program, -1, desc.name);
-    glAttachShader(program, vs);
-    glAttachShader(program, fs);
+    glObjectLabel(GL_PROGRAM, program, -1, slot.name);
+    for (GLuint shader : shaders) {
+        if (shader) {
+            glAttachShader(program, shader);
+        }
+    }
     glLinkProgram(program);
-    glDetachShader(program, vs);
-    glDetachShader(program, fs);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
+    for (GLuint shader : shaders) {
+        if (shader) {
+            glDetachShader(program, shader);
+            glDeleteShader(shader);
+        }
+    }
 
     GLint status = GL_FALSE;
     GLint logLength = 0;
@@ -345,7 +413,7 @@ static GLuint GLSL_BuildProgram(glslSource_t source, const glslProgramDesc_t &de
         std::vector<char> log(logLength > 1 ? logLength : 1, '\0');
         glGetProgramInfoLog(program, (GLsizei)log.size(), nullptr, log.data());
         Com_Printf("%sGLSL: %s %s (%s):\n", status == GL_TRUE ? S_COLOR_YELLOW : S_COLOR_RED,
-                   status == GL_TRUE ? "link warnings in" : "failed to link", desc.name,
+                   status == GL_TRUE ? "link warnings in" : "failed to link", slot.name,
                    GLSL_SourceName(source));
         GLSL_PrintLog(log.data(), {});
     }
@@ -358,44 +426,44 @@ static GLuint GLSL_BuildProgram(glslSource_t source, const glslProgramDesc_t &de
     return program;
 }
 
-static void GLSL_ReplaceProgram(glslProgram_t id, GLuint program, glslProgramInfo_t &&info)
+static void GLSL_ReplaceProgram(const glslProgramSlot_t &slot, GLuint program,
+                                glslProgramInfo_t &&info)
 {
-    if (gpu.programs[id]) {
-        glDeleteProgram(gpu.programs[id]); // deferred by GL if still in use
+    if (*slot.program) {
+        glDeleteProgram(*slot.program); // deferred by GL if still in use
     }
-    gpu.programs[id] = program;
-    programInfo[id] = std::move(info);
+    *slot.program = program;
+    *slot.info = std::move(info);
 }
 
 void GLSL_InitPrograms()
 {
     const bool fromDisk = r_glslPath->string[0] != '\0';
-    for (int i = 0; i < PROGRAM_COUNT; i++) {
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        const glslProgramSlot_t slot = GLSL_Slot(i);
         glslProgramInfo_t info;
-        GLuint program = fromDisk ? GLSL_BuildProgram(GLSL_SOURCE_DISK, programDescs[i], info) : 0;
+        GLuint program = fromDisk ? GLSL_BuildProgram(GLSL_SOURCE_DISK, slot, info) : 0;
         if (!program) {
             if (fromDisk) {
-                Com_Printf(S_COLOR_YELLOW "GLSL: using the embedded %s\n", programDescs[i].name);
+                Com_Printf(S_COLOR_YELLOW "GLSL: using the embedded %s\n", slot.name);
             }
-            program = GLSL_BuildProgram(GLSL_SOURCE_EMBEDDED, programDescs[i], info);
+            program = GLSL_BuildProgram(GLSL_SOURCE_EMBEDDED, slot, info);
         }
         if (!program) {
-            Com_Error(ERR_FATAL, "GLSL: embedded program %s failed to build\n",
-                      programDescs[i].name);
+            Com_Error(ERR_FATAL, "GLSL: embedded program %s failed to build\n", slot.name);
         }
-        GLSL_ReplaceProgram((glslProgram_t)i, program, std::move(info));
+        GLSL_ReplaceProgram(slot, program, std::move(info));
     }
 }
 
 void GLSL_ShutdownPrograms()
 {
     GL_BindPipeline(PROGRAM_NONE, 0);
-    for (GLuint &program : gpu.programs) {
-        glDeleteProgram(program);
-        program = 0;
-    }
-    for (glslProgramInfo_t &info : programInfo) {
-        info = {};
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        const glslProgramSlot_t slot = GLSL_Slot(i);
+        glDeleteProgram(*slot.program);
+        *slot.program = 0;
+        *slot.info = {};
     }
 }
 
@@ -407,11 +475,12 @@ void R_GLSLReload_f()
     }
 
     int failed = 0;
-    for (int i = 0; i < PROGRAM_COUNT; i++) {
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        const glslProgramSlot_t slot = GLSL_Slot(i);
         glslProgramInfo_t info;
-        GLuint program = GLSL_BuildProgram(source, programDescs[i], info);
+        GLuint program = GLSL_BuildProgram(source, slot, info);
         if (program) {
-            GLSL_ReplaceProgram((glslProgram_t)i, program, std::move(info));
+            GLSL_ReplaceProgram(slot, program, std::move(info));
         } else {
             failed++;
         }
@@ -419,9 +488,9 @@ void R_GLSLReload_f()
 
     if (failed) {
         Com_Printf(S_COLOR_RED "GLSL: %d of %d programs failed, kept their previous versions\n",
-                   failed, PROGRAM_COUNT);
+                   failed, SLOT_COUNT);
     } else {
-        Com_Printf("GLSL: reloaded %d programs from %s\n", PROGRAM_COUNT, GLSL_SourceName(source));
+        Com_Printf("GLSL: reloaded %d programs from %s\n", SLOT_COUNT, GLSL_SourceName(source));
     }
 }
 
@@ -429,16 +498,20 @@ void R_GLSLList_f()
 {
     Com_Printf("r_glslPath: %s\n",
                r_glslPath->string[0] ? r_glslPath->string : "(empty, embedded)");
-    for (int i = 0; i < PROGRAM_COUNT; i++) {
-        const glslProgramInfo_t &info = programInfo[i];
-        if (!gpu.programs[i]) {
-            Com_Printf("%-16s not loaded\n", programDescs[i].name);
+    for (int i = 0; i < SLOT_COUNT; i++) {
+        const glslProgramSlot_t slot = GLSL_Slot(i);
+        const glslProgramInfo_t &info = *slot.info;
+        if (!*slot.program) {
+            Com_Printf("%-16s not loaded\n", slot.name);
             continue;
         }
 
-        Com_Printf("%-16s program %u, %s\n", programDescs[i].name, gpu.programs[i],
+        Com_Printf("%-16s program %u, %s\n", slot.name, *slot.program,
                    info.source == GLSL_SOURCE_DISK ? info.dir.c_str() : "embedded");
         for (int stage = 0; stage < STAGE_COUNT; stage++) {
+            if (info.files[stage].empty()) {
+                continue;
+            }
             std::string files;
             for (const std::string &f : info.files[stage]) {
                 files += (files.empty() ? "" : ", ") + f;
@@ -446,5 +519,5 @@ void R_GLSLList_f()
             Com_Printf("  %s: %s\n", stageNames[stage], files.c_str());
         }
     }
-    Com_Printf("%d programs\n", PROGRAM_COUNT);
+    Com_Printf("%d programs\n", SLOT_COUNT);
 }

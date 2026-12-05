@@ -1123,6 +1123,13 @@ enum glslProgram_t
 	PROGRAM_COUNT
 };
 
+enum glslComputeProgram_t
+{
+	COMPUTE_PROGRAM_TEXCOPY_DOWNMIP,
+
+	COMPUTE_PROGRAM_COUNT
+};
+
 // Mirrors the fog fields of DrawParams in common.glsl.
 enum glFogMode_t : uint32_t
 {
@@ -1165,6 +1172,7 @@ struct gpuGlobals_t
 	size_t	maxSsboBlockSize;		// GL_MAX_SHADER_STORAGE_BLOCK_SIZE
 
 	GLuint	programs[PROGRAM_COUNT];
+	GLuint	computePrograms[COMPUTE_PROGRAM_COUNT];
 
 	GLuint	ringBuffer;				// RING_BUFFER_FRAMES regions, vertex and index data
 	byte	*ringBufferData;		// persistently mapped, write-only: never read from it
@@ -1501,6 +1509,7 @@ void	GL_CheckErrors( void );
 void	GL_State( uint32_t stateVector );
 void	GL_Cull( int cullType );
 void	GL_BindPipeline(glslProgram_t program, uint32_t stateBits);
+void	GL_BindComputeProgram(glslComputeProgram_t program);
 void	RB_SetModelView( const float *modelView );
 
 #define GLS_SRCBLEND_ZERO						0x00000001

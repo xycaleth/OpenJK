@@ -1,0 +1,32 @@
+#version 460 core
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0, rgba8) uniform readonly image2D u_SrcImage;
+layout(binding = 1, rgba8) uniform writeonly image2D u_DestImage;
+
+void main()
+{
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(xy, imageSize(u_DestImage)))) {
+        return;
+    }
+
+    ivec2 xy2 = xy * 2;
+    ivec2 srcMax = imageSize(u_SrcImage) - ivec2(1);
+
+    vec4 c0 = imageLoad(u_SrcImage, min(xy2 + ivec2(0, 0), srcMax));
+    vec4 c1 = imageLoad(u_SrcImage, min(xy2 + ivec2(1, 0), srcMax));
+    vec4 c2 = imageLoad(u_SrcImage, min(xy2 + ivec2(1, 1), srcMax));
+    vec4 c3 = imageLoad(u_SrcImage, min(xy2 + ivec2(0, 1), srcMax));
+
+    c0.rgb = pow(c0.rgb, vec3(2.2));
+    c1.rgb = pow(c1.rgb, vec3(2.2));
+    c2.rgb = pow(c2.rgb, vec3(2.2));
+    c3.rgb = pow(c3.rgb, vec3(2.2));
+
+    vec4 color = (c0 + c1 + c2 + c3) * 0.25;
+    color.rgb = pow(color.rgb, vec3(1.0 / 2.2));
+
+    imageStore(u_DestImage, xy, color);
+}

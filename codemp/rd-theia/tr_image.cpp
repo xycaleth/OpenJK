@@ -544,7 +544,8 @@ Upload32
 
 ===============
 */
-static void Upload32( unsigned *data,
+static void Upload32( GLuint texnum,
+						 unsigned *data,
 						 GLenum format,
 						 qboolean mipmap,
 						 qboolean picmip,
@@ -660,32 +661,37 @@ static void Upload32( unsigned *data,
 
 			R_UploadTextureWithStaging((byte *)data, width, height);
 		} else {
+			*pformat = GL_RGBA8;
+
 			const int numMips = 1 + floor(log2(Q_max(width, height)));
 			glTexStorage2D( GL_TEXTURE_2D, numMips, *pformat, width, height );
-			
-			R_UploadTextureWithStaging((byte *)data, width, height);
 
-			#if 0
+			R_UploadTextureWithStaging((byte *)data, width, height);
+			
+			GL_BindComputeProgram(COMPUTE_PROGRAM_TEXCOPY_DOWNMIP);
+
 			int miplevel = 0;
 			while (width > 1 || height > 1)
 			{
-				R_MipMap( (byte *)data, width, height );
-				width >>= 1;
-				height >>= 1;
-				if (width < 1)
-					width = 1;
-				if (height < 1)
-					height = 1;
+				glBindImageTexture(0, texnum, miplevel, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
+				glBindImageTexture(1, texnum, miplevel + 1, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
+
+				width = Q_max(1, width >> 1);
+				height = Q_max(1, height >> 1);
 				miplevel++;
 
+				glDispatchCompute((width + 7) / 8, (height + 7) / 8, 1);
+				glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+
+				#if 0
 				if ( r_colorMipLevels->integer )
 				{
 					R_BlendOverTexture( (byte *)data, width * height, mipBlendColors[miplevel] );
 				}
-
-				glTexSubImage2D( GL_TEXTURE_2D, miplevel, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data );
+				#endif
 			}
-			#endif
+
+			glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
 		}
 	}
 
@@ -957,13 +963,15 @@ image_t *R_CreateImage( const char *name, const byte *pic, int width, int height
 
 	GL_Bind(image);
 
-	Upload32( (unsigned *)pic,	format,
-								(qboolean)image->mipmap,
-								allowPicmip,
-								isLightmap,
-								&image->internalFormat,
-								&image->width,
-								&image->height );
+	Upload32( image->texnum,
+		(unsigned *)pic,
+		format,
+		(qboolean)image->mipmap,
+		allowPicmip,
+		isLightmap,
+		&image->internalFormat,
+		&image->width,
+		&image->height );
 
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, glWrapClampMode );
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, glWrapClampMode );

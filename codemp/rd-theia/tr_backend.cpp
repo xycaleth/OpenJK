@@ -144,9 +144,9 @@ static glslProgram_t GL_ResolveProgram(glslProgram_t program, const uint32_t sta
 	return program;
 }
 
-static void GL_UseProgram( glslProgram_t program ) {
-	// compare GL names rather than enums so a reloaded program gets rebound
-	const GLuint name = program == PROGRAM_NONE ? 0 : gpu.programs[program];
+// Compares GL names rather than enums so a reloaded program gets rebound, and
+// so graphics and compute programs share one binding.
+static void GL_UseProgramName( GLuint name ) {
 	if ( glState.currentProgram == name ) {
 		return;
 	}
@@ -155,11 +155,21 @@ static void GL_UseProgram( glslProgram_t program ) {
 	backEnd.pc.c_programBinds++;
 }
 
+static void GL_UseProgram( glslProgram_t program ) {
+	GL_UseProgramName( program == PROGRAM_NONE ? 0 : gpu.programs[program] );
+}
+
 void GL_BindPipeline(glslProgram_t program, uint32_t stateBits)
 {
 	// Make sure we don't set alpha test bits since that's handled by GLSL now
 	GL_State(stateBits & ~GLS_ATEST_BITS);
 	GL_UseProgram(GL_ResolveProgram(program, stateBits));
+}
+
+// Compute dispatches don't use the draw state, so this leaves it alone.
+void GL_BindComputeProgram(glslComputeProgram_t program)
+{
+	GL_UseProgramName(gpu.computePrograms[program]);
 }
 
 /*

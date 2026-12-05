@@ -78,7 +78,8 @@ set(MPTheiaGLSLDir "${MPDir}/rd-theia/glsl")
 file(GLOB MPTheiaGLSLFiles CONFIGURE_DEPENDS
 	"${MPTheiaGLSLDir}/*.glsl"
 	"${MPTheiaGLSLDir}/*.vert"
-	"${MPTheiaGLSLDir}/*.frag")
+	"${MPTheiaGLSLDir}/*.frag"
+	"${MPTheiaGLSLDir}/*.compute")
 source_group("renderer\\glsl" FILES ${MPTheiaGLSLFiles})
 set(MPTheiaGLSLEmbedded "${CMAKE_CURRENT_BINARY_DIR}/theia_glsl.cpp")
 add_custom_command(
