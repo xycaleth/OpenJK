@@ -630,6 +630,8 @@ static void Upload32( GLuint texnum,
 		*pUploadWidth = width;
 		*pUploadHeight = height;
 
+		R_LightScaleTexture(data, width, height, (qboolean)!mipmap);
+
 		// copy or resample data as appropriate for first MIP level
 		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		if (!mipmap) {

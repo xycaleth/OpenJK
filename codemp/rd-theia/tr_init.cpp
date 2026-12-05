@@ -584,6 +584,7 @@ static void InitOpenGL( void )
 
 		// set default state
 		GL_SetDefaultState();
+		R_SetColorMappings();	// R_Splash's image upload needs the gamma table
 		R_Splash();	//get something on screen asap
 	}
 	else
