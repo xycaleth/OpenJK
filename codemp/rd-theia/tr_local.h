@@ -1098,8 +1098,8 @@ typedef struct trGlobals_s {
 // GPU objects that live as long as the GL context. Kept out of trGlobals_t
 // because R_Init clears tr on every renderer restart, while the context
 // survives restarts that don't destroy the window.
-#define RING_BUFFER_FRAMES 3
-#define MAX_STAGING_FENCES (64)
+#define RING_BUFFER_FRAMES (3)
+#define MAX_STAGING_FENCES (128)
 #define BUFFER_OFFSET(offset) ((const GLvoid*)(uintptr_t)(offset))
 
 enum glslProgram_t
@@ -1149,8 +1149,8 @@ struct gpuFog_t
 
 struct gpuStagingFence_t
 {
-	GLsync	sync;
-	size_t	offset; // new offset in gpu.stagingBufferData after the last copy
+	GLsync		sync;
+	uint64_t	position;
 };
 
 struct gpuGlobals_t
@@ -1180,10 +1180,11 @@ struct gpuGlobals_t
 	byte	*stagingBufferData;		// persistently mapped, write-only: never read from it
 	size_t	stagingBufferSize;		// bytes
 
-	size_t  stagingBufferHead;
-	size_t  stagingBufferTail;
-	size_t  stagingBufferUsedBytes;
-	GLsync	stagingBufferSyncs[MAX_STAGING_FENCES];
+	uint64_t  stagingBufferHeadPos;
+	uint64_t  stagingBufferTailPos;
+	uint64_t  stagingNumFencesIssued;
+	uint64_t  stagingNumFencesRetired;
+	gpuStagingFence_t	stagingBufferSyncs[MAX_STAGING_FENCES];
 };
 
 // Debug groups show up as nested markers in RenderDoc and Nsight.
@@ -1293,6 +1294,7 @@ image_t *R_Images_GetNextIteration(void);
 void	 R_Images_Clear(void);
 void	 R_Images_DeleteLightMaps(void);
 void	 R_Images_DeleteImage(image_t *pImage);
+void R_UploadTextureWithStaging(const byte *data, int width, int height);
 
 
 extern backEndState_t	backEnd;

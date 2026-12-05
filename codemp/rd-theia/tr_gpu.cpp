@@ -20,6 +20,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // GPU memory allocators: the per-frame ring buffer and the staging buffer.
 
+#include "qcommon/q_shared.h"
 #include "tr_local.h"
 
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
@@ -66,31 +67,60 @@ void R_RingEndFrame()
 	}
 }
 
-static int uploads = 0;
-
 gpuAlloc_t R_StagingBufferAlloc(size_t size, size_t alignment)
 {
-	if (size > gpu.stagingBufferSize) {
+	// The term "position" refers to an always increasing number starting from 0,
+	// and can be thought of as a virtual offset if the staging buffer wrapped
+	// around infinitely, and then "unrolled".
+	//
+	// This lets us avoid all the logic to deal with wraparounds. We can just keep
+	// assuming the head is always larger than the tail.
+	//
+	// There's no issue of head/tail wrapping around since they are 64-bit integers
+	// and it would take a few decades for them to wrap around at the rate we
+	// are using them.
+	const size_t bufferSize = gpu.stagingBufferSize;
+
+	if (size > bufferSize) {
 		Com_Error(ERR_FATAL, "R_StagingBufferAlloc: requested size %zu exceeds staging buffer size %zu\n", size, gpu.stagingBufferSize);
 	}
 
-	size_t start = (gpu.stagingBufferHead + alignment - 1) & ~(alignment - 1);
-	if ((start + size) > gpu.stagingBufferSize) {
-		// wrap around to the beginning of the buffer
-		ri.Printf(PRINT_ALL, "Wrapping staging buffer allocation from %zu to 0 after %d uploads\n", start, uploads);
+	const uint64_t align64 = (uint64_t)alignment;
+	uint64_t alignedPos = (gpu.stagingBufferHeadPos + align64 - 1) & ~(align64 - 1);
+	if (((alignedPos % bufferSize) + size) > bufferSize) {
 
-		uploads = 0;
-		start = 0;
-		glFinish();
+		alignedPos += bufferSize - alignedPos % bufferSize;
 	}
 
-	gpu.stagingBufferHead = start + size;
+	// Add a fence to make sure everything up to this point is done
+	gpu.stagingBufferSyncs[gpu.stagingNumFencesIssued++ % MAX_STAGING_FENCES] = {
+		.sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0),
+		.position = alignedPos,
+	};
 
-	++uploads;
+	// Wait for all fences up to this *offset* to have completed, and also wait for
+	// fences to become available.
+	//
+	// alignedPos + size is the end offset in the current lap
+	// tailPos + bufferSize is the end offset in current lap, or the next lap (if tailPos
+	//     is already in this lap).
+	while (((alignedPos + size) > (gpu.stagingBufferTailPos + bufferSize)) ||
+			(gpu.stagingNumFencesIssued - gpu.stagingNumFencesRetired) == MAX_STAGING_FENCES) {
+		gpuStagingFence_t& fence = gpu.stagingBufferSyncs[gpu.stagingNumFencesRetired++ % MAX_STAGING_FENCES];
+		while (glClientWaitSync(fence.sync, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000) == GL_TIMEOUT_EXPIRED) {
+			ri.Printf(PRINT_WARNING, "R_StagingBufferAlloc: staging buffer hitch\n");
+		}
+		glDeleteSync(fence.sync);
+		gpu.stagingBufferTailPos = fence.position;
+		fence = {};
+	}
 
+	gpu.stagingBufferHeadPos = alignedPos + size;
+
+	const size_t offset = alignedPos % bufferSize;
 	return {
-		.ptr = gpu.stagingBufferData + start,
-		.offset = start,
+		.ptr = gpu.stagingBufferData + offset,
+		.offset = offset,
 	};
 }
 

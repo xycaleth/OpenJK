@@ -1122,31 +1122,25 @@ void RE_UploadCinematic (int cols, int rows, const byte *data, int client, qbool
 		glDeleteTextures(1, &scratchImage->texnum);
 		glState.currenttextures[0] = glState.currenttextures[1] = 0;
 
-		gpuAlloc_t stagingAlloc = R_StagingBufferAllocCopy(data, cols * rows * 4, 4);
-
 		glCreateTextures(GL_TEXTURE_2D, 1, &scratchImage->texnum);
 		glObjectLabel(GL_TEXTURE, scratchImage->texnum, -1, "scratchImage");
 		GL_Bind(scratchImage);
 		
 		glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB8, cols, rows);
 
-		glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset) );
-		glFinish();
 		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
 		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
 		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
 		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
+
+		R_UploadTextureWithStaging(data, cols, rows);
 
 		scratchImage->width =  cols;
 		scratchImage->height =  rows;
 	} else {
 		GL_Bind(scratchImage);
 		if (dirty) {
-			gpuAlloc_t stagingAlloc = R_StagingBufferAllocCopy(data, cols * rows * 4, 4);
-
-			// otherwise, just subimage upload it so that drivers can tell we are going to be changing
-			// it and don't try and do a texture compression
-			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, cols, rows, GL_RGBA, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset) );
+			R_UploadTextureWithStaging(data, cols, rows);
 		}
 	}
 }

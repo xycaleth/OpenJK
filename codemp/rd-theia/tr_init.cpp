@@ -471,6 +471,11 @@ static void R_ShutdownGPUResources()
 		glDeleteSync(sync);
 	}
 
+	for (auto& sync : gpu.stagingBufferSyncs)
+	{
+		glDeleteSync(sync.sync);
+	}
+
 	glDeleteBuffers(1, &gpu.ringBuffer);
 	glDeleteBuffers(1, &gpu.stagingBuffer);
 	glDeleteBuffers(1, &gpu.fogBuffer);

@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 */
 
 // tr_image.c
+#include "qcommon/q_shared.h"
 #include "tr_local.h"
 #include "../rd-common/tr_common.h"
 
@@ -505,6 +506,38 @@ static void R_Images_DeleteImageContents( image_t *pImage )
 	}
 }
 
+void R_UploadTextureWithStaging(const byte *data, int width, int height)
+{
+    const int strideSize = width * 4;
+    int rowsToCopy = height;
+
+    if ((strideSize * rowsToCopy) > gpu.stagingBufferSize) {
+		// In the rare case someone makes a texture that's too big to fit in the staging buffer,
+		// we need to split it up into multiple uploads. Each upload will upload a horizontal
+		// slice of the texture whose height is just small enough to fit in the staging buffer.
+		//
+		// With default settings (32MB staging buffer), only 4k x 4k textures hit this. Everything
+		// fits in the staging buffer.
+        rowsToCopy = gpu.stagingBufferSize / strideSize;
+        ri.Printf(PRINT_WARNING,
+                  "R_UploadTextureWithStaging: requested size %d exceeds staging buffer size %zu, "
+                  "splitting into rows of %d\n",
+                  strideSize * height, gpu.stagingBufferSize, rowsToCopy);
+    }
+
+	// Don't need to worry about the strideSize being too long. Even a 1MB staging buffer
+	// can hold a single row of a 262k wide texture
+
+    for (int yoffset = 0; yoffset < height; yoffset += rowsToCopy) {
+        rowsToCopy = Q_min(rowsToCopy, height - yoffset);
+
+        gpuAlloc_t stagingAlloc =
+            R_StagingBufferAllocCopy(data + strideSize * yoffset, strideSize * rowsToCopy, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, yoffset, width, rowsToCopy, GL_RGBA, GL_UNSIGNED_BYTE,
+                        BUFFER_OFFSET(stagingAlloc.offset));
+    }
+}
+
 /*
 ===============
 Upload32
@@ -625,18 +658,12 @@ static void Upload32( unsigned *data,
 		if (!mipmap) {
 			glTexImage2D( GL_TEXTURE_2D, 0, *pformat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr );
 
-			gpuAlloc_t stagingAlloc = R_StagingBufferAllocCopy(data, width * height * 4, 4);
-
-			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset) );
+			R_UploadTextureWithStaging((byte *)data, width, height);
 		} else {
-
 			const int numMips = 1 + floor(log2(Q_max(width, height)));
 			glTexStorage2D( GL_TEXTURE_2D, numMips, *pformat, width, height );
 			
-			gpuAlloc_t stagingAlloc = R_StagingBufferAllocCopy(data, width * height * 4, 4);
-
-			//R_LightScaleTexture (data, width, height, (qboolean)!mipmap );
-			glTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset) );
+			R_UploadTextureWithStaging((byte *)data, width, height);
 
 			#if 0
 			int miplevel = 0;
