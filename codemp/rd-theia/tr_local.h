@@ -1252,6 +1252,8 @@ struct draw2DParams_t
 	vec4_t color;
 	byte pad[16];
 };
+// Draw2DParams in rect2d.vert is read as an array over the ring, so its stride must match.
+static_assert(sizeof(draw2DParams_t) == 64, "draw2DParams_t must match the Draw2DParams array stride");
 
 // A rect under glOrtho(left, right, bottom, top) as NDC corners: pos0 is (x, y), pos1 is (x + w, y + h).
 inline void R_OrthoRectToNDC(float x, float y, float w, float h,

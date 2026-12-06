@@ -94,10 +94,9 @@ void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits)
 {
 	GL_BindPipeline(PROGRAM_RECT2D, stateBits);
 
-	gpuAlloc_t alloc = R_RingAlloc(sizeof(params), gpu.ssboAlignment);
-	*(draw2DParams_t *)alloc.ptr = params;
-	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	gpuAlloc_t alloc = R_RingAllocCopy(&params, sizeof(params), sizeof(params));
+	const uint32_t drawIndex = alloc.offset / sizeof(params);
+	glDrawArraysInstancedBaseInstance(GL_TRIANGLE_STRIP, 0, 4, 1, drawIndex);
 	backEnd.pc.c_drawCalls++;
 }
 
