@@ -78,7 +78,7 @@ void RB_ClearViewAndEntityParams()
 	backEnd.entityParamsOffset = RB_NO_PARAMS;
 }
 
-void RB_BindDrawParams(const drawParams_t &params)
+uint32_t RB_CopyDrawParams(const drawParams_t &params)
 {
 	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.entityParamsOffset != RB_NO_PARAMS);
 	drawParams_t drawParams = params;
@@ -86,9 +86,8 @@ void RB_BindDrawParams(const drawParams_t &params)
 	drawParams.entityParamsOffset = backEnd.entityParamsOffset;
 
 	// one store: the ring is write-combined, see gpuAlloc_t
-	gpuAlloc_t alloc = R_RingAlloc(sizeof(drawParams), gpu.ssboAlignment);
-	*(drawParams_t *)alloc.ptr = drawParams;
-	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, alloc.offset, sizeof(params));
+	gpuAlloc_t alloc = R_RingAllocCopy(&drawParams, sizeof(drawParams), sizeof(params));
+	return alloc.offset / sizeof(params);
 }
 
 void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits)
@@ -184,14 +183,20 @@ static void DrawTris (shaderCommands_t *input) {
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
 
-
-	RB_BindDrawParams({
+	const uint32_t drawIndex = RB_CopyDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(pb),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.colorBufferStride = 0,
 	});
 
-	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+	glDrawElementsInstancedBaseInstance(
+		GL_TRIANGLES,
+		input->numIndexes,
+		GL_INDEX_TYPE,
+		BUFFER_OFFSET(ib.offset),
+		1,
+		drawIndex);
+
 	backEnd.pc.c_drawCalls++;
 
 	glDepthRange( 0, 1 );
@@ -225,13 +230,18 @@ static void DrawNormals (shaderCommands_t *input) {
 		VectorMA (input->xyz[i], 2, input->normal[i], positions[i * 2 + 1]);
 	}
 
-	RB_BindDrawParams({
+	const uint32_t drawIndex = RB_CopyDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(pb),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.colorBufferStride = 0,
 	});
 
-	glDrawArrays(GL_LINES, 0, input->numVertexes * 2);
+	glDrawArraysInstancedBaseInstance(
+		GL_LINES,
+		0,
+		input->numVertexes * 2,
+		1,
+		drawIndex);
 	backEnd.pc.c_drawCalls++;
 
 	glDepthRange( 0, 1 );
@@ -311,7 +321,7 @@ static void DrawMultitextured(
 	const gpuAlloc_t texCoords1 = R_RingAllocCopy(tess.svars.texcoords[1], texCoordsSize);
 	const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 
-	RB_BindDrawParams({
+	const uint32_t drawIndex = RB_CopyDrawParams({
 		.multitextureEnv = r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv,
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
@@ -320,7 +330,13 @@ static void DrawMultitextured(
 		.fog = fogState,
 	});
 
-	glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	glDrawElementsInstancedBaseInstance(
+		GL_TRIANGLES,
+		input->numIndexes,
+		GL_INDEX_TYPE,
+		BUFFER_OFFSET(indexBuffer.offset),
+		1,
+		drawIndex);
 	backEnd.pc.c_drawCalls++;
 
 	GL_SelectTexture( 0 );
@@ -577,7 +593,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(oldTexCoordsArray, numVertexes * sizeof(oldTexCoordsArray[0]));
 
-			RB_BindDrawParams({
+			const uint32_t drawIndex = RB_CopyDrawParams({
 				.multitextureEnv = TEX_ENV_MODULATE,
 				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
@@ -585,7 +601,13 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
-			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
+			glDrawArraysInstancedBaseInstance(
+				GL_TRIANGLES,
+				0,
+				numVertexes,
+				1,
+				drawIndex);
+
 			backEnd.pc.c_drawCalls++;
 
 			GL_SelectTexture(0);
@@ -602,13 +624,18 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 
             GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
-			RB_BindDrawParams({
+			const uint32_t drawIndex = RB_CopyDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
-			glDrawArrays(GL_TRIANGLES, 0, numVertexes);
+			glDrawArraysInstancedBaseInstance(
+				GL_TRIANGLES,
+				0,
+				numVertexes,
+				1,
+				drawIndex);
 			backEnd.pc.c_drawCalls++;
 		}
 
@@ -897,7 +924,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
-			RB_BindDrawParams({
+			const uint32_t drawIndex = RB_CopyDrawParams({
 				.multitextureEnv = TEX_ENV_MODULATE,
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
@@ -905,7 +932,13 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
-			glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawElementsInstancedBaseInstance(
+				GL_TRIANGLES,
+				numIndexes,
+				GL_INDEX_TYPE,
+				BUFFER_OFFSET(indexBuffer.offset),
+				1,
+				drawIndex);
 			backEnd.pc.c_drawCalls++;
 
 			GL_SelectTexture(0);
@@ -922,13 +955,19 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 
 			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
-			RB_BindDrawParams({
+			const uint32_t drawIndex = RB_CopyDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 			});
 
-			glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawElementsInstancedBaseInstance(
+				GL_TRIANGLES,
+				numIndexes,
+				GL_INDEX_TYPE,
+				BUFFER_OFFSET(indexBuffer.offset),
+				1,
+				drawIndex);
 			backEnd.pc.c_drawCalls++;
 		}
 
@@ -970,7 +1009,7 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
-	RB_BindDrawParams({
+	const uint32_t drawIndex = RB_CopyDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
@@ -978,7 +1017,13 @@ static void RB_FogPass(const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& inde
 		.fog = fogState,
 	});
 
-	glDrawElements(GL_TRIANGLES, tess.numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+	glDrawElementsInstancedBaseInstance(
+		GL_TRIANGLES,
+		tess.numIndexes,
+		GL_INDEX_TYPE,
+		BUFFER_OFFSET(indexBuffer.offset),
+		1,
+		drawIndex);
 	backEnd.pc.c_drawCalls++;
 }
 
@@ -1591,7 +1636,7 @@ static fogState_t RB_IterateStagesGeneric(
 			const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
-			RB_BindDrawParams({
+			const uint32_t drawIndex = RB_CopyDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colors),
@@ -1601,7 +1646,13 @@ static fogState_t RB_IterateStagesGeneric(
 			//
 			// draw
 			//
-			glDrawElements(GL_TRIANGLES, input->numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
+			glDrawElementsInstancedBaseInstance(
+				GL_TRIANGLES,
+				input->numIndexes,
+				GL_INDEX_TYPE,
+				BUFFER_OFFSET(indexBuffer.offset),
+				1,
+				drawIndex);
 			backEnd.pc.c_drawCalls++;
 
 			if (lStencilled)

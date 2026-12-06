@@ -1335,14 +1335,19 @@ public:
 		//
 		// Render
 		//
-		RB_BindDrawParams({
+		uint32_t drawIndex = RB_CopyDrawParams({
 			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 			.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 			.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
 		});
 
-        glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE,
-                       BUFFER_OFFSET(indexesBuffer.offset));
+        glDrawElementsInstancedBaseInstance(
+			GL_TRIANGLES,
+			numIndexes,
+			GL_INDEX_TYPE,
+			BUFFER_OFFSET(indexesBuffer.offset),
+			1,
+			drawIndex);
         backEnd.pc.c_drawCalls++;
 
 		backEnd.pc.c_vertexes += numVertexes;

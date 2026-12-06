@@ -110,16 +110,22 @@ void CQuickSpriteSystem::Flush(void)
 	gpuAlloc_t colorsBuffer = R_RingAllocCopy(mColors, mNextVert * sizeof(mColors[0]));
 	gpuAlloc_t indexBuffer = R_RingAllocCopy(mIndexes, mNumIndexes * sizeof(mIndexes[0]));
 
-	RB_BindDrawParams({
+	const uint32_t drawIndex = RB_CopyDrawParams({
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 		.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
 		.fog = mFogState,
 	});
 
-	glDrawElements(GL_TRIANGLES, mNumIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
-	backEnd.pc.c_drawCalls++;
+	glDrawElementsInstancedBaseInstance(
+		GL_TRIANGLES,
+		mNumIndexes,
+		GL_INDEX_TYPE,
+		BUFFER_OFFSET(indexBuffer.offset),
+		1,
+		drawIndex);
 
+	backEnd.pc.c_drawCalls++;
 	backEnd.pc.c_vertexes += mNextVert;
 	backEnd.pc.c_indexes += mNumIndexes;
 	backEnd.pc.c_totalIndexes += mNumIndexes;
@@ -141,7 +147,7 @@ void CQuickSpriteSystem::Flush(void)
 		gpuAlloc_t fogTexCoordsBuffer = R_RingAllocCopy(mFogTextureCoords, mNextVert * sizeof(mFogTextureCoords[0]));
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
 
-		RB_BindDrawParams({
+		const uint32_t drawIndex2 = RB_CopyDrawParams({
 			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 			.texCoord0BufferOffset = RB_ShaderWordOffset(fogTexCoordsBuffer),
 			.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
@@ -149,10 +155,16 @@ void CQuickSpriteSystem::Flush(void)
 			.fog = mFogState,
 		});
 
-		glDrawElements(GL_TRIANGLES, mNumIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexBuffer.offset));
-		backEnd.pc.c_drawCalls++;
+		glDrawElementsInstancedBaseInstance(
+			GL_TRIANGLES,
+			mNumIndexes,
+			GL_INDEX_TYPE,
+			BUFFER_OFFSET(indexBuffer.offset),
+			1,
+			drawIndex2);
 
 		// Second pass from fog
+		backEnd.pc.c_drawCalls++;
 		backEnd.pc.c_totalIndexes += mNumIndexes;
 	}
 

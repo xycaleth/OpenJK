@@ -416,14 +416,20 @@ static void DrawSkySide( struct image_s *image, const int mins[2], const int max
     gpuAlloc_t cb = R_RingAllocCopy(color, sizeof(color));
 
     GL_Bind(image);
-    RB_BindDrawParams({
+    const uint32_t drawIndex = RB_CopyDrawParams({
         .positionsBufferOffset = RB_ShaderWordOffset(pb),
         .texCoord0BufferOffset = RB_ShaderWordOffset(tb),
         .colorBufferOffset = RB_ShaderWordOffset(cb),
         .colorBufferStride = 0,
     });
 
-    glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(ib.offset));
+    glDrawElementsInstancedBaseInstance(
+        GL_TRIANGLES,
+        numIndexes,
+        GL_INDEX_TYPE,
+        BUFFER_OFFSET(ib.offset),
+        1,
+        drawIndex);
     backEnd.pc.c_drawCalls++;
 }
 

@@ -1096,6 +1096,7 @@ void GL_SetDefaultState( void )
 	glBindVertexArray(gpu.globalVao);
 
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, gpu.ringBuffer);	// DrawParams records, indexed by base instance
 }
 
 // Prints every GL extension, space-separated. One Printf per name stays under

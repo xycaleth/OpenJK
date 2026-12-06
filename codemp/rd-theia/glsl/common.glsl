@@ -3,23 +3,31 @@
 
 #include "ring.glsl"
 
-layout(std430, binding = 0) readonly buffer DrawParams
+// drawParams_t in tr_local.h: 64 bytes, so the array stride matches sizeof(drawParams_t).
+struct DrawParams
 {
-	uint u_ViewParamsOffset;	// ViewParams in dwords[]
-	uint u_EntityParamsOffset;	// EntityParams in dwords[]
-	uint u_MultitextureEnv;
-	uint u_PositionOffset;
-	uint u_TexCoord0Offset;
-	uint u_TexCoord1Offset;
-	uint u_ColorOffset;
-	uint u_ColorStride;
+	uint viewParamsOffset;		// ViewParams in dwords[]
+	uint entityParamsOffset;	// EntityParams in dwords[]
+	uint multitextureEnv;
+	uint positionOffset;
+	uint texCoord0Offset;
+	uint texCoord1Offset;
+	uint colorOffset;
+	uint colorStride;
 
 	// GL fog (fogState_t in tr_local.h)
-	uint u_FogMode;
-	uint u_FogIndex;
-	uint u_FogColorOverride;
-	float u_FogStart;
-	float u_FogEnd;
+	uint fogMode;
+	uint fogIndex;
+	uint fogColorOverride;
+	float fogStart;
+	float fogEnd;
+
+	uint pad[3];
+};
+
+layout(std430, binding = 5) readonly buffer DrawParamsBuffer
+{
+	DrawParams drawParams[];
 };
 
 struct WorldFog
@@ -40,18 +48,18 @@ struct ViewParams
 	vec4 clipPlane;
 };
 
-ViewParams LoadViewParams()
+ViewParams LoadViewParams(uint offset)
 {
 	ViewParams view;
-	view.projection = LoadMat4(u_ViewParamsOffset);
-	view.clipPlane = LoadVec4(u_ViewParamsOffset + 16u, 0);
+	view.projection = LoadMat4(offset);
+	view.clipPlane = LoadVec4(offset + 16u, 0);
 	return view;
 }
 
 // EntityParams (gpuEntityParams_t in tr_local.h): mat4 modelView at word 0.
-mat4 LoadModelView()
+mat4 LoadModelView(uint offset)
 {
-	return LoadMat4(u_EntityParamsOffset);
+	return LoadMat4(offset);
 }
 
 // texEnv_t in tr_local.h

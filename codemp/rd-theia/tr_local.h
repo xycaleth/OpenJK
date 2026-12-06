@@ -1229,8 +1229,8 @@ struct gpuEntityParams_t
 
 struct drawParams_t
 {
-	uint32_t viewParamsOffset = 0;		// set by RB_BindDrawParams from backEnd
-	uint32_t entityParamsOffset = 0;	// set by RB_BindDrawParams from backEnd
+	uint32_t viewParamsOffset = 0;		// set by RB_CopyDrawParams from backEnd
+	uint32_t entityParamsOffset = 0;	// set by RB_CopyDrawParams from backEnd
 	uint32_t multitextureEnv = TEX_ENV_NONE;	// texEnv_t
 	uint32_t positionsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
@@ -1238,7 +1238,10 @@ struct drawParams_t
 	uint32_t colorBufferOffset = 0;
 	uint32_t colorBufferStride = 1;
 	fogState_t fog;			// GL fog for this draw; default is off
+	byte pad[12];
 };
+// DrawParams in common.glsl is read as an array over the ring, so its stride must match.
+static_assert(sizeof(drawParams_t) == 64, "drawParams_t must match the DrawParams array stride");
 
 struct draw2DParams_t
 {
@@ -1247,6 +1250,7 @@ struct draw2DParams_t
 	vec2_t tc0;
 	vec2_t tc1;
 	vec4_t color;
+	byte pad[16];
 };
 
 // A rect under glOrtho(left, right, bottom, top) as NDC corners: pos0 is (x, y), pos1 is (x + w, y + h).
@@ -1738,7 +1742,7 @@ void RB_AddQuadStampExt( vec3_t origin, vec3_t left, vec3_t up, byte *color, flo
 
 
 uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc);
-void RB_BindDrawParams(const drawParams_t &params);
+uint32_t RB_CopyDrawParams(const drawParams_t &params);
 // One textured, coloured rect with the rect2d program, texture on unit 0. Leaves no program bound.
 void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits);
 // Write the params to the ring; later draws reference them until the next call.

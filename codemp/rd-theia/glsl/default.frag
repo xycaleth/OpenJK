@@ -9,28 +9,29 @@ layout(location = 0) in vec2 in_TexCoord0;
 layout(location = 1) in vec2 in_TexCoord1;
 layout(location = 2) in vec4 in_Color;
 layout(location = 3) in float in_FogDepth;
+layout(location = 4) flat in uint in_DrawIndex;
 
 layout(location = 0) out vec4 out_Color;
 
-vec4 ApplyFog(vec4 color)
+vec4 ApplyFog(DrawParams draw, vec4 color)
 {
-	if (u_FogMode == FOG_NONE) {
+	if (draw.fogMode == FOG_NONE) {
 		return color;
 	}
 
 	float f;
-	if (u_FogMode == FOG_EXP2) {
-		float d = fogs[u_FogIndex].density * in_FogDepth;
+	if (draw.fogMode == FOG_EXP2) {
+		float d = fogs[draw.fogIndex].density * in_FogDepth;
 		f = exp(-d * d);
 	} else {
-		f = (u_FogEnd - in_FogDepth) / (u_FogEnd - u_FogStart);
+		f = (draw.fogEnd - in_FogDepth) / (draw.fogEnd - draw.fogStart);
 	}
 	f = clamp(f, 0.0, 1.0);
 
-	vec3 fogColor = fogs[u_FogIndex].color;
-	if (u_FogColorOverride == FOG_COLOR_OVERRIDE_BLACK) {
+	vec3 fogColor = fogs[draw.fogIndex].color;
+	if (draw.fogColorOverride == FOG_COLOR_OVERRIDE_BLACK) {
 		fogColor = vec3(0.0);
-	} else if (u_FogColorOverride == FOG_COLOR_OVERRIDE_WHITE) {
+	} else if (draw.fogColorOverride == FOG_COLOR_OVERRIDE_WHITE) {
 		fogColor = vec3(1.0);
 	}
 
@@ -39,8 +40,10 @@ vec4 ApplyFog(vec4 color)
 
 void main()
 {
+	const DrawParams draw = drawParams[in_DrawIndex];
+
 	vec4 color = vec4(0.0);
-	switch (u_MultitextureEnv) {
+	switch (draw.multitextureEnv) {
 		case TEX_ENV_NONE:
 			color = texture(u_texture0, in_TexCoord0);
 			break;
@@ -70,5 +73,5 @@ void main()
 	if (color.a < 0.75) { discard; }
 #endif
 
-	out_Color = ApplyFog(color);
+	out_Color = ApplyFog(draw, color);
 }
