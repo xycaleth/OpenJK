@@ -1095,8 +1095,11 @@ void GL_SetDefaultState( void )
 
 	glBindVertexArray(gpu.globalVao);
 
+	// raw ring buffer
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, gpu.ringBuffer);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, gpu.ringBuffer);	// per-draw records (DrawParams, Draw2DParams), indexed by base instance
+
+	// per-draw records, indexed by base instance
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, gpu.ringBuffer);	
 }
 
 // Prints every GL extension, space-separated. One Printf per name stays under

@@ -146,20 +146,27 @@ void R_RenderShadowEdges( void ) {
 		*indexes++ = o1 + tess.numVertexes;
 	}
 
+	// Mirrors StencilVolumeParams in stencil_volume.vert, read as an array over the ring,
+	// so the size is the array stride.
 	struct stencilVolumeParams_t
 	{
 		uint32_t viewOffset;
 		uint32_t entityOffset;
 		uint32_t positionsBufferOffset;
+		uint32_t pad;
 	};
+	static_assert(sizeof(stencilVolumeParams_t) == 16, "stencilVolumeParams_t must match the StencilVolumeParams array stride");
 
 	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.entityParamsOffset != RB_NO_PARAMS);
 
-	gpuAlloc_t drawParamsBuffer = R_RingAlloc(sizeof(stencilVolumeParams_t), gpu.ssboAlignment);
-	stencilVolumeParams_t *params = (stencilVolumeParams_t *)drawParamsBuffer.ptr;
-	params->viewOffset = backEnd.viewParamsOffset;
-	params->entityOffset = backEnd.entityParamsOffset;
-	params->positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer);
+	const stencilVolumeParams_t params = {
+		.viewOffset = backEnd.viewParamsOffset,
+		.entityOffset = backEnd.entityParamsOffset,
+		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
+	};
+	// one store: the ring is write-combined, see gpuAlloc_t
+	const gpuAlloc_t paramsBuffer = R_RingAllocCopy(&params, sizeof(params), sizeof(params));
+	const uint32_t drawIndex = paramsBuffer.offset / sizeof(params);
 
 	glColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
 
@@ -173,9 +180,13 @@ void R_RenderShadowEdges( void ) {
 	glStencilOpSeparate(GL_FRONT, GL_KEEP, GL_INCR_WRAP, GL_KEEP);
 	glStencilOpSeparate(GL_BACK, GL_KEEP, GL_DECR_WRAP, GL_KEEP);
 
-	glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, drawParamsBuffer.offset, sizeof(stencilVolumeParams_t));
-
-	glDrawElements(GL_TRIANGLES, numIndexes, GL_INDEX_TYPE, BUFFER_OFFSET(indexesBuffer.offset));
+	glDrawElementsInstancedBaseInstance(
+		GL_TRIANGLES,
+		numIndexes,
+		GL_INDEX_TYPE,
+		BUFFER_OFFSET(indexesBuffer.offset),
+		1,
+		drawIndex);
 	backEnd.pc.c_drawCalls++;
 
 	glDisable(GL_STENCIL_TEST);
