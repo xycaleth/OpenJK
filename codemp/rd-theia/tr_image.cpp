@@ -1392,7 +1392,8 @@ void R_SetGammaCorrectionLUT()
 			gammaCorrected[i] = Com_Clampi(0, 255, inf << shift);
 		}
 
-		byte *lutTable = (byte *)ri.Hunk_AllocateTempMemory(64 * 64 * 64 * 3);
+		gpuAlloc_t stagingAlloc = R_StagingBufferAlloc(64 * 64 * 64 * 4, 4);
+		byte *lutTable = (byte *)stagingAlloc.ptr;
 		byte *write = lutTable;
 		for ( int z = 0; z < 64; z++ )
 		{
@@ -1409,9 +1410,7 @@ void R_SetGammaCorrectionLUT()
 
 		glBindTexture(GL_TEXTURE_3D, tr.gammaCorrectLUTImage);
 		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-		glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, 64, 64, 64, GL_RGB, GL_UNSIGNED_BYTE, lutTable);
-
-		ri.Hunk_FreeTempMemory(lutTable);
+		glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, 64, 64, 64, GL_RGB, GL_UNSIGNED_BYTE, BUFFER_OFFSET(stagingAlloc.offset));
 	}
 }
 

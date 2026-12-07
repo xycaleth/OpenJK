@@ -1601,11 +1601,10 @@ const void	*RB_DrawBuffer( const void *data ) {
 
 static void RB_GammaCorrectRender()
 {
-	RB_SetGL2D();
+	R_BindFramebuffer(nullptr, glConfig.vidWidth, glConfig.vidHeight);
 
 	GL_SelectTexture(0);
-	glBindTexture(GL_TEXTURE_2D, tr.sceneImage);
-	glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight);
+	glBindTexture(GL_TEXTURE_2D, gpu.mainFbo.colorAttachments[0]);
 	glState.currenttextures[0] = 0;
 
 	GL_SelectTexture(1);
@@ -1636,16 +1635,16 @@ const void	*RB_SwapBuffers( const void *data ) {
 	{
 		RB_DebugGroup group( "gamma correction" );
 		RB_GammaCorrectRender();
+	} else {
+		glBlitNamedFramebuffer(
+			gpu.mainFbo.name, 0,
+			0, 0,
+			glConfig.vidWidth, glConfig.vidHeight,
+			0, 0,
+			glConfig.vidWidth, glConfig.vidHeight,
+			GL_COLOR_BUFFER_BIT,
+			GL_NEAREST);
 	}
-
-	glBlitNamedFramebuffer(
-		gpu.mainFbo.name, 0,
-		0, 0,
-		glConfig.vidWidth, glConfig.vidHeight,
-		0, 0,
-		glConfig.vidWidth, glConfig.vidHeight,
-		GL_COLOR_BUFFER_BIT,
-		GL_NEAREST);
 
 	cmd = (const swapBuffersCommand_t *)data;
 
