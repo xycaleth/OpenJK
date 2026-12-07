@@ -130,3 +130,92 @@ gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size, size_t alignm
 	Com_Memcpy(alloc.ptr, data, size);
 	return alloc;
 }
+
+static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, size_t numColorAttachments, GLuint depthStencilAttachment)
+{
+	GLuint name;
+	glCreateFramebuffers(1, &name);
+	glObjectLabel(GL_FRAMEBUFFER, name, -1, label);
+
+	if (depthStencilAttachment != 0) {
+		glNamedFramebufferTexture(name, GL_DEPTH_STENCIL_ATTACHMENT, depthStencilAttachment, 0);
+	}
+
+	if (numColorAttachments > 0) {
+		for (int i = 0; i < numColorAttachments; ++i) {
+			glNamedFramebufferTexture(name, GL_COLOR_ATTACHMENT0 + i, colorAttachments[i], 0);
+		}
+
+		const GLenum colorBuffers[] = {
+			GL_COLOR_ATTACHMENT0,
+			GL_COLOR_ATTACHMENT1,
+			GL_COLOR_ATTACHMENT2,
+			GL_COLOR_ATTACHMENT3,
+		};
+		glNamedFramebufferDrawBuffers(name, numColorAttachments, colorBuffers);
+	} else {
+		glNamedFramebufferDrawBuffers(name, 0, nullptr);
+	}
+
+	const GLenum status = glCheckNamedFramebufferStatus(name, GL_FRAMEBUFFER);
+	if (status != GL_FRAMEBUFFER_COMPLETE) {
+		const char *reason = nullptr;
+		switch (status) {
+			case GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT: reason = "GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT"; break;
+			case GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT: reason = "GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT"; break;
+			case GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER: reason = "GL_FRAMEBUFFER_INCOMPLETE_DRAW_BUFFER"; break;
+			case GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS: reason = "GL_FRAMEBUFFER_INCOMPLETE_LAYER_TARGETS"; break;
+			case GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE: reason = "GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE"; break;
+			case GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER: reason = "GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER"; break;
+		}
+		Com_Error(ERR_FATAL, "CreateFbo: failed to create: %s", reason);
+	}
+
+	gpuFbo_t fbo = {};
+	fbo.label = label;
+	fbo.name = name;
+	Com_Memcpy(fbo.colorAttachments, colorAttachments, sizeof(GLuint) * numColorAttachments);
+	fbo.numColorAttachments = numColorAttachments;
+	fbo.depthStencilAttachment = depthStencilAttachment;
+
+	return fbo;
+}
+
+static GLuint R_CreateRenderTarget(const char *name, int width, int height, int numMipLevels, GLenum format)
+{
+	GLuint texnum;
+	glCreateTextures(GL_TEXTURE_2D, 1, &texnum);
+	glObjectLabel(GL_TEXTURE, texnum, -1, name);
+
+	glTextureStorage2D(texnum, numMipLevels, format, width, height);
+	glTextureParameteri(texnum, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTextureParameteri(texnum, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+	return texnum;
+}
+
+void R_CreateFramebuffers()
+{
+	GLuint mainColor = R_CreateRenderTarget("color", glConfig.vidWidth, glConfig.vidHeight, 1, GL_RGBA8);
+	GLuint depthStencil = R_CreateRenderTarget("depth-stencil", glConfig.vidWidth, glConfig.vidHeight, 1, GL_DEPTH32F_STENCIL8);
+
+	gpu.mainFbo = CreateFbo("main", &mainColor, 1, depthStencil);
+}
+
+void R_DestroyFramebuffers()
+{
+	glDeleteTextures(1, &gpu.mainFbo.colorAttachments[0]);
+	glDeleteTextures(1, &gpu.mainFbo.depthStencilAttachment);
+	glDeleteFramebuffers(1, &gpu.mainFbo.name);
+}
+
+void R_BindFramebuffer(const gpuFbo_t *fbo, int viewportWidth, int viewportHeight)
+{
+	if (fbo != nullptr) {
+		glBindFramebuffer(GL_FRAMEBUFFER, fbo->name);
+	} else {
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	glViewport(0, 0, viewportWidth, viewportHeight);
+}

@@ -485,10 +485,13 @@ static void R_InitGPUResources()
 	R_CreateRingBuffer();
 	R_CreateStagingBuffer();
 	GLSL_InitPrograms();
+	R_CreateFramebuffers();
 }
 
 static void R_ShutdownGPUResources()
 {
+	R_DestroyFramebuffers();
+
 	GLSL_ShutdownPrograms();
 
 	for (GLsync sync : gpu.ringBufferSyncs)
@@ -505,6 +508,7 @@ static void R_ShutdownGPUResources()
 	glDeleteBuffers(1, &gpu.stagingBuffer);
 	glDeleteBuffers(1, &gpu.fogBuffer);
 	glDeleteVertexArrays(1, &gpu.globalVao);
+
 	gpu = {};
 }
 

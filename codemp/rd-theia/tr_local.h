@@ -1160,6 +1160,18 @@ struct gpuStagingFence_t
 	uint64_t	position;
 };
 
+struct gpuFbo_t
+{
+	GLuint name;
+
+	GLuint colorAttachments[4];
+	size_t numColorAttachments;
+
+	GLuint depthStencilAttachment;
+
+	const char *label;
+};
+
 struct gpuGlobals_t
 {
 	GLuint	globalVao;
@@ -1193,6 +1205,8 @@ struct gpuGlobals_t
 	uint64_t  stagingNumFencesIssued;
 	uint64_t  stagingNumFencesRetired;
 	gpuStagingFence_t	stagingBufferSyncs[MAX_STAGING_FENCES];
+
+	gpuFbo_t mainFbo;
 };
 
 // Debug groups show up as nested markers in RenderDoc and Nsight.
@@ -1289,6 +1303,10 @@ gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size, size_t alignm
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.
 void R_RingEndFrame();
+
+void R_CreateFramebuffers();
+void R_BindFramebuffer(const gpuFbo_t *fbo, int viewportWidth, int viewportHeight);
+void R_DestroyFramebuffers();
 
 // tr_glsl.cpp. Programs live in gpu.programs and share the GL context's lifetime.
 void GLSL_InitPrograms();

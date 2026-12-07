@@ -1547,7 +1547,7 @@ const void	*RB_DrawBuffer( const void *data ) {
 
 	cmd = (const drawBufferCommand_t *)data;
 
-	glDrawBuffer( cmd->buffer );
+	R_BindFramebuffer(&gpu.mainFbo, glConfig.vidWidth, glConfig.vidHeight);
 
 	// clear screen for debugging
 	if (tr.world && tr.world->globalFog != -1)
@@ -1637,6 +1637,15 @@ const void	*RB_SwapBuffers( const void *data ) {
 		RB_DebugGroup group( "gamma correction" );
 		RB_GammaCorrectRender();
 	}
+
+	glBlitNamedFramebuffer(
+		gpu.mainFbo.name, 0,
+		0, 0,
+		glConfig.vidWidth, glConfig.vidHeight,
+		0, 0,
+		glConfig.vidWidth, glConfig.vidHeight,
+		GL_COLOR_BUFFER_BIT,
+		GL_NEAREST);
 
 	cmd = (const swapBuffersCommand_t *)data;
 
