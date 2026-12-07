@@ -26,6 +26,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 #include "../rd-common/tr_common.h"
 
+#include <GL/glext.h>
 #include <map>
 
 static byte			 s_intensitytable[256];
@@ -644,30 +645,32 @@ static void Upload32( GLuint texnum,
 			const int numMips = 1 + floor(log2(Q_max(width, height)));
 			glTexStorage2D( GL_TEXTURE_2D, numMips, *pformat, width, height );
 
-			R_UploadTextureWithStaging((byte *)data, width, height);
-			
-			GL_BindComputeProgram(COMPUTE_PROGRAM_TEXCOPY_DOWNMIP);
-			glProgramUniform4fv(gpu.computePrograms[COMPUTE_PROGRAM_TEXCOPY_DOWNMIP], 0, 1, mipBlendColors[0]);
+			if (data != nullptr) {
+				R_UploadTextureWithStaging((byte *)data, width, height);
+				
+				GL_BindComputeProgram(COMPUTE_PROGRAM_TEXCOPY_DOWNMIP);
+				glProgramUniform4fv(gpu.computePrograms[COMPUTE_PROGRAM_TEXCOPY_DOWNMIP], 0, 1, mipBlendColors[0]);
 
-			int miplevel = 0;
-			while (width > 1 || height > 1)
-			{
-				glBindImageTexture(0, texnum, miplevel, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
-				glBindImageTexture(1, texnum, miplevel + 1, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
+				int miplevel = 0;
+				while (width > 1 || height > 1)
+				{
+					glBindImageTexture(0, texnum, miplevel, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA8);
+					glBindImageTexture(1, texnum, miplevel + 1, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
 
-				width = Q_max(1, width >> 1);
-				height = Q_max(1, height >> 1);
-				miplevel++;
+					width = Q_max(1, width >> 1);
+					height = Q_max(1, height >> 1);
+					miplevel++;
 
-				if (r_colorMipLevels->integer) {
-					glProgramUniform4fv(gpu.computePrograms[COMPUTE_PROGRAM_TEXCOPY_DOWNMIP], 0, 1, mipBlendColors[miplevel]);
+					if (r_colorMipLevels->integer) {
+						glProgramUniform4fv(gpu.computePrograms[COMPUTE_PROGRAM_TEXCOPY_DOWNMIP], 0, 1, mipBlendColors[miplevel]);
+					}
+
+					glDispatchCompute((width + 7) / 8, (height + 7) / 8, 1);
+					glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 				}
 
-				glDispatchCompute((width + 7) / 8, (height + 7) / 8, 1);
-				glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+				glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
 			}
-
-			glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
 		}
 	}
 
