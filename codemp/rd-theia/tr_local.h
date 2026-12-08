@@ -1206,7 +1206,7 @@ struct gpuGlobals_t
 	uint64_t  stagingNumFencesRetired;
 	gpuStagingFence_t	stagingBufferSyncs[MAX_STAGING_FENCES];
 
-	gpuFbo_t mainFbo;
+	gpuFbo_t sceneFbo;
 };
 
 // Debug groups show up as nested markers in RenderDoc and Nsight.

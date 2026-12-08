@@ -199,14 +199,14 @@ void R_CreateFramebuffers()
 	GLuint mainColor = R_CreateRenderTarget("color", glConfig.vidWidth, glConfig.vidHeight, 1, GL_RGBA8);
 	GLuint depthStencil = R_CreateRenderTarget("depth-stencil", glConfig.vidWidth, glConfig.vidHeight, 1, GL_DEPTH32F_STENCIL8);
 
-	gpu.mainFbo = CreateFbo("main", &mainColor, 1, depthStencil);
+	gpu.sceneFbo = CreateFbo("main", &mainColor, 1, depthStencil);
 }
 
 void R_DestroyFramebuffers()
 {
-	glDeleteTextures(1, &gpu.mainFbo.colorAttachments[0]);
-	glDeleteTextures(1, &gpu.mainFbo.depthStencilAttachment);
-	glDeleteFramebuffers(1, &gpu.mainFbo.name);
+	glDeleteTextures(1, &gpu.sceneFbo.colorAttachments[0]);
+	glDeleteTextures(1, &gpu.sceneFbo.depthStencilAttachment);
+	glDeleteFramebuffers(1, &gpu.sceneFbo.name);
 }
 
 void R_BindFramebuffer(const gpuFbo_t *fbo, int viewportWidth, int viewportHeight)

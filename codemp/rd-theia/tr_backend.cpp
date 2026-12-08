@@ -1547,7 +1547,7 @@ const void	*RB_DrawBuffer( const void *data ) {
 
 	cmd = (const drawBufferCommand_t *)data;
 
-	R_BindFramebuffer(&gpu.mainFbo, glConfig.vidWidth, glConfig.vidHeight);
+	R_BindFramebuffer(&gpu.sceneFbo, glConfig.vidWidth, glConfig.vidHeight);
 
 	// clear screen for debugging
 	if (tr.world && tr.world->globalFog != -1)
@@ -1604,7 +1604,7 @@ static void RB_GammaCorrectRender()
 	R_BindFramebuffer(nullptr, glConfig.vidWidth, glConfig.vidHeight);
 
 	GL_SelectTexture(0);
-	glBindTexture(GL_TEXTURE_2D, gpu.mainFbo.colorAttachments[0]);
+	glBindTexture(GL_TEXTURE_2D, gpu.sceneFbo.colorAttachments[0]);
 	glState.currenttextures[0] = 0;
 
 	GL_SelectTexture(1);
@@ -1637,7 +1637,7 @@ const void	*RB_SwapBuffers( const void *data ) {
 		RB_GammaCorrectRender();
 	} else {
 		glBlitNamedFramebuffer(
-			gpu.mainFbo.name, 0,
+			gpu.sceneFbo.name, 0,
 			0, 0,
 			glConfig.vidWidth, glConfig.vidHeight,
 			0, 0,
