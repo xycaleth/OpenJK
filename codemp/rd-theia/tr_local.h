@@ -1112,6 +1112,7 @@ enum glslProgram_t
 	PROGRAM_DEFAULT_ATEST_GE192,
 
 	PROGRAM_RECT2D,
+	PROGRAM_FULLSCREEN_TEXTURED_RECT,
 
 	PROGRAM_DYNAMIC_GLOW_BLUR,
 	PROGRAM_DYNAMIC_GLOW_RESOLVE,
@@ -1168,6 +1169,7 @@ struct gpuFbo_t
 	size_t numColorAttachments;
 
 	GLuint depthStencilAttachment;
+	GLuint depthAttachment;
 
 	const char *label;
 };
@@ -1207,6 +1209,8 @@ struct gpuGlobals_t
 	gpuStagingFence_t	stagingBufferSyncs[MAX_STAGING_FENCES];
 
 	gpuFbo_t sceneFbo;
+	gpuFbo_t glowFbo;
+	gpuFbo_t glowBlurFbo[2];
 };
 
 // Debug groups show up as nested markers in RenderDoc and Nsight.

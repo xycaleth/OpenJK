@@ -22,6 +22,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 #include "qcommon/q_shared.h"
 #include "tr_local.h"
+#include <GL/gl.h>
 
 gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
 {
@@ -131,7 +132,7 @@ gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size, size_t alignm
 	return alloc;
 }
 
-static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, size_t numColorAttachments, GLuint depthStencilAttachment)
+static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, size_t numColorAttachments, GLuint depthStencilAttachment, GLuint depthAttachment)
 {
 	GLuint name;
 	glCreateFramebuffers(1, &name);
@@ -139,6 +140,10 @@ static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, siz
 
 	if (depthStencilAttachment != 0) {
 		glNamedFramebufferTexture(name, GL_DEPTH_STENCIL_ATTACHMENT, depthStencilAttachment, 0);
+	}
+
+	if (depthAttachment != 0) {
+		glNamedFramebufferTexture(name, GL_DEPTH_ATTACHMENT, depthAttachment, 0);
 	}
 
 	if (numColorAttachments > 0) {
@@ -168,7 +173,7 @@ static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, siz
 			case GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE: reason = "GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE"; break;
 			case GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER: reason = "GL_FRAMEBUFFER_INCOMPLETE_READ_BUFFER"; break;
 		}
-		Com_Error(ERR_FATAL, "CreateFbo: failed to create: %s", reason);
+		Com_Error(ERR_FATAL, "CreateFbo: failed to create '%s': %s", label, reason);
 	}
 
 	gpuFbo_t fbo = {};
@@ -177,6 +182,7 @@ static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, siz
 	Com_Memcpy(fbo.colorAttachments, colorAttachments, sizeof(GLuint) * numColorAttachments);
 	fbo.numColorAttachments = numColorAttachments;
 	fbo.depthStencilAttachment = depthStencilAttachment;
+	fbo.depthAttachment = depthAttachment;
 
 	return fbo;
 }
@@ -190,16 +196,34 @@ static GLuint R_CreateRenderTarget(const char *name, int width, int height, int 
 	glTextureStorage2D(texnum, numMipLevels, format, width, height);
 	glTextureParameteri(texnum, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTextureParameteri(texnum, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTextureParameteri(texnum, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTextureParameteri(texnum, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	return texnum;
 }
 
 void R_CreateFramebuffers()
 {
-	GLuint mainColor = R_CreateRenderTarget("color", glConfig.vidWidth, glConfig.vidHeight, 1, GL_RGBA8);
-	GLuint depthStencil = R_CreateRenderTarget("depth-stencil", glConfig.vidWidth, glConfig.vidHeight, 1, GL_DEPTH32F_STENCIL8);
+	//
+	// Scene FBO
+	//
+	GLuint mainColor = R_CreateRenderTarget("scene color", glConfig.vidWidth, glConfig.vidHeight, 1, GL_RGBA8);
+	GLuint depthStencil = R_CreateRenderTarget("scene depth-stencil", glConfig.vidWidth, glConfig.vidHeight, 1, GL_DEPTH32F_STENCIL8);
 
-	gpu.sceneFbo = CreateFbo("main", &mainColor, 1, depthStencil);
+	gpu.sceneFbo = CreateFbo("main", &mainColor, 1, depthStencil, 0);
+
+	//
+	// Dynamic glow FBOs
+	//
+	GLuint glowColor = R_CreateRenderTarget("glow color", glConfig.vidWidth, glConfig.vidHeight, 1, GL_RGBA8);
+
+	gpu.glowFbo = CreateFbo("glow", &glowColor, 1, depthStencil, 0);
+
+	GLuint blurColor1 = R_CreateRenderTarget("glow blur color 1", r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer, 1, GL_RGBA8);
+	GLuint blurColor2 = R_CreateRenderTarget("glow blur color 2", r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer, 1, GL_RGBA8);
+
+	gpu.glowBlurFbo[0] = CreateFbo("glow blur 1", &blurColor1, 1, 0, 0);
+	gpu.glowBlurFbo[1] = CreateFbo("glow blur 2", &blurColor2, 1, 0, 0);
 }
 
 void R_DestroyFramebuffers()
@@ -207,6 +231,15 @@ void R_DestroyFramebuffers()
 	glDeleteTextures(1, &gpu.sceneFbo.colorAttachments[0]);
 	glDeleteTextures(1, &gpu.sceneFbo.depthStencilAttachment);
 	glDeleteFramebuffers(1, &gpu.sceneFbo.name);
+
+	glDeleteTextures(1, &gpu.glowFbo.colorAttachments[0]);
+	//glDeleteTextures(1, &gpu.glowFbo.depthStencilAttachment);
+	glDeleteFramebuffers(1, &gpu.glowFbo.name);
+
+	for (int i = 0; i < 2; ++i) {
+		glDeleteTextures(1, &gpu.glowBlurFbo[i].colorAttachments[0]);
+		glDeleteFramebuffers(1, &gpu.glowBlurFbo[i].name);
+	}
 }
 
 void R_BindFramebuffer(const gpuFbo_t *fbo, int viewportWidth, int viewportHeight)

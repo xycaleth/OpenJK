@@ -32,8 +32,8 @@ extern qboolean tr_distortionPrePost; //tr_shadows.cpp
 extern qboolean tr_distortionNegate; //tr_shadows.cpp
 extern void RB_CaptureScreenImage(void); //tr_shadows.cpp
 extern void RB_DistortionFill(void); //tr_shadows.cpp
-static void RB_DrawGlowOverlay();
-static void RB_BlurGlowTexture();
+static void RB_DrawGlowOverlay(const gpuFbo_t *blurredFbo);
+static const gpuFbo_t *RB_BlurGlowTexture();
 
 // Whether we are currently rendering only glowing objects or not.
 bool g_bRenderGlowingObjects = false;
@@ -1485,14 +1485,11 @@ const void	*RB_DrawSurfs( const void *data ) {
 	*/
 
 	// Render dynamic glowing/flaring objects.
-	if ( !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) && r_DynamicGlow->integer )
+	if ( !(backEnd.refdef.rdflags & RDF_NOWORLDMODEL) && r_DynamicGlow->integer && r_DynamicGlowPasses->integer > 0 )
 	{
 		RB_DebugGroup group( "dynamic glow" );
 
-		// Copy the normal scene to texture.
-		glBindTexture( GL_TEXTURE_2D, tr.sceneImage );
-		glCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-		glState.currenttextures[glState.currenttmu] = 0;
+		R_BindFramebuffer(&gpu.glowFbo, glConfig.vidWidth, glConfig.vidHeight);
 
 		// Just clear colors, but leave the depth buffer intact so we can 'share' it.
 		glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
@@ -1503,10 +1500,6 @@ const void	*RB_DrawSurfs( const void *data ) {
 		RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
 		g_bRenderGlowingObjects = false;
 
-		// Copy the glow scene to texture.
-		glBindTexture( GL_TEXTURE_2D, tr.screenGlow );
-		glCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, glConfig.vidWidth, glConfig.vidHeight );
-
 		// Resize the viewport to the blur texture size.
 		const int oldViewWidth = backEnd.viewParms.viewportWidth;
 		const int oldViewHeight = backEnd.viewParms.viewportHeight;
@@ -1515,17 +1508,15 @@ const void	*RB_DrawSurfs( const void *data ) {
 		SetViewportAndScissor();
 
 		// Blur the scene.
-		RB_BlurGlowTexture();
-
-		// Copy the finished glow scene back to texture.
-		glBindTexture( GL_TEXTURE_2D, tr.blurImage );
-		glCopyTexSubImage2D( GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
+		const gpuFbo_t *lastFbo = RB_BlurGlowTexture();
 
 		// Set the viewport back to normal.
 		backEnd.viewParms.viewportWidth = oldViewWidth;
 		backEnd.viewParms.viewportHeight = oldViewHeight;
+
+		R_BindFramebuffer(&gpu.sceneFbo, glConfig.vidWidth, glConfig.vidHeight);
 		SetViewportAndScissor();
-		RB_DrawGlowOverlay();
+		RB_DrawGlowOverlay(lastFbo);
 
 		// Reset the currently bound texture after we bound textures directly
 		glState.currenttextures[0] = 0;
@@ -1763,12 +1754,8 @@ void RB_ExecuteRenderCommands( const void *data ) {
 
 }
 
-static inline void RB_BlurGlowTexture()
+static inline const gpuFbo_t *RB_BlurGlowTexture()
 {
-	if (r_DynamicGlowPasses->integer == 0) {
-		return;
-	}
-
     glDisable(GL_CLIP_DISTANCE0);
 
     //
@@ -1785,9 +1772,9 @@ static inline void RB_BlurGlowTexture()
     GL_BindPipeline(PROGRAM_DYNAMIC_GLOW_BLUR, GLS_DEPTHTEST_DISABLE);
 
 	//
-	// First pass, from screenGlow -> main fbo -> blurImage
+	// First pass, from glowFbo -> glowBlurFbo
 	//
-    glBindTextureUnit(0, tr.screenGlow);
+	R_BindFramebuffer(&gpu.glowBlurFbo[0], r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer);
 
     const blurParams_t params0 = {
         .texelBaseOffset = {0.1f / glConfig.vidWidth, 0.1f / glConfig.vidHeight},
@@ -1799,6 +1786,7 @@ static inline void RB_BlurGlowTexture()
     glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, glowParams0.offset,
                       sizeof(params0));
 
+    glBindTextureUnit(0, gpu.glowFbo.colorAttachments[0]);
     glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, 0);
     backEnd.pc.c_drawCalls++;
 
@@ -1816,36 +1804,42 @@ static inline void RB_BlurGlowTexture()
     glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, glowParams1.offset,
                       sizeof(params1));
 
-	glBindTextureUnit(0, tr.blurImage);
-
     //
     // Draw the blur passes (each pass blurs it more, increasing the blur radius ).
     //
+	const gpuFbo_t *lastFbo = &gpu.glowBlurFbo[0];
+	const gpuFbo_t *fbo = &gpu.glowBlurFbo[1];
     for (int iNumBlurPasses = 1; iNumBlurPasses < r_DynamicGlowPasses->integer; iNumBlurPasses++) {
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, backEnd.viewParms.viewportWidth,
-                             backEnd.viewParms.viewportHeight);
+		R_BindFramebuffer(fbo, r_DynamicGlowWidth->integer, r_DynamicGlowHeight->integer);
 
+		glBindTextureUnit(0, lastFbo->colorAttachments[0]);
         glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 3, 1, iNumBlurPasses);
         backEnd.pc.c_drawCalls++;
+
+		std::swap(lastFbo, fbo);
     }
+
+	return lastFbo;
 }
 
 // Draw the glow blur over the screen additively.
-static inline void RB_DrawGlowOverlay()
+static inline void RB_DrawGlowOverlay(const gpuFbo_t *blurredFbo)
 {
     glDisable(GL_CLIP_DISTANCE0);
     GL_Cull(CT_TWO_SIDED);
 
-    GL_BindPipeline(PROGRAM_DYNAMIC_GLOW_RESOLVE, GLS_DEPTHTEST_DISABLE);
+	uint32_t stateBits = GLS_DEPTHTEST_DISABLE;
+	if (r_DynamicGlow->integer == 1) {
+		if (r_DynamicGlowSoft->integer) {
+			stateBits |= GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE_MINUS_SRC_COLOR;
+		} else {
+			stateBits |= GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE;
+		}
+	}
 
-    const uint32_t params[] = {r_DynamicGlowSoft->integer > 0 ? 1u : 0u,
-                               r_DynamicGlow->integer == 2 ? 1u : 0u};
-    gpuAlloc_t glowBuffer = R_RingAllocCopy(params, sizeof(params), gpu.ssboAlignment);
-    glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, gpu.ringBuffer, glowBuffer.offset,
-                      sizeof(params));
-
-    glBindTextureUnit(0, tr.sceneImage);
-    glBindTextureUnit(1, tr.blurImage);
+    GL_BindPipeline(PROGRAM_FULLSCREEN_TEXTURED_RECT, stateBits);
+	glBindTextureUnit(0, blurredFbo->colorAttachments[0]);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+
     backEnd.pc.c_drawCalls++;
 }
