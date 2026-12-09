@@ -30,8 +30,8 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // glad must be the only GL header: it errors out if <GL/gl.h> was included first.
 #include <glad/gl.h>
 
-#define GL_INDEX_TYPE		GL_UNSIGNED_INT
-typedef unsigned int glIndex_t;
+#define GL_INDEX_TYPE		GL_UNSIGNED_SHORT
+typedef uint16_t glIndex_t;
 
 #define LL(x) x=LittleLong(x)
 
