@@ -448,16 +448,10 @@ void RB_ProjectionShadowDeform( void ) {
 //update tr.screenImage
 void RB_CaptureScreenImage(void)
 {
-	int radX = 2048;
-	int radY = 2048;
-	int x = glConfig.vidWidth/2;
-	int y = glConfig.vidHeight/2;
-	int cX, cY;
-
 	GL_Bind( tr.screenImage );
 
-	radX = Q_min(glConfig.maxTextureSize, radX);
-	radY = Q_min(glConfig.maxTextureSize, radY);
+	int radX = Q_min(glConfig.maxTextureSize, 2048);
+	int radY = Q_min(glConfig.maxTextureSize, 2048);
 
 	while (glConfig.vidWidth < radX)
 	{
@@ -468,11 +462,8 @@ void RB_CaptureScreenImage(void)
 		radY /= 2;
 	}
 
-	cX = x-(radX/2);
-	cY = y-(radY/2);
-
-	cX = Com_Clampi(0, glConfig.vidWidth - radX, cX);
-	cY = Com_Clampi(0, glConfig.vidHeight - radY, cY);
+	const int cX = (glConfig.vidWidth - radX) / 2;
+	const int cY = (glConfig.vidHeight - radY) / 2;
 
 	glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16, cX, cY, radX, radY, 0);
 }
