@@ -1208,6 +1208,9 @@ struct gpuGlobals_t
 	uint64_t  stagingNumFencesRetired;
 	gpuStagingFence_t	stagingBufferSyncs[MAX_STAGING_FENCES];
 
+	GLuint	staticBuffer;			// load-time data, GPU-only: fill with glCopyNamedBufferSubData from stagingBuffer
+	size_t	staticBufferSize;		// bytes
+
 	gpuFbo_t sceneFbo;
 	gpuFbo_t glowFbo;
 	gpuFbo_t glowBlurFbo[2];
@@ -1351,6 +1354,7 @@ extern cvar_t	*r_znear;				// near Z clip plane
 
 extern cvar_t	*r_ringBufferMbPerFrame;	// MB of streamed vertex/index data per frame
 extern cvar_t	*r_stagingBufferMbSize;		// MB of the staging buffer
+extern cvar_t	*r_staticBufferMbSize;		// MB of the GPU-only static buffer
 extern cvar_t	*r_debugContext;			// 1: debug context + message log, 2: also break on errors
 extern cvar_t	*r_glslPath;				// directory to load GLSL from; empty = embedded sources
 

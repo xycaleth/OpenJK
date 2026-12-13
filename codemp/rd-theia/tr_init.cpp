@@ -49,6 +49,7 @@ cvar_t	*r_znear;
 
 cvar_t	*r_ringBufferMbPerFrame;
 cvar_t	*r_stagingBufferMbSize;
+cvar_t	*r_staticBufferMbSize;
 cvar_t	*r_debugContext;
 cvar_t	*r_glslPath;
 
@@ -376,6 +377,30 @@ static void R_CreateStagingBuffer()
 	glBindBuffer(GL_PIXEL_UNPACK_BUFFER, gpu.stagingBuffer);
 }
 
+static void R_CreateStaticBuffer()
+{
+	gpu.staticBufferSize = (size_t)r_staticBufferMbSize->integer * 1024 * 1024;
+	if (gpu.staticBufferSize > gpu.maxSsboBlockSize)
+	{
+		Com_Error(ERR_FATAL, "r_staticBufferMbSize %d needs %zu bytes, but GL_MAX_SHADER_STORAGE_BLOCK_SIZE is %zu\n",
+			r_staticBufferMbSize->integer, gpu.staticBufferSize, gpu.maxSsboBlockSize);
+	}
+
+	// No storage flags: the CPU can't map it or write it with glNamedBufferSubData, only GPU copies and shaders can.
+	glCreateBuffers(1, &gpu.staticBuffer);
+	glNamedBufferStorage(gpu.staticBuffer, gpu.staticBufferSize, NULL, 0);
+
+	// There's no mapping to check, so ask for the size: it stays 0 if the allocation failed.
+	GLint64 allocatedSize = 0;
+	glGetNamedBufferParameteri64v(gpu.staticBuffer, GL_BUFFER_SIZE, &allocatedSize);
+	if ((size_t)allocatedSize != gpu.staticBufferSize)
+	{
+		Com_Error(ERR_FATAL, "Failed to allocate %zu byte static buffer (lower r_staticBufferMbSize)\n", gpu.staticBufferSize);
+	}
+
+	glObjectLabel(GL_BUFFER, gpu.staticBuffer, -1, "static buffer");
+}
+
 static const char *R_GLDebugSourceName(GLenum source)
 {
 	switch (source)
@@ -484,6 +509,7 @@ static void R_InitGPUResources()
 	glObjectLabel(GL_VERTEX_ARRAY, gpu.globalVao, -1, "global vao");
 	R_CreateRingBuffer();
 	R_CreateStagingBuffer();
+	R_CreateStaticBuffer();
 	GLSL_InitPrograms();
 	R_CreateFramebuffers();
 }
@@ -506,6 +532,7 @@ static void R_ShutdownGPUResources()
 
 	glDeleteBuffers(1, &gpu.ringBuffer);
 	glDeleteBuffers(1, &gpu.stagingBuffer);
+	glDeleteBuffers(1, &gpu.staticBuffer);
 	glDeleteBuffers(1, &gpu.fogBuffer);
 	glDeleteVertexArrays(1, &gpu.globalVao);
 
@@ -1256,6 +1283,8 @@ void R_Register( void )
 	ri.Cvar_CheckRange( r_ringBufferMbPerFrame, 1, 1024, qtrue );
 	r_stagingBufferMbSize			= ri.Cvar_Get( "r_stagingBufferMbSize",			"32",							CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of the staging buffer for uploads" );
 	ri.Cvar_CheckRange( r_stagingBufferMbSize, 1, 1024, qtrue );
+	r_staticBufferMbSize			= ri.Cvar_Get( "r_staticBufferMbSize",			"512",							CVAR_ARCHIVE_ND|CVAR_LATCH, "Megabytes of the GPU-only buffer for static data" );
+	ri.Cvar_CheckRange( r_staticBufferMbSize, 1, 2047, qtrue );	// NVIDIA's SSBO limit is 2 GB - 1
 	r_debugContext					= ri.Cvar_Get( "r_debugContext",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "1: GL debug context, log driver errors and warnings. 2: also break into the debugger on errors" );
 	ri.Cvar_CheckRange( r_debugContext, 0, 2, qtrue );
 #if defined(_DEBUG) && defined(THEIA_GLSL_SOURCE_DIR)
