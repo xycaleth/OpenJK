@@ -1574,7 +1574,6 @@ static fogState_t RB_IterateStagesGeneric(
 		}
 		ComputeTexCoords( pStage );
 
-
 		//
 		// do multitexture
 		//
@@ -1640,6 +1639,8 @@ static fogState_t RB_IterateStagesGeneric(
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colors),
 				.fog = fogState,
+				.rgbGen = (uint32_t)(input->fading ? CGEN_BAD : (forceRGBGen ? forceRGBGen : pStage->rgbGen)),
+				.alphaGen = (uint32_t)(input->fading ? AGEN_SKIP : pStage->alphaGen),
 			});
 
 			//

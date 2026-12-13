@@ -1263,7 +1263,8 @@ struct drawParams_t
 	uint32_t colorBufferStride = 1;
 	fogState_t fog;			// GL fog for this draw; default is off
 	uint32_t shaderIndex = UINT32_MAX;
-	byte pad[8];
+	uint32_t rgbGen = CGEN_BAD;
+	uint32_t alphaGen = AGEN_SKIP;
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
 static_assert(sizeof(drawParams_t) == 64, "drawParams_t must match the DrawParams array stride");

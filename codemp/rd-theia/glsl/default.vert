@@ -12,6 +12,52 @@ layout(location = 4) flat out uint out_DrawIndex;
 // passes can use different variants (D19). GLS_DEPTHFUNC_EQUAL passes need the same depth.
 invariant gl_Position;
 
+vec4 CalcColor(DrawParams draw, uint vertexID)
+{
+	vec4 inputColor = UnpackColor(dwords[draw.colorOffset + vertexID * draw.colorStride]);
+	vec4 color = inputColor;
+	switch (draw.rgbGen) {
+	case CGEN_IDENTITY:
+		color.rgb = vec3(1.0);
+		break;
+	case CGEN_IDENTITY_LIGHTING:
+	case CGEN_ENTITY:
+	case CGEN_ONE_MINUS_ENTITY:
+	case CGEN_EXACT_VERTEX:
+	case CGEN_VERTEX:
+	case CGEN_ONE_MINUS_VERTEX:
+	case CGEN_WAVEFORM:
+	case CGEN_LIGHTING_DIFFUSE:
+	case CGEN_LIGHTING_DIFFUSE_ENTITY:
+	case CGEN_FOG:
+	case CGEN_CONST:
+	case CGEN_LIGHTMAPSTYLE:
+	default:
+		break;
+	}
+
+	switch (draw.alphaGen) {
+	case AGEN_IDENTITY:
+		color.a = 1.0;
+		break;
+	case AGEN_SKIP:
+	case AGEN_ENTITY:
+	case AGEN_ONE_MINUS_ENTITY:
+	case AGEN_VERTEX:
+	case AGEN_ONE_MINUS_VERTEX:
+	case AGEN_LIGHTING_SPECULAR:
+	case AGEN_WAVEFORM:
+	case AGEN_PORTAL:
+	case AGEN_BLEND:
+	case AGEN_CONST:
+	case AGEN_DOT:
+	case AGEN_ONE_MINUS_DOT:
+		break;
+	}
+
+	return color;
+}
+
 void main()
 {
 	const uint drawIndex = uint(gl_BaseInstance);
@@ -27,7 +73,7 @@ void main()
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
 	out_FogDepth = abs(eyePos.z);
-	out_Color = UnpackColor(dwords[draw.colorOffset + v * draw.colorStride]);
+	out_Color = CalcColor(draw, v);
 	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
 	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
 	out_DrawIndex = drawIndex;

@@ -23,8 +23,8 @@ struct DrawParams
 	float fogEnd;
 
 	uint shaderIndex;
-
-	uint pad[2];
+	uint rgbGen;
+	uint alphaGen;
 };
 
 layout(std430, binding = 5) readonly buffer DrawParamsBuffer
@@ -95,3 +95,31 @@ mat4 LoadModelView(uint offset)
 #define GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA		0x00000060
 #define GLS_DSTBLEND_DST_ALPHA					0x00000070
 #define GLS_DSTBLEND_ONE_MINUS_DST_ALPHA		0x00000080
+ 
+#define CGEN_IDENTITY_LIGHTING			1
+#define CGEN_IDENTITY					2
+#define CGEN_ENTITY						3
+#define CGEN_ONE_MINUS_ENTITY			4
+#define CGEN_EXACT_VERTEX				5
+#define CGEN_VERTEX						6
+#define CGEN_ONE_MINUS_VERTEX			7
+#define CGEN_WAVEFORM					8
+#define CGEN_LIGHTING_DIFFUSE			9
+#define CGEN_LIGHTING_DIFFUSE_ENTITY	10
+#define CGEN_FOG						11
+#define CGEN_CONST						12
+#define CGEN_LIGHTMAPSTYLE				13
+ 
+#define AGEN_IDENTITY					0
+#define AGEN_SKIP						1
+#define AGEN_ENTITY						2
+#define AGEN_ONE_MINUS_ENTITY			3
+#define AGEN_VERTEX						4
+#define AGEN_ONE_MINUS_VERTEX			5
+#define AGEN_LIGHTING_SPECULAR			6
+#define AGEN_WAVEFORM					7
+#define AGEN_PORTAL						8
+#define AGEN_BLEND						9
+#define AGEN_CONST						10
+#define AGEN_DOT						11
+#define AGEN_ONE_MINUS_DOT				12
