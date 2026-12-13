@@ -68,7 +68,9 @@ void R_RingEndFrame()
 	}
 }
 
-gpuAlloc_t R_StagingBufferAlloc(size_t size, size_t alignment)
+static const uint64_t STAGING_ALIGNMENT = 4;
+
+gpuAlloc_t R_StagingBufferAlloc(size_t size)
 {
 	// The term "position" refers to an always increasing number starting from 0,
 	// and can be thought of as a virtual offset if the staging buffer wrapped
@@ -86,8 +88,7 @@ gpuAlloc_t R_StagingBufferAlloc(size_t size, size_t alignment)
 		Com_Error(ERR_FATAL, "R_StagingBufferAlloc: requested size %zu exceeds staging buffer size %zu\n", size, gpu.stagingBufferSize);
 	}
 
-	const uint64_t align64 = (uint64_t)alignment;
-	uint64_t alignedPos = (gpu.stagingBufferHeadPos + align64 - 1) & ~(align64 - 1);
+	uint64_t alignedPos = (gpu.stagingBufferHeadPos + STAGING_ALIGNMENT - 1) & ~(STAGING_ALIGNMENT - 1);
 	if (((alignedPos % bufferSize) + size) > bufferSize) {
 
 		alignedPos += bufferSize - alignedPos % bufferSize;
@@ -125,11 +126,33 @@ gpuAlloc_t R_StagingBufferAlloc(size_t size, size_t alignment)
 	};
 }
 
-gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size, size_t alignment)
+gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size)
 {
-	gpuAlloc_t alloc = R_StagingBufferAlloc(size, alignment);
+	gpuAlloc_t alloc = R_StagingBufferAlloc(size);
 	Com_Memcpy(alloc.ptr, data, size);
 	return alloc;
+}
+
+size_t R_StaticBufferAlloc(size_t size, size_t alignAsPowerOfTwo)
+{
+	assert(alignAsPowerOfTwo != 0 && (alignAsPowerOfTwo & (alignAsPowerOfTwo - 1)) == 0);
+
+	const size_t offset = (gpu.staticBufferHead + alignAsPowerOfTwo - 1) & ~(alignAsPowerOfTwo - 1);
+	if (offset + size > gpu.staticBufferSize)
+	{
+		Com_Error(ERR_FATAL, "Static buffer overflow: %zu + %zu > %zu bytes (raise r_staticBufferMbSize)\n",
+			offset, size, gpu.staticBufferSize);
+	}
+	gpu.staticBufferHead = offset + size;
+
+	return offset;
+}
+
+size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignAsPowerOfTwo)
+{
+	const size_t offset = R_StaticBufferAlloc(size, alignAsPowerOfTwo);
+	glCopyNamedBufferSubData(gpu.stagingBuffer, gpu.staticBuffer, stagingOffset, offset, size);
+	return offset;
 }
 
 static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, size_t numColorAttachments, GLuint depthStencilAttachment, GLuint depthAttachment)

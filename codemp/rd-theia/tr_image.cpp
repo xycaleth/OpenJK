@@ -509,7 +509,7 @@ void R_UploadTextureWithStaging(const byte *data, int width, int height)
         rowsToCopy = Q_min(rowsToCopy, height - yoffset);
 
         gpuAlloc_t stagingAlloc =
-            R_StagingBufferAllocCopy(data + strideSize * yoffset, strideSize * rowsToCopy, 4);
+            R_StagingBufferAllocCopy(data + strideSize * yoffset, strideSize * rowsToCopy);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, yoffset, width, rowsToCopy, GL_RGBA, GL_UNSIGNED_BYTE,
                         BUFFER_OFFSET(stagingAlloc.offset));
     }
@@ -1392,7 +1392,7 @@ void R_SetGammaCorrectionLUT()
 			gammaCorrected[i] = Com_Clampi(0, 255, inf << shift);
 		}
 
-		gpuAlloc_t stagingAlloc = R_StagingBufferAlloc(64 * 64 * 64 * 4, 4);
+		gpuAlloc_t stagingAlloc = R_StagingBufferAlloc(64 * 64 * 64 * 4);
 		byte *lutTable = (byte *)stagingAlloc.ptr;
 		byte *write = lutTable;
 		for ( int z = 0; z < 64; z++ )

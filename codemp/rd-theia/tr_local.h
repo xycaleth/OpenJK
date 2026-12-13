@@ -515,6 +515,8 @@ typedef struct shader_s {
 
 	// True if this shader has a stage with glow in it (just an optimization).
 	bool hasGlow;
+	size_t gpuShaderIndex;
+	int numTexCoordSets;
 
 	struct shader_s *remappedShader;                  // current shader this one is remapped too
 	struct	shader_s	*next;
@@ -1210,6 +1212,7 @@ struct gpuGlobals_t
 
 	GLuint	staticBuffer;			// load-time data, GPU-only: fill with glCopyNamedBufferSubData from stagingBuffer
 	size_t	staticBufferSize;		// bytes
+	size_t	staticBufferHead;
 
 	gpuFbo_t sceneFbo;
 	gpuFbo_t glowFbo;
@@ -1259,7 +1262,8 @@ struct drawParams_t
 	uint32_t colorBufferOffset = 0;
 	uint32_t colorBufferStride = 1;
 	fogState_t fog;			// GL fog for this draw; default is off
-	byte pad[12];
+	uint32_t shaderIndex = UINT32_MAX;
+	byte pad[8];
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
 static_assert(sizeof(drawParams_t) == 64, "drawParams_t must match the DrawParams array stride");
@@ -1302,10 +1306,14 @@ gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
 gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo = 16);
 
 // Allocate size bytes from the staging buffer, the source for texture and buffer uploads.
-gpuAlloc_t R_StagingBufferAlloc(size_t size, size_t alignment);
+gpuAlloc_t R_StagingBufferAlloc(size_t size);
 
 // Allocate from the staging buffer and copy data into it.
-gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size, size_t alignment);
+gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size);
+
+// These return offsets, not a gpuAlloc_t, because the CPU can't write to the static buffer.
+size_t R_StaticBufferAlloc(size_t size, size_t alignAsPowerOfTwo);
+size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignAsPowerOfTwo);
 
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.

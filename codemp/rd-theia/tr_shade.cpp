@@ -1108,9 +1108,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 			break;
 		case CGEN_LIGHTING_DIFFUSE_ENTITY:
 			RB_CalcDiffuseEntityColor( ( unsigned char * ) tess.svars.colors );
-			if ( forceAlphaGen == AGEN_IDENTITY &&
-				 backEnd.currentEntity->e.shaderRGBA[3] == 0xff
-				)
+			if ( forceAlphaGen == AGEN_IDENTITY && backEnd.currentEntity->e.shaderRGBA[3] == 0xff)
 			{
 				forceAlphaGen = AGEN_SKIP;	//already got it in this set since it does all 4 components
 			}
@@ -1457,7 +1455,9 @@ void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 extern bool tr_stencilled; //tr_backend.cpp
 // Returns the GL fog state left after the last stage, for the fog pass and surface sprites.
 static fogState_t RB_IterateStagesGeneric(
-	shaderCommands_t *input, const gpuAlloc_t &positionsBuffer, const gpuAlloc_t &indexBuffer)
+	shaderCommands_t *input,
+	const gpuAlloc_t &positionsBuffer,
+	const gpuAlloc_t &indexBuffer)
 {
 	int stage;
 	bool	FogColorChange = false;
@@ -1672,6 +1672,23 @@ static fogState_t RB_IterateStagesGeneric(
 	return fogState;
 }
 
+static gpuAlloc_t UploadTexCoords(const shaderCommands_t *input)
+{
+	gpuAlloc_t texCoordsBuffer = R_RingAlloc(input->numVertexes * sizeof(vec2_t) * input->shader->numTexCoordSets, 16);
+	const size_t numTexCoordSets = input->shader->numTexCoordSets;
+
+	// Resulting buffer will have texcoords interleaved for each vertex. This saves a bit of memory compared to
+	// copying all 4 texcoords all the time.
+	vec2_t *texcoord = (vec2_t *)texCoordsBuffer.ptr;
+	for (int i = 0; i < input->numVertexes; ++i) {
+		for (int j = 0; j < numTexCoordSets; ++j) {
+			VectorCopy2(input->texCoords[i][j], *texcoord);
+			++texcoord;
+		}
+	}
+
+	return texCoordsBuffer;
+}
 
 /*
 ** RB_StageIteratorGeneric
@@ -1697,6 +1714,12 @@ void RB_StageIteratorGeneric( void )
 
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
+
+	#if 0
+	if (input->shader->gpuShaderIndex != UINT32_MAX) {
+		UploadTexCoords(input);
+	}
+	#endif
 
 	//
 	// set face culling appropriately

@@ -2653,6 +2653,191 @@ static void SortNewShader( void ) {
 	tr.sortedShaders[i+1] = newShader;
 }
 
+struct gpuShaderData_t
+{
+	// hi 28 bits = first stage index
+	// lo 4 bits = num stages
+	uint32_t stagePackedData;
+};
+
+struct gpuShaderStageData_t
+{
+	uint32_t blendFunc;
+};
+
+static bool IsMultiStageGLSLSupported(const shader_t *shader)
+{
+	if (shader->numDeforms > 0) {
+		return false;
+	}
+
+	if (shader->multitextureEnv != TEX_ENV_MODULATE &&
+		shader->multitextureEnv != TEX_ENV_ADD) {
+		return false;
+	}
+
+	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
+		shaderStage_t *stage = shader->stages + i;
+		if (stage->alphaGen != AGEN_IDENTITY) {
+			return false;
+		}
+
+		switch (stage->rgbGen) {
+		case CGEN_IDENTITY_LIGHTING:
+		case CGEN_IDENTITY:
+		case CGEN_ENTITY:
+		case CGEN_ONE_MINUS_ENTITY:
+		case CGEN_VERTEX:
+		case CGEN_WAVEFORM:
+		case CGEN_LIGHTING_DIFFUSE:
+		case CGEN_LIGHTING_DIFFUSE_ENTITY:
+		case CGEN_FOG:
+		case CGEN_CONST:
+		case CGEN_LIGHTMAPSTYLE:
+			return false;
+		case CGEN_ONE_MINUS_VERTEX:
+		case CGEN_EXACT_VERTEX:
+		case CGEN_BAD:
+			break;
+		}
+
+		if (stage->adjustColorsForFog != ACFF_NONE) {
+			return false;
+		}
+
+		if (stage->mGLFogColorOverride != GLFOGOVERRIDE_NONE) {
+			return false;
+		}
+
+		for (int j = 0; j < 2; ++j) {
+			const textureBundle_t *bundle = stage->bundle + j;
+			if (bundle->image == nullptr) {
+				continue;
+			}
+
+			if (bundle->isVideoMap) {
+				return false;
+			}
+
+			if (bundle->numImageAnimations > 1) {
+				return false;
+			}
+
+			if (bundle->numTexMods > 0) {
+				return false;
+			}
+
+			switch (bundle->tcGen) {
+			case TCGEN_BAD:
+			case TCGEN_ENVIRONMENT_MAPPED:
+			case TCGEN_FOG:
+			case TCGEN_VECTOR:
+			case TCGEN_IDENTITY:
+				return false;
+			case TCGEN_LIGHTMAP:
+			case TCGEN_LIGHTMAP1:
+			case TCGEN_LIGHTMAP2:
+			case TCGEN_LIGHTMAP3:
+			case TCGEN_TEXTURE:
+				break;
+			}
+		}
+	}
+
+	return true;
+}
+
+static int GetNumTexCoordsUsed()
+{
+	int numTexCoords = 1;
+	for (int i = 0; i < shader.numUnfoggedPasses; ++i) {
+		shaderStage_t *stage = &stages[i];
+		for (int j = 0; j < 2; ++j) {
+			const textureBundle_t *bundle = stage->bundle + j;
+			if (bundle->image == nullptr) {
+				continue;
+			}
+
+			switch (bundle->tcGen) {
+			case TCGEN_LIGHTMAP: numTexCoords = Q_max(numTexCoords, 2); break;
+			case TCGEN_LIGHTMAP1: numTexCoords = Q_max(numTexCoords, 3); break;
+			case TCGEN_LIGHTMAP2: numTexCoords = Q_max(numTexCoords, 4); break;
+			case TCGEN_LIGHTMAP3: numTexCoords = Q_max(numTexCoords, 5); break;
+			default: break;
+			}
+		}
+	}
+
+	return numTexCoords;
+}
+
+static void UploadGPUShaderData(shader_t *shader)
+{
+	if (!IsMultiStageGLSLSupported(shader)) {
+		shader->gpuShaderIndex = UINT32_MAX;
+		return;
+	}
+
+	size_t numUncollapsedStages = shader->numUnfoggedPasses;
+	if (shader->multitextureEnv != TEX_ENV_NONE) {
+		// Stages 0 and 1 were collapsed
+		numUncollapsedStages++;
+	}
+
+	const size_t shaderDataSize = sizeof(gpuShaderData_t);
+	const size_t shaderStagesDataSize = sizeof(gpuShaderStageData_t) * numUncollapsedStages;
+
+	gpuAlloc_t stagingAlloc = R_StagingBufferAlloc(shaderDataSize + shaderStagesDataSize);
+	gpuShaderData_t *shaderData = (gpuShaderData_t *)stagingAlloc.ptr;
+	gpuShaderStageData_t *stagesData = (gpuShaderStageData_t *)(stagingAlloc.ptr + shaderDataSize);
+
+	size_t shaderAllocOffset = R_StaticBufferAlloc(shaderDataSize, sizeof(gpuShaderData_t));
+	size_t stagesAllocOffset = R_StaticBufferAlloc(shaderStagesDataSize, sizeof(gpuShaderStageData_t));
+
+	shaderData->stagePackedData =
+		(((stagesAllocOffset / sizeof(gpuShaderStageData_t)) & 0x0FFFFFFFu) << 4) |
+		(numUncollapsedStages & 0xF);
+
+	int gpuStageIndex = 0;
+	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
+		shaderStage_t *stage = shader->stages + i;
+		gpuShaderStageData_t *data = stagesData + gpuStageIndex++;
+		
+		data->blendFunc = stage->stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
+		if (stage->bundle[1].image != nullptr) {
+			// This is the multitexture stage
+			switch (shader->multitextureEnv) {
+			case TEX_ENV_ADD: {
+				data = stagesData + gpuStageIndex++;
+				data->blendFunc = GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE;
+				break;
+			}
+			case TEX_ENV_MODULATE: {
+				data = stagesData + gpuStageIndex++;
+				data->blendFunc = GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO;
+				break;
+			}
+			default:
+				break;
+			}
+		}
+	}
+
+	shader->gpuShaderIndex = shaderAllocOffset / sizeof(gpuShaderData_t);
+
+	glCopyNamedBufferSubData(
+		gpu.stagingBuffer,
+		gpu.staticBuffer,
+		stagingAlloc.offset,
+		shaderAllocOffset,
+		shaderDataSize);
+	glCopyNamedBufferSubData(
+		gpu.stagingBuffer,
+		gpu.staticBuffer,
+		stagingAlloc.offset + shaderDataSize,
+		stagesAllocOffset,
+		shaderStagesDataSize);
+}
 
 /*
 ====================
@@ -2710,6 +2895,8 @@ static shader_t *GeneratePermanentShader( void ) {
 			}
 		}
 	}
+
+	//UploadGPUShaderData(newShader);
 
 	SortNewShader();
 
@@ -2983,6 +3170,7 @@ static shader_t *FinishShader( void ) {
 			continue;
 		}
 
+
 		pStage->index = stageIndex; //rwwRMG - needed for AGEN_BLEND
 
 		//
@@ -3173,6 +3361,8 @@ static shader_t *FinishShader( void ) {
 	if ( stage == 0 && !shader.sky ) {
 		shader.sort = SS_FOG;
 	}
+
+	shader.numTexCoordSets = GetNumTexCoordsUsed();
 
 	for ( stage = 1; stage < shader.numUnfoggedPasses; stage++ )
 	{

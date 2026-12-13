@@ -1447,6 +1447,9 @@ void R_Init( void ) {
 	RB_ClearViewAndEntityParams();
 	memset( &tess, 0, sizeof( tess ) );
 
+	// The static buffer outlives a map change, but everything in it gets registered again.
+	gpu.staticBufferHead = 0;
+
 //	Swap_Init();
 
 #ifndef FINAL_BUILD
