@@ -1,6 +1,7 @@
 #version 460 core
 
 #include "common.glsl"
+#include "q3shader.glsl"
 
 layout(location = 0) out vec2 out_TexCoord0;
 layout(location = 1) out vec2 out_TexCoord1;
@@ -14,12 +15,18 @@ invariant gl_Position;
 
 float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
 
-vec4 CalcColor(DrawParams draw, uint vertexID)
+vec4 CalcColor(DrawParams draw, uint vertexID, uint shaderIndex, uint stageIndex)
 {
 	vec4 inputColor = UnpackColor(dwords[draw.colorOffset + vertexID * draw.colorStride]);
-	if (draw.rgbGen == CGEN_BAD) {
+	if (draw.rgbGen == CGEN_BAD || shaderIndex == 0x0FFFFFFFu) {
 		return inputColor;
 	}
+
+	Q3Shader shader = shaders[shaderIndex];
+	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
+	
+	Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
+	vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 
 	vec4 color;
 	switch (draw.rgbGen) {
@@ -38,12 +45,14 @@ vec4 CalcColor(DrawParams draw, uint vertexID)
 	case CGEN_ONE_MINUS_VERTEX:
 		color.rgb = (vec3(1.0) - inputColor.rgb) * IDENTITY_LIGHT;
 		break;
+	case CGEN_CONST:
+	 	color = stageConstantColor;
+		break;
 	case CGEN_ENTITY:
 	case CGEN_ONE_MINUS_ENTITY:
 	case CGEN_WAVEFORM:
 	case CGEN_LIGHTING_DIFFUSE:
 	case CGEN_LIGHTING_DIFFUSE_ENTITY:
-	case CGEN_CONST:
 	case CGEN_LIGHTMAPSTYLE:
 	default:
 	case CGEN_FOG: // unused
@@ -66,13 +75,17 @@ vec4 CalcColor(DrawParams draw, uint vertexID)
 	case AGEN_ONE_MINUS_VERTEX:
 		color.a = 1.0 - inputColor.a;
 		break;
+	case AGEN_CONST:
+		if (draw.rgbGen != CGEN_CONST) {
+			color.a = stageConstantColor.a;
+		}
+		break;
 	case AGEN_ENTITY:
 	case AGEN_ONE_MINUS_ENTITY:
 	case AGEN_LIGHTING_SPECULAR:
 	case AGEN_WAVEFORM:
 	case AGEN_PORTAL:
 	case AGEN_BLEND:
-	case AGEN_CONST:
 		break;
 	default:
 	case AGEN_SKIP:
@@ -86,6 +99,8 @@ void main()
 {
 	const uint drawIndex = uint(gl_BaseInstance);
 	const DrawParams draw = drawParams[drawIndex];
+	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
+	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
 
 	uint v = uint(gl_VertexID);
 	vec3 position = LoadVec3(draw.positionOffset, v);
@@ -97,7 +112,7 @@ void main()
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
 	out_FogDepth = abs(eyePos.z);
-	out_Color = CalcColor(draw, v);
+	out_Color = CalcColor(draw, v, shaderIndex, stageIndex);
 	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
 	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
 	out_DrawIndex = drawIndex;

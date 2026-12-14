@@ -2662,6 +2662,7 @@ struct gpuShaderData_t
 
 struct gpuShaderStageData_t
 {
+	uint32_t packedConstantColor;
 	uint32_t blendFunc;
 };
 
@@ -2671,33 +2672,38 @@ static bool IsMultiStageGLSLSupported(const shader_t *shader)
 		return false;
 	}
 
-	if (shader->multitextureEnv != TEX_ENV_MODULATE &&
-		shader->multitextureEnv != TEX_ENV_ADD) {
+	switch (shader->multitextureEnv) {
+	case TEX_ENV_REPLACE:
 		return false;
+	default:
+		break;
 	}
 
 	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
 		shaderStage_t *stage = shader->stages + i;
-		if (stage->alphaGen != AGEN_IDENTITY) {
+		switch (stage->alphaGen) {
+		case AGEN_ENTITY:
+		case AGEN_ONE_MINUS_ENTITY:
+		case AGEN_LIGHTING_SPECULAR:
+		case AGEN_WAVEFORM:
+		case AGEN_PORTAL:
+		case AGEN_BLEND:
+		case AGEN_CONST:
 			return false;
+		default:
+			break;
 		}
 
 		switch (stage->rgbGen) {
-		case CGEN_IDENTITY_LIGHTING:
-		case CGEN_IDENTITY:
 		case CGEN_ENTITY:
 		case CGEN_ONE_MINUS_ENTITY:
-		case CGEN_VERTEX:
 		case CGEN_WAVEFORM:
 		case CGEN_LIGHTING_DIFFUSE:
 		case CGEN_LIGHTING_DIFFUSE_ENTITY:
 		case CGEN_FOG:
-		case CGEN_CONST:
 		case CGEN_LIGHTMAPSTYLE:
 			return false;
-		case CGEN_ONE_MINUS_VERTEX:
-		case CGEN_EXACT_VERTEX:
-		case CGEN_BAD:
+		default:
 			break;
 		}
 
@@ -2773,16 +2779,20 @@ static int GetNumTexCoordsUsed()
 
 static void UploadGPUShaderData(shader_t *shader)
 {
+	#if 0
 	if (!IsMultiStageGLSLSupported(shader)) {
 		shader->gpuShaderIndex = UINT32_MAX;
 		return;
 	}
+	#endif
 
 	size_t numUncollapsedStages = shader->numUnfoggedPasses;
+	#if 0
 	if (shader->multitextureEnv != TEX_ENV_NONE) {
 		// Stages 0 and 1 were collapsed
 		numUncollapsedStages++;
 	}
+	#endif
 
 	const size_t shaderDataSize = sizeof(gpuShaderData_t);
 	const size_t shaderStagesDataSize = sizeof(gpuShaderStageData_t) * numUncollapsedStages;
@@ -2803,6 +2813,8 @@ static void UploadGPUShaderData(shader_t *shader)
 		shaderStage_t *stage = shader->stages + i;
 		gpuShaderStageData_t *data = stagesData + gpuStageIndex++;
 		
+		data->blendFunc = 0;
+		#if 0
 		data->blendFunc = stage->stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
 		if (stage->bundle[1].image != nullptr) {
 			// This is the multitexture stage
@@ -2821,6 +2833,9 @@ static void UploadGPUShaderData(shader_t *shader)
 				break;
 			}
 		}
+		#endif
+
+		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
 	}
 
 	shader->gpuShaderIndex = shaderAllocOffset / sizeof(gpuShaderData_t);
@@ -2896,7 +2911,7 @@ static shader_t *GeneratePermanentShader( void ) {
 		}
 	}
 
-	//UploadGPUShaderData(newShader);
+	UploadGPUShaderData(newShader);
 
 	SortNewShader();
 

@@ -1262,7 +1262,7 @@ struct drawParams_t
 	uint32_t colorBufferOffset = 0;
 	uint32_t colorBufferStride = 1;
 	fogState_t fog;			// GL fog for this draw; default is off
-	uint32_t shaderIndex = UINT32_MAX;
+	uint32_t shaderAndStageIndex = UINT32_MAX;  // Hi 28 bits is the shader index, lo 4 bits is stage
 	uint32_t rgbGen = CGEN_BAD;
 	uint32_t alphaGen = AGEN_SKIP;
 };

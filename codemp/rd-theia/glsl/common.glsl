@@ -22,7 +22,7 @@ struct DrawParams
 	float fogStart;
 	float fogEnd;
 
-	uint shaderIndex;
+	uint shaderAndStageIndex;
 	uint rgbGen;
 	uint alphaGen;
 };

@@ -1131,6 +1131,10 @@ void GL_SetDefaultState( void )
 
 	// per-draw records, indexed by base instance
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, gpu.ringBuffer);	
+
+	// per-shader and per-stage records (q3shader.glsl): two typed views of the static buffer
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, gpu.staticBuffer);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 7, gpu.staticBuffer);
 }
 
 // Prints every GL extension, space-separated. One Printf per name stays under

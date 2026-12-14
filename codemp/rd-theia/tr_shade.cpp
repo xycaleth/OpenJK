@@ -277,6 +277,11 @@ void RB_BeginSurface( shader_t *shader, int fogNum ) {
 	tess.registration++;
 }
 
+static uint32_t RB_PackShaderAndStageIndex(uint32_t gpuShaderIndex, uint32_t stageIndex)
+{
+	return ((gpuShaderIndex & 0x0FFFFFFF) << 4) | (stageIndex & 0xf);
+}
+
 /*
 ===================
 DrawMultitextured
@@ -326,6 +331,7 @@ static void DrawMultitextured(
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.fog = fogState,
+		.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
 		.rgbGen = (uint32_t)glslRgbGen,
 		.alphaGen = pStage->alphaGen,
 	});
@@ -1128,7 +1134,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 					*baSource = (byteAlias_t *)&pStage->constantColor;
 				baDest->i = baSource->i;
 			}
-			glslSupported = false;
 			break;
 		case CGEN_VERTEX:
 			if ( tr.identityLight == 1 )
@@ -1230,7 +1235,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 				tess.svars.colors[i][3] = pStage->constantColor[3];
 			}
 		}
-		glslSupported = false;
 		break;
 	case AGEN_WAVEFORM:
 		RB_CalcWaveAlpha( &pStage->alphaWave, ( unsigned char * ) tess.svars.colors );
@@ -1679,6 +1683,7 @@ static fogState_t RB_IterateStagesGeneric(
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 				.fog = fogState,
+				.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
 				.rgbGen = (uint32_t)glslRgbGen,
 				.alphaGen = (uint32_t)(input->fading ? AGEN_SKIP : pStage->alphaGen),
 			});

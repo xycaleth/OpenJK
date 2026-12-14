@@ -15,6 +15,7 @@ layout(std430, binding = 6) readonly buffer ShaderDataBuffer
 
 struct Q3ShaderStage
 {
+	uint packedConstantColor;
 	uint blendFunc; // (hi, lo) = (src, dst) blend funcs
 };
 
