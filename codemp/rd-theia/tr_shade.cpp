@@ -289,7 +289,7 @@ t1 = most downstream according to spec
 */
 static void DrawMultitextured(
 	shaderCommands_t *input, int stage, const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer,
-	const fogState_t &fogState)
+	const gpuAlloc_t& colorBuffer, const fogState_t &fogState, int glslRgbGen )
 {
 	shaderStage_t	*pStage;
 
@@ -318,15 +318,16 @@ static void DrawMultitextured(
 	const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
 	const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], texCoordsSize);
 	const gpuAlloc_t texCoords1 = R_RingAllocCopy(tess.svars.texcoords[1], texCoordsSize);
-	const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
 		.multitextureEnv = r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv,
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
-		.colorBufferOffset = RB_ShaderWordOffset(colors),
+		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.fog = fogState,
+		.rgbGen = (uint32_t)glslRgbGen,
+		.alphaGen = pStage->alphaGen,
 	});
 
 	glDrawElementsInstancedBaseInstance(
@@ -1032,12 +1033,13 @@ ComputeColors
 ===============
 */
 
-static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
+static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbGen )
 {
 	int			i;
 	color4ub_t	*colors = tess.svars.colors;
 	qboolean killGen = qfalse;
 	alphaGen_t forceAlphaGen = pStage->alphaGen;//set this up so we can override below
+	bool glslSupported = true;
 
 	if ( tess.shader != tr.projectionShadowShader && tess.shader != tr.shadowShader &&
 			( backEnd.currentEntity->e.renderfx & (RF_DISINTEGRATE1|RF_DISINTEGRATE2)))
@@ -1047,6 +1049,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 
 		// We've done some custom alpha and color stuff, so we can skip the rest.  Let it do fog though
 		killGen = qtrue;
+		glslSupported = false;
 	}
 
 	//
@@ -1084,6 +1087,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 		}
 
 		killGen = qtrue;
+		glslSupported = false;
 	}
 
 	if (killGen)
@@ -1105,6 +1109,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 			break;
 		case CGEN_LIGHTING_DIFFUSE:
 			RB_CalcDiffuseColor( ( unsigned char * ) tess.svars.colors );
+			glslSupported = false;
 			break;
 		case CGEN_LIGHTING_DIFFUSE_ENTITY:
 			RB_CalcDiffuseEntityColor( ( unsigned char * ) tess.svars.colors );
@@ -1112,6 +1117,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 			{
 				forceAlphaGen = AGEN_SKIP;	//already got it in this set since it does all 4 components
 			}
+			glslSupported = false;
 			break;
 		case CGEN_EXACT_VERTEX:
 			memcpy( tess.svars.colors, tess.vertexColors, tess.numVertexes * sizeof( tess.vertexColors[0] ) );
@@ -1122,6 +1128,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 					*baSource = (byteAlias_t *)&pStage->constantColor;
 				baDest->i = baSource->i;
 			}
+			glslSupported = false;
 			break;
 		case CGEN_VERTEX:
 			if ( tr.identityLight == 1 )
@@ -1170,9 +1177,11 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 					ba->i = fog->colorInt;
 				}
 			}
+			glslSupported = false;
 			break;
 		case CGEN_WAVEFORM:
 			RB_CalcWaveColor( &pStage->rgbWave, ( unsigned char * ) tess.svars.colors );
+			glslSupported = false;
 			break;
 		case CGEN_ENTITY:
 			RB_CalcColorFromEntity( ( unsigned char * ) tess.svars.colors );
@@ -1182,9 +1191,11 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 			{
 				forceAlphaGen = AGEN_SKIP;	//already got it in this set since it does all 4 components
 			}
+			glslSupported = false;
 			break;
 		case CGEN_ONE_MINUS_ENTITY:
 			RB_CalcColorFromOneMinusEntity( ( unsigned char * ) tess.svars.colors );
+			glslSupported = false;
 			break;
 		case CGEN_LIGHTMAPSTYLE:
 			for ( i = 0; i < tess.numVertexes; i++ )
@@ -1193,6 +1204,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 					*baSource = (byteAlias_t *)&styleColors[pStage->lightmapStyle];
 				baDest->i = baSource->i;
 			}
+			glslSupported = false;
 			break;
 	}
 
@@ -1219,18 +1231,23 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 				tess.svars.colors[i][3] = pStage->constantColor[3];
 			}
 		}
+		glslSupported = false;
 		break;
 	case AGEN_WAVEFORM:
 		RB_CalcWaveAlpha( &pStage->alphaWave, ( unsigned char * ) tess.svars.colors );
+		glslSupported = false;
 		break;
 	case AGEN_LIGHTING_SPECULAR:
 		RB_CalcSpecularAlpha( ( unsigned char * ) tess.svars.colors );
+		glslSupported = false;
 		break;
 	case AGEN_ENTITY:
 		RB_CalcAlphaFromEntity( ( unsigned char * ) tess.svars.colors );
+		glslSupported = false;
 		break;
 	case AGEN_ONE_MINUS_ENTITY:
 		RB_CalcAlphaFromOneMinusEntity( ( unsigned char * ) tess.svars.colors );
+		glslSupported = false;
 		break;
     case AGEN_VERTEX:
 		if ( forceRGBGen != CGEN_VERTEX ) {
@@ -1275,6 +1292,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 				tess.svars.colors[i][3] = alpha;
 			}
 		}
+		glslSupported = false;
 		break;
 	case AGEN_BLEND:
 		if ( forceRGBGen != CGEN_VERTEX )
@@ -1284,6 +1302,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 				colors[i][3] = tess.vertexAlphas[i][pStage->index]; //rwwRMG - added support
 			}
 		}
+		glslSupported = false;
 		break;
 	default:
 		break;
@@ -1298,17 +1317,22 @@ avoidGen:
 		{
 		case ACFF_MODULATE_RGB:
 			RB_CalcModulateColorsByFog( ( unsigned char * ) tess.svars.colors );
+			glslSupported = false;
 			break;
 		case ACFF_MODULATE_ALPHA:
 			RB_CalcModulateAlphasByFog( ( unsigned char * ) tess.svars.colors );
+			glslSupported = false;
 			break;
 		case ACFF_MODULATE_RGBA:
 			RB_CalcModulateRGBAsByFog( ( unsigned char * ) tess.svars.colors );
+			glslSupported = false;
 			break;
 		case ACFF_NONE:
 			break;
 		}
 	}
+
+	*glslRgbGen = !glslSupported || killGen ? CGEN_BAD : forceRGBGen;
 }
 
 /*
@@ -1457,7 +1481,8 @@ extern bool tr_stencilled; //tr_backend.cpp
 static fogState_t RB_IterateStagesGeneric(
 	shaderCommands_t *input,
 	const gpuAlloc_t &positionsBuffer,
-	const gpuAlloc_t &indexBuffer)
+	const gpuAlloc_t &indexBuffer,
+	const gpuAlloc_t &surfaceColorBuffer)
 {
 	int stage;
 	bool	FogColorChange = false;
@@ -1568,9 +1593,10 @@ static fogState_t RB_IterateStagesGeneric(
 			fogState.colorOverride = GLFOGOVERRIDE_NONE;
 		}
 
+		int glslRgbGen = CGEN_BAD;
 		if (!input->fading)
 		{ //this means ignore this, while we do a fade-out
-			ComputeColors( pStage, forceRGBGen );
+			ComputeColors( pStage, forceRGBGen, &glslRgbGen );
 		}
 		ComputeTexCoords( pStage );
 
@@ -1579,7 +1605,14 @@ static fogState_t RB_IterateStagesGeneric(
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
-			DrawMultitextured( input, stage, positionsBuffer, indexBuffer, fogState );
+			gpuAlloc_t colorBuffer;
+			if (glslRgbGen != CGEN_BAD) {
+				colorBuffer = surfaceColorBuffer;
+			} else {
+				colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
+			}
+
+			DrawMultitextured( input, stage, positionsBuffer, indexBuffer, colorBuffer, fogState, glslRgbGen );
 		}
 		else
 		{
@@ -1618,6 +1651,8 @@ static fogState_t RB_IterateStagesGeneric(
 			else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
 			{
 				ForceAlpha((unsigned char *) tess.svars.colors, backEnd.currentEntity->e.shaderRGBA[3]);
+				glslRgbGen = CGEN_BAD;
+
 				if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
 				{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
 					//we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.
@@ -1631,15 +1666,21 @@ static fogState_t RB_IterateStagesGeneric(
 
 			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
-			const gpuAlloc_t colors = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
+
+			gpuAlloc_t colorBuffer;
+			if (glslRgbGen != CGEN_BAD) {
+				colorBuffer = surfaceColorBuffer;
+			} else {
+				colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
+			}
 
 			const uint32_t drawIndex = RB_CopyDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
-				.colorBufferOffset = RB_ShaderWordOffset(colors),
+				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 				.fog = fogState,
-				.rgbGen = (uint32_t)(input->fading ? CGEN_BAD : (forceRGBGen ? forceRGBGen : pStage->rgbGen)),
+				.rgbGen = (uint32_t)glslRgbGen,
 				.alphaGen = (uint32_t)(input->fading ? AGEN_SKIP : pStage->alphaGen),
 			});
 
@@ -1716,6 +1757,7 @@ void RB_StageIteratorGeneric( void )
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
 
+	gpuAlloc_t colorBuffer = R_RingAllocCopy(tess.vertexColors, tess.numVertexes * sizeof(tess.vertexColors[0]));
 	#if 0
 	if (input->shader->gpuShaderIndex != UINT32_MAX) {
 		UploadTexCoords(input);
@@ -1737,7 +1779,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	// call shader function
 	//
-	const fogState_t fogState = RB_IterateStagesGeneric(input, pb, ib);
+	const fogState_t fogState = RB_IterateStagesGeneric(input, pb, ib, colorBuffer);
 
 	//
 	// now do any dynamic lighting needed

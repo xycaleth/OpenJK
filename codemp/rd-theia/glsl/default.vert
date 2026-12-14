@@ -12,20 +12,34 @@ layout(location = 4) flat out uint out_DrawIndex;
 // passes can use different variants (D19). GLS_DEPTHFUNC_EQUAL passes need the same depth.
 invariant gl_Position;
 
+float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
+
 vec4 CalcColor(DrawParams draw, uint vertexID)
 {
 	vec4 inputColor = UnpackColor(dwords[draw.colorOffset + vertexID * draw.colorStride]);
-	vec4 color = inputColor;
+	if (draw.rgbGen == CGEN_BAD) {
+		return inputColor;
+	}
+
+	vec4 color;
 	switch (draw.rgbGen) {
 	case CGEN_IDENTITY:
-		color.rgb = vec3(1.0);
+		color = vec4(1.0);
 		break;
 	case CGEN_IDENTITY_LIGHTING:
+		color = vec4(IDENTITY_LIGHT);
+		break;
+	case CGEN_VERTEX:
+		color = vec4(inputColor.rgb * IDENTITY_LIGHT, inputColor.a);
+		break;
+	case CGEN_EXACT_VERTEX:
+		color = inputColor;
+		break;
+	case CGEN_ONE_MINUS_VERTEX:
+		color.rgb = (vec3(1.0) - inputColor.rgb) * IDENTITY_LIGHT;
+		break;
 	case CGEN_ENTITY:
 	case CGEN_ONE_MINUS_ENTITY:
-	case CGEN_EXACT_VERTEX:
-	case CGEN_VERTEX:
-	case CGEN_ONE_MINUS_VERTEX:
 	case CGEN_WAVEFORM:
 	case CGEN_LIGHTING_DIFFUSE:
 	case CGEN_LIGHTING_DIFFUSE_ENTITY:
@@ -38,13 +52,21 @@ vec4 CalcColor(DrawParams draw, uint vertexID)
 
 	switch (draw.alphaGen) {
 	case AGEN_IDENTITY:
-		color.a = 1.0;
+		if (draw.rgbGen != CGEN_IDENTITY) {
+			if ((draw.rgbGen == CGEN_VERTEX && IDENTITY_LIGHT != 1.0) || draw.rgbGen != CGEN_VERTEX) {
+				color.a = 1.0;
+			}
+		}
+		break;
+	case AGEN_VERTEX:
+	 	color.a = inputColor.a;
+		break;
+	case AGEN_ONE_MINUS_VERTEX:
+		color.a = 1.0 - inputColor.a;
 		break;
 	case AGEN_SKIP:
 	case AGEN_ENTITY:
 	case AGEN_ONE_MINUS_ENTITY:
-	case AGEN_VERTEX:
-	case AGEN_ONE_MINUS_VERTEX:
 	case AGEN_LIGHTING_SPECULAR:
 	case AGEN_WAVEFORM:
 	case AGEN_PORTAL:

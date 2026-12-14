@@ -96,6 +96,7 @@ mat4 LoadModelView(uint offset)
 #define GLS_DSTBLEND_DST_ALPHA					0x00000070
 #define GLS_DSTBLEND_ONE_MINUS_DST_ALPHA		0x00000080
  
+#define CGEN_BAD						0
 #define CGEN_IDENTITY_LIGHTING			1
 #define CGEN_IDENTITY					2
 #define CGEN_ENTITY						3
