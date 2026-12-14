@@ -1177,7 +1177,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 					ba->i = fog->colorInt;
 				}
 			}
-			glslSupported = false;
 			break;
 		case CGEN_WAVEFORM:
 			RB_CalcWaveColor( &pStage->rgbWave, ( unsigned char * ) tess.svars.colors );

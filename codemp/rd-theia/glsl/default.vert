@@ -43,10 +43,10 @@ vec4 CalcColor(DrawParams draw, uint vertexID)
 	case CGEN_WAVEFORM:
 	case CGEN_LIGHTING_DIFFUSE:
 	case CGEN_LIGHTING_DIFFUSE_ENTITY:
-	case CGEN_FOG:
 	case CGEN_CONST:
 	case CGEN_LIGHTMAPSTYLE:
 	default:
+	case CGEN_FOG: // unused
 		break;
 	}
 
@@ -59,12 +59,13 @@ vec4 CalcColor(DrawParams draw, uint vertexID)
 		}
 		break;
 	case AGEN_VERTEX:
-	 	color.a = inputColor.a;
+		if (draw.rgbGen != CGEN_VERTEX) {
+			color.a = inputColor.a;
+		}
 		break;
 	case AGEN_ONE_MINUS_VERTEX:
 		color.a = 1.0 - inputColor.a;
 		break;
-	case AGEN_SKIP:
 	case AGEN_ENTITY:
 	case AGEN_ONE_MINUS_ENTITY:
 	case AGEN_LIGHTING_SPECULAR:
@@ -72,8 +73,9 @@ vec4 CalcColor(DrawParams draw, uint vertexID)
 	case AGEN_PORTAL:
 	case AGEN_BLEND:
 	case AGEN_CONST:
-	case AGEN_DOT:
-	case AGEN_ONE_MINUS_DOT:
+		break;
+	default:
+	case AGEN_SKIP:
 		break;
 	}
 
