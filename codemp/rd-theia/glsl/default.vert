@@ -15,18 +15,21 @@ invariant gl_Position;
 
 float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
 
-vec4 CalcColor(DrawParams draw, uint vertexID, uint shaderIndex, uint stageIndex)
+vec4 CalcColor(DrawParams draw, Entity entity, uint vertexID, uint shaderIndex, uint stageIndex)
 {
-	vec4 inputColor = UnpackColor(dwords[draw.colorOffset + vertexID * draw.colorStride]);
+	const vec4 inputColor = UnpackColor(dwords[draw.colorOffset + vertexID * draw.colorStride]);
 	if (draw.rgbGen == CGEN_BAD || shaderIndex == 0x0FFFFFFFu) {
 		return inputColor;
 	}
 
-	Q3Shader shader = shaders[shaderIndex];
+	const Q3Shader shader = shaders[shaderIndex];
 	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
 	
-	Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
-	vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
+	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
+	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
+	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
+	
+	uint alphaGen = draw.alphaGen;
 
 	vec4 color;
 	switch (draw.rgbGen) {
@@ -49,17 +52,27 @@ vec4 CalcColor(DrawParams draw, uint vertexID, uint shaderIndex, uint stageIndex
 	 	color = stageConstantColor;
 		break;
 	case CGEN_ENTITY:
+		color = shaderRgba;
+		if (alphaGen == AGEN_IDENTITY && shaderRgba.a == 1.0) {
+			alphaGen = AGEN_SKIP;
+		}
+		break;
 	case CGEN_ONE_MINUS_ENTITY:
-	case CGEN_WAVEFORM:
+		color = vec4(1.0) - shaderRgba;
+		break;
 	case CGEN_LIGHTING_DIFFUSE:
 	case CGEN_LIGHTING_DIFFUSE_ENTITY:
+	case CGEN_WAVEFORM:
 	case CGEN_LIGHTMAPSTYLE:
 	default:
 	case CGEN_FOG: // unused
 		break;
 	}
 
-	switch (draw.alphaGen) {
+	switch (alphaGen) {
+	default:
+	case AGEN_SKIP:
+		break;
 	case AGEN_IDENTITY:
 		if (draw.rgbGen != CGEN_IDENTITY) {
 			if ((draw.rgbGen == CGEN_VERTEX && IDENTITY_LIGHT != 1.0) || draw.rgbGen != CGEN_VERTEX) {
@@ -81,14 +94,15 @@ vec4 CalcColor(DrawParams draw, uint vertexID, uint shaderIndex, uint stageIndex
 		}
 		break;
 	case AGEN_ENTITY:
+	 	color.a = shaderRgba.a;
+		break;
 	case AGEN_ONE_MINUS_ENTITY:
+		color.a = 1.0 - shaderRgba.a;
+		break;
 	case AGEN_LIGHTING_SPECULAR:
 	case AGEN_WAVEFORM:
 	case AGEN_PORTAL:
 	case AGEN_BLEND:
-		break;
-	default:
-	case AGEN_SKIP:
 		break;
 	}
 
@@ -113,7 +127,7 @@ void main()
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
 	out_FogDepth = abs(eyePos.z);
-	out_Color = CalcColor(draw, v, shaderIndex, stageIndex);
+	out_Color = CalcColor(draw, entity, v, shaderIndex, stageIndex);
 	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
 	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
 	out_DrawIndex = drawIndex;

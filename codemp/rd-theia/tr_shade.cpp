@@ -1190,11 +1190,9 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 			{
 				forceAlphaGen = AGEN_SKIP;	//already got it in this set since it does all 4 components
 			}
-			glslSupported = false;
 			break;
 		case CGEN_ONE_MINUS_ENTITY:
 			RB_CalcColorFromOneMinusEntity( ( unsigned char * ) tess.svars.colors );
-			glslSupported = false;
 			break;
 		case CGEN_LIGHTMAPSTYLE:
 			for ( i = 0; i < tess.numVertexes; i++ )
@@ -1241,11 +1239,9 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 		break;
 	case AGEN_ENTITY:
 		RB_CalcAlphaFromEntity( ( unsigned char * ) tess.svars.colors );
-		glslSupported = false;
 		break;
 	case AGEN_ONE_MINUS_ENTITY:
 		RB_CalcAlphaFromOneMinusEntity( ( unsigned char * ) tess.svars.colors );
-		glslSupported = false;
 		break;
     case AGEN_VERTEX:
 		if ( forceRGBGen != CGEN_VERTEX ) {
