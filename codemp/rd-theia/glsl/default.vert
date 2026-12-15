@@ -29,8 +29,6 @@ vec4 CalcColor(DrawParams draw, Entity entity, uint vertexID, uint shaderIndex, 
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
 	
-	uint alphaGen = draw.alphaGen;
-
 	vec4 color;
 	switch (draw.rgbGen) {
 	case CGEN_IDENTITY:
@@ -53,9 +51,6 @@ vec4 CalcColor(DrawParams draw, Entity entity, uint vertexID, uint shaderIndex, 
 		break;
 	case CGEN_ENTITY:
 		color = shaderRgba;
-		if (alphaGen == AGEN_IDENTITY && shaderRgba.a == 1.0) {
-			alphaGen = AGEN_SKIP;
-		}
 		break;
 	case CGEN_ONE_MINUS_ENTITY:
 		color = vec4(1.0) - shaderRgba;
@@ -69,7 +64,7 @@ vec4 CalcColor(DrawParams draw, Entity entity, uint vertexID, uint shaderIndex, 
 		break;
 	}
 
-	switch (alphaGen) {
+	switch (draw.alphaGen) {
 	default:
 	case AGEN_SKIP:
 		break;
