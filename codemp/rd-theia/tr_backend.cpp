@@ -21,6 +21,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 ===========================================================================
 */
 
+#include "qcommon/q_color.h"
 #include "tr_local.h"
 #include "tr_WorldEffects.h"
 
@@ -59,14 +60,6 @@ static void RB_MakeOrthoMatrix(float left, float right, float bottom, float top,
 	out[13] = -(top + bottom) / (top - bottom);
 	out[14] = -(zFar + zNear) / (zFar - zNear);
 	out[15] = 1.0f;
-}
-
-// Write the modelview that GLSL draws use as the entity params.
-void RB_SetModelView( const float *modelView )
-{
-	gpuEntityParams_t params;
-	Com_Memcpy( params.modelView, modelView, sizeof( params.modelView ) );
-	RB_SetEntityParams( params );
 }
 
 /*
@@ -660,6 +653,28 @@ static inline bool R_AverageTessXYZ(vec3_t dest)
 }
 #endif
 
+uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelViewMatrix)
+{
+	gpuAlloc_t entityAlloc = R_RingAlloc(sizeof(gpuEntityData_t), sizeof(gpuEntityData_t));
+	gpuEntityData_t *entityData = (gpuEntityData_t *)entityAlloc.ptr;
+
+	Com_Memcpy(entityData->modelViewMatrix, modelViewMatrix, sizeof(entityData->modelViewMatrix));
+
+	Com_Memcpy(&entityData->shaderRgba, entity->e.shaderRGBA, sizeof(entityData->shaderRgba));
+	entityData->renderfx = entity->e.renderfx;
+	entityData->ambientLightRgba8 = entity->ambientLightInt;
+	entityData->directionalLightRgba8 = ColorBytes4(
+		entity->directedLight[0] / 255.0f,
+		entity->directedLight[1] / 255.0f,
+		entity->directedLight[2] / 255.0f,
+		1.0f);
+	VectorCopy(entity->lightDir, entityData->lightDirection);
+	entityData->lightDirection[3] = 0.0f;
+
+	return entityAlloc.offset / sizeof(gpuEntityData_t);
+
+}
+
 void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	shader_t		*shader, *oldShader;
 	int				fogNum, oldFogNum;
@@ -696,6 +711,8 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 	depthRange = qfalse;
 
 	backEnd.pc.c_surfaces += numDrawSurfs;
+
+	const uint32_t gpuWorldEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world.modelMatrix);
 
 	for (i = 0, drawSurf = drawSurfs ; i < numDrawSurfs ; i++, drawSurf++)
 	{
@@ -870,6 +887,8 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 					// hack the depth range to prevent view model from poking into walls
 					depthRange = 1;
 				}
+
+				backEnd.gpuEntityIndex = RB_UploadEntityData(backEnd.currentEntity, backEnd.ori.modelMatrix);
 			} else {
 				backEnd.currentEntity = &tr.worldEntity;
 				backEnd.refdef.floatTime = originalTime;
@@ -878,9 +897,9 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				// the world (like water) continue with the wrong frame
 				tess.shaderTime = backEnd.refdef.floatTime - tess.shader->timeOffset;
 				R_TransformDlights( backEnd.refdef.num_dlights, backEnd.refdef.dlights, &backEnd.ori );
-			}
 
-			RB_SetModelView( backEnd.ori.modelMatrix );
+				backEnd.gpuEntityIndex = gpuWorldEntityIndex;
+			}
 
 			//
 			// change depthrange if needed
@@ -953,12 +972,12 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			// set up the transformation matrix
 			R_RotateForEntity( backEnd.currentEntity, &backEnd.viewParms, &backEnd.ori );
 
+			backEnd.gpuEntityIndex = RB_UploadEntityData(backEnd.currentEntity, backEnd.ori.modelMatrix);
+
 			// set up the dynamic lighting if needed
 			if ( backEnd.currentEntity->needDlights ) {
 				R_TransformDlights( backEnd.refdef.num_dlights, backEnd.refdef.dlights, &backEnd.ori );
 			}
-
-			RB_SetModelView( backEnd.ori.modelMatrix );
 
 			depthRange = pRender->depthRange;
 			switch ( depthRange )
@@ -1059,7 +1078,8 @@ void	RB_SetGL2D (void) {
 	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
 	RB_SetNoClipPlane( view );
 	RB_SetViewParams( view );
-	RB_SetModelView( s_identityMatrix );
+
+	backEnd.gpuEntityIndex = RB_UploadEntityData(&backEnd.entity2D, s_identityMatrix);
 
 	GL_State( GLS_DEPTHTEST_DISABLE |
 			  GLS_SRCBLEND_SRC_ALPHA |

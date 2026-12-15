@@ -28,6 +28,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "rd-common/tr_common.h"
 #include "ghoul2/ghoul2_shared.h" //rwwRMG - added
 // glad must be the only GL header: it errors out if <GL/gl.h> was included first.
+#include <cstdint>
 #include <glad/gl.h>
 
 #define GL_INDEX_TYPE		GL_UNSIGNED_SHORT
@@ -965,7 +966,7 @@ typedef struct backEndState_s {
 	trRefdef_t	refdef;
 	viewParms_t	viewParms;
 	uint32_t	viewParamsOffset;	// gpuViewParams_t in the ring (word offset), RB_SetViewParams
-	uint32_t	entityParamsOffset;	// gpuEntityParams_t in the ring (word offset), RB_SetEntityParams
+	uint32_t	gpuEntityIndex;
 	orientationr_t	ori;		// Can't use or as it is a c++ reserved word DREWS 2/2/2002
 	backEndCounters_t	pc;
 	qboolean	isHyperspace;
@@ -1243,18 +1244,25 @@ struct gpuViewParams_t
 	float clipPlane[4];
 };
 
-// Per-entity constants, written when the entity changes (RB_SetModelView). Mirrors EntityParams in common.glsl.
-struct gpuEntityParams_t
+struct gpuEntityData_t
 {
-	float modelView[16];	// column-major, model to GL eye space
+	float modelViewMatrix[16];
+	uint32_t shaderRgba;
+	uint32_t renderfx;
+	uint32_t ambientLightRgba8;
+	uint32_t directionalLightRgba8;
+	vec4_t lightDirection;
+	uint32_t pad[8];
 };
+static_assert(sizeof(gpuEntityData_t) == 128, "entity data size mismatch");
+
 
 #define RB_NO_PARAMS UINT32_MAX	// view/entity params offset outside a frame's draws
 
 struct drawParams_t
 {
 	uint32_t viewParamsOffset = 0;		// set by RB_CopyDrawParams from backEnd
-	uint32_t entityParamsOffset = 0;	// set by RB_CopyDrawParams from backEnd
+	uint32_t entityIndex = 0;	// set by RB_CopyDrawParams from backEnd
 	uint32_t multitextureEnv = TEX_ENV_NONE;	// texEnv_t
 	uint32_t positionsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
@@ -1574,7 +1582,6 @@ void	GL_State( uint32_t stateVector );
 void	GL_Cull( int cullType );
 void	GL_BindPipeline(glslProgram_t program, uint32_t stateBits);
 void	GL_BindComputeProgram(glslComputeProgram_t program);
-void	RB_SetModelView( const float *modelView );
 
 #define GLS_SRCBLEND_ZERO						0x00000001
 #define GLS_SRCBLEND_ONE						0x00000002
@@ -1735,7 +1742,7 @@ struct shaderCommands_s
 	stageVars_t	svars QALIGN(16);
 
 	shader_t	*shader;
-  float   shaderTime;
+	float		shaderTime;
 	int			fogNum;
 
 	int			dlightBits;	// or together of all vertexDlightBits
@@ -1785,10 +1792,10 @@ void RB_DrawRect2D(const draw2DParams_t &params, uint32_t stateBits);
 // Write the params to the ring; later draws reference them until the next call.
 void RB_SetViewParams(const gpuViewParams_t &params);
 void RB_SetNoClipPlane(gpuViewParams_t &params);
-void RB_SetEntityParams(const gpuEntityParams_t &params);
 // Mark both missing, so a draw before the next RB_Set*Params asserts. Call when the ring region changes.
 void RB_ClearViewAndEntityParams();
 
+uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelViewMatrix);
 
 /*
 ============================================================

@@ -101,10 +101,11 @@ void main()
 	const DrawParams draw = drawParams[drawIndex];
 	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
 	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
+	const Entity entity = entities[draw.entityIndex];
 
 	uint v = uint(gl_VertexID);
 	vec3 position = LoadVec3(draw.positionOffset, v);
-	vec4 eyePos = LoadModelView(draw.entityParamsOffset) * vec4(position, 1.0);
+	vec4 eyePos = entity.modelViewMatrix * vec4(position, 1.0);
 
 	ViewParams view = LoadViewParams(draw.viewParamsOffset);
 

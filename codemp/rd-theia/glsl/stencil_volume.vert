@@ -1,12 +1,13 @@
 #version 460 core
 
 #include "ring.glsl"
+#include "q3shader.glsl"
 
 // stencilVolumeParams_t in tr_shadows.cpp: 16 bytes, so the array stride matches its size.
 struct StencilVolumeParams
 {
 	uint viewParamsOffset;		// ViewParams in dwords[]
-	uint entityParamsOffset;	// EntityParams in dwords[]
+	uint entityIndex; // index into entities[]
 	uint positionOffset;
 	uint pad;
 };
@@ -30,12 +31,6 @@ ViewParams LoadViewParams(uint offset)
 	return view;
 }
 
-// EntityParams (gpuEntityParams_t in tr_local.h): mat4 modelView at word 0.
-mat4 LoadModelView(uint offset)
-{
-	return LoadMat4(offset);
-}
-
 void main()
 {
 	const StencilVolumeParams draw = stencilVolumeParams[gl_BaseInstance];
@@ -44,5 +39,7 @@ void main()
 	vec3 position = LoadVec3(draw.positionOffset, v);
 	ViewParams view = LoadViewParams(draw.viewParamsOffset);
 
-	gl_Position = view.projection * LoadModelView(draw.entityParamsOffset) * vec4(position, 1.0);
+	const Entity entity = entities[draw.entityIndex];
+
+	gl_Position = view.projection * entity.modelViewMatrix * vec4(position, 1.0);
 }

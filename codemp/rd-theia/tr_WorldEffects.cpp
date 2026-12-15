@@ -1404,7 +1404,8 @@ void RB_RenderWorldEffects(void)
 	Com_Memcpy( view.projection, backEnd.viewParms.projectionMatrix, sizeof( view.projection ) );
 	RB_SetNoClipPlane( view );
 	RB_SetViewParams( view );
-	RB_SetModelView(backEnd.viewParms.world.modelMatrix);
+	
+	backEnd.gpuEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world.modelMatrix);
 
 
 	// Calculate Elapsed Time For Scale Purposes

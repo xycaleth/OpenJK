@@ -67,23 +67,18 @@ void RB_SetNoClipPlane(gpuViewParams_t &params)
 	params.clipPlane[3] = 1.0f;
 }
 
-void RB_SetEntityParams(const gpuEntityParams_t &params)
-{
-	backEnd.entityParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&params, sizeof(params)));
-}
-
 void RB_ClearViewAndEntityParams()
 {
 	backEnd.viewParamsOffset = RB_NO_PARAMS;
-	backEnd.entityParamsOffset = RB_NO_PARAMS;
+	backEnd.gpuEntityIndex = RB_NO_PARAMS;
 }
 
 uint32_t RB_CopyDrawParams(const drawParams_t &params)
 {
-	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.entityParamsOffset != RB_NO_PARAMS);
+	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.gpuEntityIndex != RB_NO_PARAMS);
 	drawParams_t drawParams = params;
 	drawParams.viewParamsOffset = backEnd.viewParamsOffset;
-	drawParams.entityParamsOffset = backEnd.entityParamsOffset;
+	drawParams.entityIndex = backEnd.gpuEntityIndex;
 
 	// one store: the ring is write-combined, see gpuAlloc_t
 	gpuAlloc_t alloc = R_RingAllocCopy(&drawParams, sizeof(drawParams), sizeof(params));

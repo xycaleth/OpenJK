@@ -6,8 +6,8 @@
 // drawParams_t in tr_local.h: 64 bytes, so the array stride matches sizeof(drawParams_t).
 struct DrawParams
 {
-	uint viewParamsOffset;		// ViewParams in dwords[]
-	uint entityParamsOffset;	// EntityParams in dwords[]
+	uint viewParamsOffset; // ViewParams in dwords[]
+	uint entityIndex; // index into entities[]
 	uint multitextureEnv;
 	uint positionOffset;
 	uint texCoord0Offset;
@@ -56,12 +56,6 @@ ViewParams LoadViewParams(uint offset)
 	view.projection = LoadMat4(offset);
 	view.clipPlane = LoadVec4(offset + 16u, 0);
 	return view;
-}
-
-// EntityParams (gpuEntityParams_t in tr_local.h): mat4 modelView at word 0.
-mat4 LoadModelView(uint offset)
-{
-	return LoadMat4(offset);
 }
 
 // texEnv_t in tr_local.h

@@ -23,3 +23,23 @@ layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
 {
 	Q3ShaderStage shaderStages[];
 };
+
+struct Entity
+{
+	mat4 modelViewMatrix;
+	
+	uint shaderRgba;
+	uint renderfx;
+
+	// To be calculated at runtime in the future
+	uint ambientLight;
+	uint directionalLight;
+	vec4 lightDirection;
+
+	uint pad[8];
+};
+
+layout(std430, binding = 8) readonly buffer EntityData
+{
+	Entity entities[];
+};

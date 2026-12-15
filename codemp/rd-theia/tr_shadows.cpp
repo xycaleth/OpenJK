@@ -151,17 +151,17 @@ void R_RenderShadowEdges( void ) {
 	struct stencilVolumeParams_t
 	{
 		uint32_t viewOffset;
-		uint32_t entityOffset;
+		uint32_t entityIndex;
 		uint32_t positionsBufferOffset;
 		uint32_t pad;
 	};
 	static_assert(sizeof(stencilVolumeParams_t) == 16, "stencilVolumeParams_t must match the StencilVolumeParams array stride");
 
-	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.entityParamsOffset != RB_NO_PARAMS);
+	assert(backEnd.viewParamsOffset != RB_NO_PARAMS && backEnd.gpuEntityIndex != RB_NO_PARAMS);
 
 	const stencilVolumeParams_t params = {
 		.viewOffset = backEnd.viewParamsOffset,
-		.entityOffset = backEnd.entityParamsOffset,
+		.entityIndex = backEnd.gpuEntityIndex,
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 	};
 	// one store: the ring is write-combined, see gpuAlloc_t
