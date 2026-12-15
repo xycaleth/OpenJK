@@ -1265,6 +1265,7 @@ struct drawParams_t
 	uint32_t entityIndex = 0;	// set by RB_CopyDrawParams from backEnd
 	uint32_t multitextureEnv = TEX_ENV_NONE;	// texEnv_t
 	uint32_t positionsBufferOffset = 0;
+	uint32_t normalsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
 	uint32_t texCoord1BufferOffset = 0;
 	uint32_t colorBufferOffset = 0;
@@ -1275,7 +1276,7 @@ struct drawParams_t
 	uint32_t alphaGen = AGEN_SKIP;
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
-static_assert(sizeof(drawParams_t) == 64, "drawParams_t must match the DrawParams array stride");
+static_assert(sizeof(drawParams_t) == 68, "drawParams_t must match the DrawParams array stride");
 
 struct draw2DParams_t
 {
@@ -1309,10 +1310,10 @@ inline void R_VirtualRectToNDC(float x, float y, float w, float h, vec2_t pos0, 
 }
 
 // Allocate size bytes from the current frame's ring buffer region.
-gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo);
+gpuAlloc_t R_RingAlloc(size_t size, size_t alignment);
 
 // Allocate from the current frame's ring buffer region and copy data into it.
-gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo = 16);
+gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignment = 16);
 
 // Allocate size bytes from the staging buffer, the source for texture and buffer uploads.
 gpuAlloc_t R_StagingBufferAlloc(size_t size);

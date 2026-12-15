@@ -3,13 +3,13 @@
 
 #include "ring.glsl"
 
-// drawParams_t in tr_local.h: 64 bytes, so the array stride matches sizeof(drawParams_t).
 struct DrawParams
 {
 	uint viewParamsOffset; // ViewParams in dwords[]
 	uint entityIndex; // index into entities[]
 	uint multitextureEnv;
 	uint positionOffset;
+	uint normalOffset;
 	uint texCoord0Offset;
 	uint texCoord1Offset;
 	uint colorOffset;

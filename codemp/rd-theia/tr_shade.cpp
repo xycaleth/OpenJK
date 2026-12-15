@@ -289,7 +289,7 @@ t1 = most downstream according to spec
 */
 static void DrawMultitextured(
 	shaderCommands_t *input, int stage, const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer,
-	const gpuAlloc_t& colorBuffer, const fogState_t &fogState, int glslRgbGen )
+	const gpuAlloc_t& normalBuffer, const gpuAlloc_t& colorBuffer, const fogState_t &fogState, int glslRgbGen )
 {
 	shaderStage_t	*pStage;
 
@@ -322,6 +322,7 @@ static void DrawMultitextured(
 	const uint32_t drawIndex = RB_CopyDrawParams({
 		.multitextureEnv = r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv,
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
+		.normalsBufferOffset = RB_ShaderWordOffset(normalBuffer),
 		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
@@ -1476,6 +1477,7 @@ static fogState_t RB_IterateStagesGeneric(
 	shaderCommands_t *input,
 	const gpuAlloc_t &positionsBuffer,
 	const gpuAlloc_t &indexBuffer,
+	const gpuAlloc_t &normalBuffer,
 	const gpuAlloc_t &surfaceColorBuffer)
 {
 	int stage;
@@ -1606,7 +1608,7 @@ static fogState_t RB_IterateStagesGeneric(
 				colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			}
 
-			DrawMultitextured( input, stage, positionsBuffer, indexBuffer, colorBuffer, fogState, glslRgbGen );
+			DrawMultitextured( input, stage, positionsBuffer, indexBuffer, normalBuffer, colorBuffer, fogState, glslRgbGen );
 		}
 		else
 		{
@@ -1671,6 +1673,7 @@ static fogState_t RB_IterateStagesGeneric(
 
 			const uint32_t drawIndex = RB_CopyDrawParams({
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
+				.normalsBufferOffset = RB_ShaderWordOffset(normalBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 				.fog = fogState,
@@ -1751,6 +1754,7 @@ void RB_StageIteratorGeneric( void )
 
 	gpuAlloc_t pb = R_RingAllocCopy(tess.xyz, tess.numVertexes * sizeof(tess.xyz[0]));
 	gpuAlloc_t ib = R_RingAllocCopy(tess.indexes, tess.numIndexes * sizeof(tess.indexes[0]));
+	gpuAlloc_t normalBuffer = R_RingAllocCopy(tess.normal, tess.numVertexes * sizeof(tess.normal[0]));
 
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(tess.vertexColors, tess.numVertexes * sizeof(tess.vertexColors[0]));
 	#if 0
@@ -1774,7 +1778,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	// call shader function
 	//
-	const fogState_t fogState = RB_IterateStagesGeneric(input, pb, ib, colorBuffer);
+	const fogState_t fogState = RB_IterateStagesGeneric(input, pb, ib, normalBuffer, colorBuffer);
 
 	//
 	// now do any dynamic lighting needed

@@ -24,25 +24,27 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 #include "tr_local.h"
 #include <GL/gl.h>
 
-gpuAlloc_t R_RingAlloc(size_t size, size_t alignAsPowerOfTwo)
+gpuAlloc_t R_RingAlloc(size_t size, size_t alignment)
 {
-	assert(alignAsPowerOfTwo != 0 && (alignAsPowerOfTwo & (alignAsPowerOfTwo - 1)) == 0);
+	assert(alignment != 0);
 
-	const size_t head = (gpu.ringBufferHead + alignAsPowerOfTwo - 1) & ~(alignAsPowerOfTwo - 1);
-	if (head + size > gpu.ringBufferRegionSize)
+	const size_t regionStart = gpu.ringBufferFrame * gpu.ringBufferRegionSize;
+	const size_t offset = ((regionStart + gpu.ringBufferHead + alignment - 1) / alignment) * alignment;
+	const size_t head = offset - regionStart;
+
+	if ((head + size) > gpu.ringBufferRegionSize)
 	{
 		Com_Error(ERR_FATAL, "Ring buffer overflow: %zu + %zu > %zu bytes (raise r_ringBufferMbPerFrame)\n",
 			head, size, gpu.ringBufferRegionSize);
 	}
 	gpu.ringBufferHead = head + size;
 
-	const size_t offset = gpu.ringBufferFrame * gpu.ringBufferRegionSize + head;
 	return { gpu.ringBufferData + offset, offset };
 }
 
-gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignAsPowerOfTwo)
+gpuAlloc_t R_RingAllocCopy(const void *data, size_t size, size_t alignment)
 {
-	gpuAlloc_t alloc = R_RingAlloc(size, alignAsPowerOfTwo);
+	gpuAlloc_t alloc = R_RingAlloc(size, alignment);
 	Com_Memcpy(alloc.ptr, data, size);
 	return alloc;
 }
