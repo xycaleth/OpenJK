@@ -664,9 +664,9 @@ uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelView
 	entityData->renderfx = entity->e.renderfx;
 	entityData->ambientLightRgba8 = entity->ambientLightInt;
 	entityData->directionalLightRgba8 = ColorBytes4(
-		entity->directedLight[0] / 255.0f,
-		entity->directedLight[1] / 255.0f,
-		entity->directedLight[2] / 255.0f,
+		Q_min(1.0f, entity->directedLight[0] / 255.0f),
+		Q_min(1.0f, entity->directedLight[1] / 255.0f),
+		Q_min(1.0f, entity->directedLight[2] / 255.0f),
 		1.0f);
 	VectorCopy(entity->lightDir, entityData->lightDirection);
 	entityData->lightDirection[3] = 0.0f;

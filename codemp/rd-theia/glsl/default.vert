@@ -15,9 +15,8 @@ invariant gl_Position;
 
 float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
 
-vec4 CalcColor(DrawParams draw, Entity entity, uint vertexID, uint shaderIndex, uint stageIndex)
+vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, uint shaderIndex, uint stageIndex)
 {
-	const vec4 inputColor = UnpackColor(dwords[draw.colorOffset + vertexID * draw.colorStride]);
 	if (draw.rgbGen == CGEN_BAD || shaderIndex == 0x0FFFFFFFu) {
 		return inputColor;
 	}
@@ -55,8 +54,23 @@ vec4 CalcColor(DrawParams draw, Entity entity, uint vertexID, uint shaderIndex, 
 	case CGEN_ONE_MINUS_ENTITY:
 		color = vec4(1.0) - shaderRgba;
 		break;
-	case CGEN_LIGHTING_DIFFUSE:
-	case CGEN_LIGHTING_DIFFUSE_ENTITY:
+	case CGEN_LIGHTING_DIFFUSE: {
+		const float NL = max(0.0, dot(normal, entity.lightDirection.xyz));
+		const vec3 ambientLight = unpackUnorm4x8(entity.ambientLight).rgb;
+		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
+
+		color = vec4(min(vec3(1.0), ambientLight + NL*directionalLight), 1.0);
+		break;
+	}
+	case CGEN_LIGHTING_DIFFUSE_ENTITY: {
+		const float NL = max(0.0, dot(normal, entity.lightDirection.xyz));
+		const vec3 ambientLight = unpackUnorm4x8(entity.ambientLight).rgb;
+		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
+
+		color = vec4(min(vec3(1.0), ambientLight + NL*directionalLight), shaderRgba.a);
+		color.rgb *= shaderRgba.rgb;
+		break;
+	}
 	case CGEN_WAVEFORM:
 	case CGEN_LIGHTMAPSTYLE:
 	default:
@@ -115,6 +129,9 @@ void main()
 	uint v = uint(gl_VertexID);
 	vec3 position = LoadVec3(draw.positionOffset, v);
 	vec4 eyePos = entity.modelViewMatrix * vec4(position, 1.0);
+	
+	const vec4 color = UnpackColor(dwords[draw.colorOffset + v * draw.colorStride]);
+	const vec3 normal = LoadVec3(draw.normalOffset, v);
 
 	ViewParams view = LoadViewParams(draw.viewParamsOffset);
 
@@ -122,7 +139,7 @@ void main()
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
 	out_FogDepth = abs(eyePos.z);
-	out_Color = CalcColor(draw, entity, v, shaderIndex, stageIndex);
+	out_Color = CalcColor(draw, entity, color, normal, shaderIndex, stageIndex);
 	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
 	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
 	out_DrawIndex = drawIndex;
