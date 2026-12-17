@@ -37,6 +37,11 @@ struct Q3ShaderStage
 	uint packedTcModData;
 
 	uint blendFunc; // (hi, lo) = (src, dst) blend funcs
+	
+	vec4 tc0GenVector0;
+	vec4 tc0GenVector1;
+	vec4 tc1GenVector0;
+	vec4 tc1GenVector1;
 };
 
 layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
@@ -63,3 +68,23 @@ layout(std430, binding = 8) readonly buffer EntityData
 {
 	Entity entities[];
 };
+ 
+#define TCGEN_BAD 0
+#define TCGEN_IDENTITY 1
+#define TCGEN_LIGHTMAP 2
+#define TCGEN_LIGHTMAP1 3
+#define TCGEN_LIGHTMAP2 4
+#define TCGEN_LIGHTMAP3 5
+#define TCGEN_TEXTURE 6
+#define TCGEN_ENVIRONMENT_MAPPED 7
+#define TCGEN_FOG 8
+#define TCGEN_VECTOR 9
+ 
+#define TMOD_NONE 0
+#define TMOD_TRANSFORM 1
+#define TMOD_TURBULENT 2
+#define TMOD_SCROLL 3
+#define TMOD_SCALE 4
+#define TMOD_STRETCH 5
+#define TMOD_ROTATE 6
+#define TMOD_ENTITY_TRANSLATE 7

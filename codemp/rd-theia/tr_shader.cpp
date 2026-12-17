@@ -2667,6 +2667,10 @@ struct gpuShaderStageData_t
 	uint32_t packedTcGenData;
 	uint32_t packedTcModData;
 	uint32_t blendFunc;
+	vec4_t tc0GenVector0;
+	vec4_t tc0GenVector1;
+	vec4_t tc1GenVector0;
+	vec4_t tc1GenVector1;
 };
 
 static bool IsMultiStageGLSLSupported(const shader_t *shader)
@@ -2842,8 +2846,8 @@ static void UploadGPUShaderData(shader_t *shader)
 		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
 		data->packedTcGenData =
 			(stage->bundle[1].image != nullptr ? 1 : 0) |
-			((((uint32_t)stage->bundle[0].tcGen) & 0x7) << 1) |
-			((((uint32_t)stage->bundle[1].tcGen) & 0x7) << 5);
+			((((uint32_t)stage->bundle[0].tcGen) & 0xF) << 1) |
+			((((uint32_t)stage->bundle[1].tcGen) & 0xF) << 5);
 
 		uint32_t packedTcModData = 0;
 		packedTcModData |= (stage->bundle[0].numTexMods & 0x3) << 0;
@@ -2862,6 +2866,16 @@ static void UploadGPUShaderData(shader_t *shader)
 		}
 
 		data->packedTcModData = packedTcModData;
+
+		if (stage->bundle[0].tcGen == TCGEN_VECTOR) {
+			VectorCopy(stage->bundle[0].tcGenVectors[0], data->tc0GenVector0);
+			VectorCopy(stage->bundle[0].tcGenVectors[1], data->tc0GenVector1);
+		}
+
+		if (stage->bundle[1].tcGen == TCGEN_VECTOR) {
+			VectorCopy(stage->bundle[1].tcGenVectors[0], data->tc1GenVector0);
+			VectorCopy(stage->bundle[1].tcGenVectors[1], data->tc1GenVector1);
+		}
 	}
 
 	shader->gpuShaderIndex = shaderAllocOffset / sizeof(gpuShaderData_t);

@@ -135,11 +135,11 @@ gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size)
 	return alloc;
 }
 
-size_t R_StaticBufferAlloc(size_t size, size_t alignAsPowerOfTwo)
+size_t R_StaticBufferAlloc(size_t size, size_t alignment)
 {
-	assert(alignAsPowerOfTwo != 0 && (alignAsPowerOfTwo & (alignAsPowerOfTwo - 1)) == 0);
+	assert(alignment != 0);
 
-	const size_t offset = (gpu.staticBufferHead + alignAsPowerOfTwo - 1) & ~(alignAsPowerOfTwo - 1);
+	const size_t offset = ((gpu.staticBufferHead + alignment - 1) / alignment) * alignment;
 	if (offset + size > gpu.staticBufferSize)
 	{
 		Com_Error(ERR_FATAL, "Static buffer overflow: %zu + %zu > %zu bytes (raise r_staticBufferMbSize)\n",
@@ -150,9 +150,9 @@ size_t R_StaticBufferAlloc(size_t size, size_t alignAsPowerOfTwo)
 	return offset;
 }
 
-size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignAsPowerOfTwo)
+size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignment)
 {
-	const size_t offset = R_StaticBufferAlloc(size, alignAsPowerOfTwo);
+	const size_t offset = R_StaticBufferAlloc(size, alignment);
 	glCopyNamedBufferSubData(gpu.stagingBuffer, gpu.staticBuffer, stagingOffset, offset, size);
 	return offset;
 }

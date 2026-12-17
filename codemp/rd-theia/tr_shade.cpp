@@ -288,8 +288,16 @@ t1 = most downstream according to spec
 ===================
 */
 static void DrawMultitextured(
-	shaderCommands_t *input, int stage, const gpuAlloc_t& positionsBuffer, const gpuAlloc_t& indexBuffer,
-	const gpuAlloc_t& normalBuffer, const gpuAlloc_t& colorBuffer, const fogState_t &fogState, int glslRgbGen )
+	shaderCommands_t *input,
+	int stage,
+	const gpuAlloc_t& positionsBuffer,
+	const gpuAlloc_t& indexBuffer,
+	const gpuAlloc_t& normalBuffer,
+	const gpuAlloc_t& surfaceTexCoordsBuffer,
+	const gpuAlloc_t& colorBuffer,
+	const fogState_t &fogState,
+	int glslRgbGen,
+	bool glslTcGen )
 {
 	shaderStage_t	*pStage;
 
@@ -315,16 +323,23 @@ static void DrawMultitextured(
 	GL_SelectTexture( 1 );
 	R_BindAnimatedImage( &pStage->bundle[1] );
 
-	const size_t texCoordsSize = tess.numVertexes * sizeof(tess.svars.texcoords[0][0]);
-	const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], texCoordsSize);
-	const gpuAlloc_t texCoords1 = R_RingAllocCopy(tess.svars.texcoords[1], texCoordsSize);
+	uint32_t tc0BufferOffset = 0;
+	uint32_t tc1BufferOffset = 0;
+	if (glslTcGen) {
+		tc0BufferOffset = RB_ShaderWordOffset(surfaceTexCoordsBuffer);
+	} else {
+		gpuAlloc_t texCoords0Buffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
+		gpuAlloc_t texCoords1Buffer = R_RingAllocCopy(tess.svars.texcoords[1], tess.numVertexes * sizeof(tess.svars.texcoords[1][0]));
+		tc0BufferOffset = RB_ShaderWordOffset(texCoords0Buffer);
+		tc1BufferOffset = RB_ShaderWordOffset(texCoords1Buffer);
+	}
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
-		.multitextureEnv = r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv,
+		.dataBits = ((r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv) & 0x3) | (glslTcGen ? 4 : 0),
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.normalsBufferOffset = RB_ShaderWordOffset(normalBuffer),
-		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
-		.texCoord1BufferOffset = RB_ShaderWordOffset(texCoords1),
+		.texCoord0BufferOffset = tc0BufferOffset,
+		.texCoord1BufferOffset = tc1BufferOffset,
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.fog = fogState,
 		.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
@@ -596,7 +611,7 @@ static void ProjectDlightTexture2(const gpuAlloc_t& positionsBuffer) {
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(oldTexCoordsArray, numVertexes * sizeof(oldTexCoordsArray[0]));
 
 			const uint32_t drawIndex = RB_CopyDrawParams({
-				.multitextureEnv = TEX_ENV_MODULATE,
+				.dataBits = TEX_ENV_MODULATE,
 				.positionsBufferOffset = RB_ShaderWordOffset(vertCoordsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
 				.texCoord1BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
@@ -927,7 +942,7 @@ static void ProjectDlightTexture(const gpuAlloc_t& positionsBuffer) {
 			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 			const uint32_t drawIndex = RB_CopyDrawParams({
-				.multitextureEnv = TEX_ENV_MODULATE,
+				.dataBits = TEX_ENV_MODULATE,
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.texCoord0BufferOffset = RB_ShaderWordOffset(oldTexCoordsBuffer),
 				.texCoord1BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
@@ -1333,7 +1348,7 @@ avoidGen:
 ComputeTexCoords
 ===============
 */
-static void ComputeTexCoords( shaderStage_t *pStage ) {
+static void ComputeTexCoords( shaderStage_t *pStage, bool *glslCompatible ) {
 	int		i;
 	int		b;
     float	*texcoords;
@@ -1388,6 +1403,7 @@ static void ComputeTexCoords( shaderStage_t *pStage ) {
 			break;
 		case TCGEN_FOG:
 			RB_CalcFogTexCoords( ( float * ) tess.svars.texcoords[b] );
+			*glslCompatible = false;
 			break;
 		case TCGEN_ENVIRONMENT_MAPPED:
 			if ( r_environmentMapping->integer ) {
@@ -1396,6 +1412,7 @@ static void ComputeTexCoords( shaderStage_t *pStage ) {
 			else {
 				memset( tess.svars.texcoords[b], 0, sizeof( float ) * 2 * tess.numVertexes );
 			}
+			*glslCompatible = false;
 			break;
 		case TCGEN_BAD:
 			return;
@@ -1414,36 +1431,43 @@ static void ComputeTexCoords( shaderStage_t *pStage ) {
 			case TMOD_TURBULENT:
 				RB_CalcTurbulentTexCoords( &pStage->bundle[b].texMods[tm].wave,
 						                 ( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			case TMOD_ENTITY_TRANSLATE:
 				RB_CalcScrollTexCoords( backEnd.currentEntity->e.shaderTexCoord,
 									 ( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			case TMOD_SCROLL:
 				RB_CalcScrollTexCoords( pStage->bundle[b].texMods[tm].translate,	//scroll unioned
 										 ( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			case TMOD_SCALE:
 				RB_CalcScaleTexCoords( pStage->bundle[b].texMods[tm].translate,
 									 ( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			case TMOD_STRETCH:
 				RB_CalcStretchTexCoords( &pStage->bundle[b].texMods[tm].wave,
 						               ( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			case TMOD_TRANSFORM:
 				RB_CalcTransformTexCoords( &pStage->bundle[b].texMods[tm],
 						                 ( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			case TMOD_ROTATE:
 				RB_CalcRotateTexCoords( pStage->bundle[b].texMods[tm].translate[0],
 										( float * ) tess.svars.texcoords[b] );
+				*glslCompatible = false;
 				break;
 
 			default:
@@ -1476,6 +1500,7 @@ static fogState_t RB_IterateStagesGeneric(
 	const gpuAlloc_t &positionsBuffer,
 	const gpuAlloc_t &indexBuffer,
 	const gpuAlloc_t &normalBuffer,
+	const gpuAlloc_t &surfaceTexCoordsBuffer,
 	const gpuAlloc_t &surfaceColorBuffer)
 {
 	int stage;
@@ -1592,7 +1617,8 @@ static fogState_t RB_IterateStagesGeneric(
 		{ //this means ignore this, while we do a fade-out
 			ComputeColors( pStage, forceRGBGen, &glslRgbGen );
 		}
-		ComputeTexCoords( pStage );
+		bool glslTcGen = true;
+		ComputeTexCoords( pStage, &glslTcGen );
 
 		//
 		// do multitexture
@@ -1606,7 +1632,17 @@ static fogState_t RB_IterateStagesGeneric(
 				colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			}
 
-			DrawMultitextured( input, stage, positionsBuffer, indexBuffer, normalBuffer, colorBuffer, fogState, glslRgbGen );
+			DrawMultitextured(
+				input,
+				stage,
+				positionsBuffer,
+				indexBuffer,
+				normalBuffer,
+				surfaceTexCoordsBuffer,
+				colorBuffer,
+				fogState,
+				glslRgbGen,
+				glslTcGen );
 		}
 		else
 		{
@@ -1660,7 +1696,6 @@ static fogState_t RB_IterateStagesGeneric(
 
 			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
-			const gpuAlloc_t texCoords0 = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 			gpuAlloc_t colorBuffer;
 			if (glslRgbGen != CGEN_BAD) {
@@ -1669,10 +1704,18 @@ static fogState_t RB_IterateStagesGeneric(
 				colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			}
 
+			gpuAlloc_t texCoordsBuffer;
+			if (glslTcGen) {
+				texCoordsBuffer = surfaceTexCoordsBuffer;
+			} else {
+				texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
+			}
+
 			const uint32_t drawIndex = RB_CopyDrawParams({
+				.dataBits = (glslTcGen ? 4u : 0),
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.normalsBufferOffset = RB_ShaderWordOffset(normalBuffer),
-				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoords0),
+				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 				.fog = fogState,
 				.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
@@ -1755,11 +1798,7 @@ void RB_StageIteratorGeneric( void )
 	gpuAlloc_t normalBuffer = R_RingAllocCopy(tess.normal, tess.numVertexes * sizeof(tess.normal[0]));
 
 	gpuAlloc_t colorBuffer = R_RingAllocCopy(tess.vertexColors, tess.numVertexes * sizeof(tess.vertexColors[0]));
-	#if 0
-	if (input->shader->gpuShaderIndex != UINT32_MAX) {
-		UploadTexCoords(input);
-	}
-	#endif
+	gpuAlloc_t texCoordsBuffer = UploadTexCoords(input);
 
 	//
 	// set face culling appropriately
@@ -1776,7 +1815,13 @@ void RB_StageIteratorGeneric( void )
 	//
 	// call shader function
 	//
-	const fogState_t fogState = RB_IterateStagesGeneric(input, pb, ib, normalBuffer, colorBuffer);
+	const fogState_t fogState = RB_IterateStagesGeneric(
+		input,
+		pb,
+		ib,
+		normalBuffer,
+		texCoordsBuffer,
+		colorBuffer);
 
 	//
 	// now do any dynamic lighting needed

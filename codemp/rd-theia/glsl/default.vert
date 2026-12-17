@@ -114,6 +114,71 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, Q3S
 	return color;
 }
 
+vec2 CalcTexCoordsForBundle(DrawParams draw, vec3 position, uint vertexID, Q3Shader shader, uint tcGen, vec3 tcGenVector0, vec3 tcGenVector1)
+{
+	switch (tcGen) {
+		case TCGEN_TEXTURE:
+			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets);
+		case TCGEN_LIGHTMAP:
+			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 1);
+		case TCGEN_LIGHTMAP1:
+			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 2);
+		case TCGEN_LIGHTMAP2:
+			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 3);
+		case TCGEN_LIGHTMAP3:
+			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 4);
+		case TCGEN_IDENTITY:
+			return vec2(0.0);
+		case TCGEN_VECTOR:
+			return vec2(
+				dot(position, tcGenVector0),
+				dot(position, tcGenVector1)
+			);
+		case TCGEN_ENVIRONMENT_MAPPED:
+		case TCGEN_FOG:
+		case TCGEN_BAD:
+			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets);
+	}
+}
+
+vec4 CalcTexCoords(DrawParams draw, vec3 position, uint vertexID, Q3Shader shader, Q3ShaderStage stage)
+{
+	const bool useTcGen = bitfieldExtract(draw.dataBits, 2, 1) != 0;
+	if (!useTcGen) {
+		return vec4(
+			LoadVec2(draw.texCoord0Offset, vertexID),
+			LoadVec2(draw.texCoord1Offset, vertexID)
+		);
+	} else {
+		const bool isMultitexture = bitfieldExtract(stage.packedTcGenData, 0, 1) != 0;
+		const uint tcGen0 = bitfieldExtract(stage.packedTcGenData, 1, 4);
+
+		vec4 tc = vec4(0.0);
+		tc.st = CalcTexCoordsForBundle(
+			draw,
+			position,
+			vertexID,
+			shader,
+			tcGen0,
+			stage.tc0GenVector0.xyz,
+			stage.tc0GenVector1.xyz);
+
+		if (isMultitexture) {
+			const uint tcGen1 = bitfieldExtract(stage.packedTcGenData, 5, 4);
+			tc.pq = CalcTexCoordsForBundle(
+				draw,
+				position,
+				vertexID,
+				shader,
+				tcGen1,
+				stage.tc1GenVector0.xyz,
+				stage.tc1GenVector1.xyz);
+		}
+		
+		return tc;
+	}
+}
+
 void main()
 {
 	const uint drawIndex = uint(gl_BaseInstance);
@@ -134,22 +199,16 @@ void main()
 	gl_Position = view.projection * eyePos;
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
-	if (shaderIndex != 0x0FFFFFFFu) {
+	if (shaderIndex != 0x0FFFFFFFu ) {
 		const Q3Shader shader = shaders[shaderIndex];
 		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
 		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		const bool isMultitexture = bitfieldExtract(stage.packedTcGenData, 0, 1) != 0;
-
 		out_Color = CalcColor(draw, entity, color, normal, shader, stage);
 		
-		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
-
-		if (isMultitexture) {
-			out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
-		} else {
-			out_TexCoord1 = vec2(0.0);
-		}
+		const vec4 texCoords = CalcTexCoords(draw, position, v, shader, stage);
+		out_TexCoord0 = texCoords.st;
+		out_TexCoord1 = texCoords.pq;
 	} else {
 		out_Color = color;
 		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);

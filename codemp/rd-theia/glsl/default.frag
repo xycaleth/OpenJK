@@ -41,9 +41,10 @@ vec4 ApplyFog(DrawParams draw, vec4 color)
 void main()
 {
 	const DrawParams draw = drawParams[in_DrawIndex];
+	const uint multitextureEnv = bitfieldExtract(draw.dataBits, 0, 2);
 
 	vec4 color = vec4(0.0);
-	switch (draw.multitextureEnv) {
+	switch (multitextureEnv) {
 		case TEX_ENV_NONE:
 			color = texture(u_texture0, in_TexCoord0);
 			break;

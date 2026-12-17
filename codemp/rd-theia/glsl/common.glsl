@@ -7,7 +7,7 @@ struct DrawParams
 {
 	uint viewParamsOffset; // ViewParams in dwords[]
 	uint entityIndex; // index into entities[]
-	uint multitextureEnv;
+	uint dataBits;
 	uint positionOffset;
 	uint normalOffset;
 	uint texCoord0Offset;

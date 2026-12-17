@@ -1263,7 +1263,9 @@ struct drawParams_t
 {
 	uint32_t viewParamsOffset = 0;		// set by RB_CopyDrawParams from backEnd
 	uint32_t entityIndex = 0;	// set by RB_CopyDrawParams from backEnd
-	uint32_t multitextureEnv = TEX_ENV_NONE;	// texEnv_t
+	// bit 0-1 - tex env
+	// bit 2 - glsl compatible
+	uint32_t dataBits = 0;
 	uint32_t positionsBufferOffset = 0;
 	uint32_t normalsBufferOffset = 0;
 	uint32_t texCoord0BufferOffset = 0;
@@ -1322,8 +1324,8 @@ gpuAlloc_t R_StagingBufferAlloc(size_t size);
 gpuAlloc_t R_StagingBufferAllocCopy(const void *data, size_t size);
 
 // These return offsets, not a gpuAlloc_t, because the CPU can't write to the static buffer.
-size_t R_StaticBufferAlloc(size_t size, size_t alignAsPowerOfTwo);
-size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignAsPowerOfTwo);
+size_t R_StaticBufferAlloc(size_t size, size_t alignment);
+size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignment);
 
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.
