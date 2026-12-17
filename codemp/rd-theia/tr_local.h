@@ -1330,6 +1330,7 @@ size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignme
 // Fence the region written this frame and move to the next one, waiting for
 // the GPU to finish with it. Call once per frame, after the last draw.
 void R_RingEndFrame();
+void R_BufferList_f();
 
 void R_CreateFramebuffers();
 void R_BindFramebuffer(const gpuFbo_t *fbo, int viewportWidth, int viewportHeight);

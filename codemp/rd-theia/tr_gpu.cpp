@@ -157,6 +157,53 @@ size_t R_StaticBufferAllocCopy(size_t stagingOffset, size_t size, size_t alignme
 	return offset;
 }
 
+// Read-only: fences that have signalled stay unretired until an allocation needs the space.
+static uint64_t R_StagingBufferCompletedPos()
+{
+	uint64_t completedPos = gpu.stagingBufferTailPos;
+	for (uint64_t i = gpu.stagingNumFencesRetired; i < gpu.stagingNumFencesIssued; i++)
+	{
+		const gpuStagingFence_t &fence = gpu.stagingBufferSyncs[i % MAX_STAGING_FENCES];
+		GLint status = GL_UNSIGNALED;
+		glGetSynciv(fence.sync, GL_SYNC_STATUS, 1, nullptr, &status);
+		if (status != GL_SIGNALED)
+		{
+			break;
+		}
+		completedPos = fence.position;
+	}
+	return completedPos;
+}
+
+static void R_PrintBufferRow(const char *name, size_t size, size_t used, const char *note = "")
+{
+	const double toMB = 1.0 / (1024.0 * 1024.0);
+	ri.Printf(PRINT_ALL, "%-16s %10.2f %10.2f %10.2f%s%s\n", name, size * toMB, used * toMB, (size - used) * toMB, *note ? "  " : "", note);
+}
+
+void R_BufferList_f()
+{
+	ri.Printf(PRINT_ALL, "%-16s %10s %10s %10s\n", "buffer", "size MB", "used MB", "free MB");
+
+	R_PrintBufferRow("ring", gpu.ringBufferRegionSize, gpu.ringBufferLastFrameBytes,
+		va("per frame, x%d frames; last frame used, peak %.2f MB", RING_BUFFER_FRAMES, gpu.ringBufferHighWater / (1024.0 * 1024.0)));
+
+	const size_t stagingInFlight = gpu.stagingBufferHeadPos - R_StagingBufferCompletedPos();
+	R_PrintBufferRow("staging", gpu.stagingBufferSize, stagingInFlight, "used = not yet consumed by the GPU");
+
+	R_PrintBufferRow("static", gpu.staticBufferSize, gpu.staticBufferHead);
+
+	GLint64 fogSize = 0;
+	if (gpu.fogBuffer != 0)
+	{
+		glGetNamedBufferParameteri64v(gpu.fogBuffer, GL_BUFFER_SIZE, &fogSize);
+	}
+	R_PrintBufferRow("fog", fogSize, fogSize);
+
+	const size_t total = gpu.ringBufferRegionSize * RING_BUFFER_FRAMES + gpu.stagingBufferSize + gpu.staticBufferSize + fogSize;
+	ri.Printf(PRINT_ALL, "%.2f MB of buffer storage in total\n", total / (1024.0 * 1024.0));
+}
+
 static gpuFbo_t CreateFbo(const char *label, const GLuint *colorAttachments, size_t numColorAttachments, GLuint depthStencilAttachment, GLuint depthAttachment)
 {
 	GLuint name;

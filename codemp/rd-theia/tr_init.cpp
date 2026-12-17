@@ -1253,6 +1253,7 @@ static consoleCommand_t	commands[] = {
 	{ "gfxinfo",			GfxInfo_f },
 	{ "glsl_reload",	R_GLSLReload_f },
 	{ "glsl_list",		R_GLSLList_f },
+	{ "bufferlist",			R_BufferList_f },
 	{ "r_we",				R_WorldEffect_f },
 	{ "imagecacheinfo",		RE_RegisterImages_Info_f },
 	{ "modellist",			R_Modellist_f },
