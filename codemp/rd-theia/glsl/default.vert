@@ -15,16 +15,12 @@ invariant gl_Position;
 
 float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
 
-vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, uint shaderIndex, uint stageIndex)
+vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, Q3Shader shader, Q3ShaderStage stage)
 {
-	if (draw.rgbGen == CGEN_BAD || shaderIndex == 0x0FFFFFFFu) {
+	if (draw.rgbGen == CGEN_BAD) {
 		return inputColor;
 	}
 
-	const Q3Shader shader = shaders[shaderIndex];
-	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
-	
-	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
 	
@@ -80,6 +76,7 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, uin
 
 	switch (draw.alphaGen) {
 	default:
+	case AGEN_BLEND: // unused
 	case AGEN_SKIP:
 		break;
 	case AGEN_IDENTITY:
@@ -111,7 +108,6 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, uin
 	case AGEN_LIGHTING_SPECULAR:
 	case AGEN_WAVEFORM:
 	case AGEN_PORTAL:
-	case AGEN_BLEND:
 		break;
 	}
 
@@ -138,9 +134,28 @@ void main()
 	gl_Position = view.projection * eyePos;
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
+	if (shaderIndex != 0x0FFFFFFFu) {
+		const Q3Shader shader = shaders[shaderIndex];
+		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
+		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
+
+		const bool isMultitexture = bitfieldExtract(stage.packedTcGenData, 0, 1) != 0;
+
+		out_Color = CalcColor(draw, entity, color, normal, shader, stage);
+		
+		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
+
+		if (isMultitexture) {
+			out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
+		} else {
+			out_TexCoord1 = vec2(0.0);
+		}
+	} else {
+		out_Color = color;
+		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
+		out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
+	}
+	
 	out_FogDepth = abs(eyePos.z);
-	out_Color = CalcColor(draw, entity, color, normal, shaderIndex, stageIndex);
-	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
-	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
 	out_DrawIndex = drawIndex;
 }

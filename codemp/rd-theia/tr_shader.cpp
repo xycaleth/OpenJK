@@ -2658,11 +2658,14 @@ struct gpuShaderData_t
 	// hi 28 bits = first stage index
 	// lo 4 bits = num stages
 	uint32_t stagePackedData;
+	uint32_t numTexCoordSets;
 };
 
 struct gpuShaderStageData_t
 {
 	uint32_t packedConstantColor;
+	uint32_t packedTcGenData;
+	uint32_t packedTcModData;
 	uint32_t blendFunc;
 };
 
@@ -2807,6 +2810,7 @@ static void UploadGPUShaderData(shader_t *shader)
 	shaderData->stagePackedData =
 		(((stagesAllocOffset / sizeof(gpuShaderStageData_t)) & 0x0FFFFFFFu) << 4) |
 		(numUncollapsedStages & 0xF);
+	shaderData->numTexCoordSets = shader->numTexCoordSets;
 
 	int gpuStageIndex = 0;
 	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
@@ -2836,6 +2840,28 @@ static void UploadGPUShaderData(shader_t *shader)
 		#endif
 
 		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
+		data->packedTcGenData =
+			(stage->bundle[1].image != nullptr ? 1 : 0) |
+			((((uint32_t)stage->bundle[0].tcGen) & 0x7) << 1) |
+			((((uint32_t)stage->bundle[1].tcGen) & 0x7) << 5);
+
+		uint32_t packedTcModData = 0;
+		packedTcModData |= (stage->bundle[0].numTexMods & 0x3) << 0;
+		packedTcModData |= (stage->bundle[1].numTexMods & 0x3) << 2;
+
+		uint32_t bitOffset = 4;
+		for (int j = 0; j < stage->bundle[0].numTexMods; ++j) {
+			packedTcModData |= (((uint32_t)stage->bundle[0].texMods[j].type) & 0x7) << bitOffset;
+			bitOffset += 3;
+		}
+
+		bitOffset = 17;
+		for (int j = 0; j < stage->bundle[1].numTexMods; ++j) {
+			packedTcModData |= (((uint32_t)stage->bundle[1].texMods[j].type) & 0x7) << bitOffset;
+			bitOffset += 3;
+		}
+
+		data->packedTcModData = packedTcModData;
 	}
 
 	shader->gpuShaderIndex = shaderAllocOffset / sizeof(gpuShaderData_t);
