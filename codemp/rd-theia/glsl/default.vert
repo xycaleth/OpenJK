@@ -15,7 +15,7 @@ invariant gl_Position;
 
 float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
 
-vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, Q3Shader shader, Q3ShaderStage stage)
+vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 viewSpacePosition, vec3 normal, Q3Shader shader, Q3ShaderStage stage)
 {
 	if (draw.rgbGen == CGEN_BAD) {
 		return inputColor;
@@ -105,9 +105,11 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 normal, Q3S
 	case AGEN_ONE_MINUS_ENTITY:
 		color.a = 1.0 - shaderRgba.a;
 		break;
+	case AGEN_PORTAL:
+		color.a = clamp(length(viewSpacePosition) / shader.portalRange, 0.0, 1.0);
+		break;
 	case AGEN_LIGHTING_SPECULAR:
 	case AGEN_WAVEFORM:
-	case AGEN_PORTAL:
 		break;
 	}
 
@@ -204,7 +206,7 @@ void main()
 		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
 		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		out_Color = CalcColor(draw, entity, color, normal, shader, stage);
+		out_Color = CalcColor(draw, entity, color, eyePos.xyz, normal, shader, stage);
 		
 		const vec4 texCoords = CalcTexCoords(draw, position, v, shader, stage);
 		out_TexCoord0 = texCoords.st;

@@ -1300,7 +1300,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 				tess.svars.colors[i][3] = alpha;
 			}
 		}
-		glslSupported = false;
 		break;
 	case AGEN_BLEND:
 		if ( forceRGBGen != CGEN_VERTEX )

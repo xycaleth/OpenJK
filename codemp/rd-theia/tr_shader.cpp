@@ -2659,6 +2659,7 @@ struct gpuShaderData_t
 	// lo 4 bits = num stages
 	uint32_t stagePackedData;
 	uint32_t numTexCoordSets;
+	float portalRange;
 };
 
 struct gpuShaderStageData_t
@@ -2815,6 +2816,7 @@ static void UploadGPUShaderData(shader_t *shader)
 		(((stagesAllocOffset / sizeof(gpuShaderStageData_t)) & 0x0FFFFFFFu) << 4) |
 		(numUncollapsedStages & 0xF);
 	shaderData->numTexCoordSets = shader->numTexCoordSets;
+	shaderData->portalRange = shader->portalRange;
 
 	int gpuStageIndex = 0;
 	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {

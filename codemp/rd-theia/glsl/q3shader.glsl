@@ -8,6 +8,8 @@ struct Q3Shader
 	uint stagePackedData;
 
 	uint numTexCoordSets;
+
+	float portalRange;
 };
 
 layout(std430, binding = 6) readonly buffer ShaderDataBuffer
