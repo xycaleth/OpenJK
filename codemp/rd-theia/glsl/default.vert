@@ -75,43 +75,47 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 viewSpacePo
 		break;
 	}
 
-	switch (draw.alphaGen) {
-	default:
-	case AGEN_BLEND: // unused
-	case AGEN_SKIP:
-		break;
-	case AGEN_IDENTITY:
-		if (draw.rgbGen != CGEN_IDENTITY) {
-			if ((draw.rgbGen == CGEN_VERTEX && IDENTITY_LIGHT != 1.0) || draw.rgbGen != CGEN_VERTEX) {
-				color.a = 1.0;
+	if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
+		color.a = shaderRgba.a;
+	} else {
+		switch (draw.alphaGen) {
+		default:
+		case AGEN_BLEND: // unused
+		case AGEN_SKIP:
+			break;
+		case AGEN_IDENTITY:
+			if (draw.rgbGen != CGEN_IDENTITY) {
+				if ((draw.rgbGen == CGEN_VERTEX && IDENTITY_LIGHT != 1.0) || draw.rgbGen != CGEN_VERTEX) {
+					color.a = 1.0;
+				}
 			}
+			break;
+		case AGEN_VERTEX:
+			if (draw.rgbGen != CGEN_VERTEX) {
+				color.a = inputColor.a;
+			}
+			break;
+		case AGEN_ONE_MINUS_VERTEX:
+			color.a = 1.0 - inputColor.a;
+			break;
+		case AGEN_CONST:
+			if (draw.rgbGen != CGEN_CONST) {
+				color.a = stageConstantColor.a;
+			}
+			break;
+		case AGEN_ENTITY:
+			color.a = shaderRgba.a;
+			break;
+		case AGEN_ONE_MINUS_ENTITY:
+			color.a = 1.0 - shaderRgba.a;
+			break;
+		case AGEN_PORTAL:
+			color.a = clamp(length(viewSpacePosition) / shader.portalRange, 0.0, 1.0);
+			break;
+		case AGEN_LIGHTING_SPECULAR:
+		case AGEN_WAVEFORM:
+			break;
 		}
-		break;
-	case AGEN_VERTEX:
-		if (draw.rgbGen != CGEN_VERTEX) {
-			color.a = inputColor.a;
-		}
-		break;
-	case AGEN_ONE_MINUS_VERTEX:
-		color.a = 1.0 - inputColor.a;
-		break;
-	case AGEN_CONST:
-		if (draw.rgbGen != CGEN_CONST) {
-			color.a = stageConstantColor.a;
-		}
-		break;
-	case AGEN_ENTITY:
-	 	color.a = shaderRgba.a;
-		break;
-	case AGEN_ONE_MINUS_ENTITY:
-		color.a = 1.0 - shaderRgba.a;
-		break;
-	case AGEN_PORTAL:
-		color.a = clamp(length(viewSpacePosition) / shader.portalRange, 0.0, 1.0);
-		break;
-	case AGEN_LIGHTING_SPECULAR:
-	case AGEN_WAVEFORM:
-		break;
 	}
 
 	return color;

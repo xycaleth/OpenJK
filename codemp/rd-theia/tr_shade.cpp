@@ -1680,7 +1680,6 @@ static fogState_t RB_IterateStagesGeneric(
 			else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
 			{
 				ForceAlpha((unsigned char *) tess.svars.colors, backEnd.currentEntity->e.shaderRGBA[3]);
-				glslRgbGen = CGEN_BAD;
 
 				if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
 				{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
