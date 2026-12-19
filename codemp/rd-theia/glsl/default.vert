@@ -52,10 +52,11 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 viewSpacePo
 		break;
 	case CGEN_LIGHTING_DIFFUSE: {
 		const float NL = max(0.0, dot(normal, entity.lightDirection.xyz));
-		const vec3 ambientLight = unpackUnorm4x8(entity.ambientLight).rgb;
+		const vec4 ambientLight = unpackUnorm4x8(entity.ambientLight);
 		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
 
-		color = vec4(min(vec3(1.0), ambientLight + NL*directionalLight), 1.0);
+		const float alpha = NL > 0.0 ? 1.0 : ambientLight.a;
+		color = vec4(min(vec3(1.0), ambientLight.rgb + NL*directionalLight), alpha);
 		break;
 	}
 	case CGEN_LIGHTING_DIFFUSE_ENTITY: {
