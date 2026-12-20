@@ -671,7 +671,7 @@ uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelView
 		Q_min(1.0f, entity->directedLight[2] / 255.0f),
 		1.0f);
 	VectorCopy(entity->lightDir, entityData->lightDirection);
-	entityData->lightDirection[3] = 0.0f;
+	entityData->lightDirection[3] = entity->e.hModel || entity->e.ghoul2 ? 1.0f : 0.0f;
 
 	return entityAlloc.offset / sizeof(gpuEntityData_t);
 

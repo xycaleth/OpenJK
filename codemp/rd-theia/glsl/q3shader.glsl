@@ -68,6 +68,8 @@ struct Entity
 	// To be calculated at runtime in the future
 	uint ambientLight;
 	uint directionalLight;
+
+	// xyz = direction, w = 1 for models
 	vec4 lightDirection;
 
 	uint pad[8];

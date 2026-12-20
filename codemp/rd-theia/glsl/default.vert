@@ -93,7 +93,16 @@ float EvalWaveForm(WaveForm wf, float shaderTime, int viewTime)
 	return 0.0;
 }
 
-vec4 CalcColor(DrawParams draw, ViewParams view, Entity entity, vec4 inputColor, vec3 viewSpacePosition, vec3 normal, Q3Shader shader, Q3ShaderStage stage)
+vec4 CalcColor(
+	DrawParams draw,
+	ViewParams view,
+	Entity entity,
+	vec4 inputColor,
+	vec3 viewSpacePosition,
+	vec3 modelSpacePosition,
+	vec3 normal,
+	Q3Shader shader,
+	Q3ShaderStage stage)
 {
 	if (draw.rgbGen == CGEN_BAD) {
 		return inputColor;
@@ -204,6 +213,15 @@ vec4 CalcColor(DrawParams draw, ViewParams view, Entity entity, vec4 inputColor,
 			break;
 		}
 		case AGEN_LIGHTING_SPECULAR:
+			const vec3 eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * viewSpacePosition;
+			const vec3 lightDir = entity.lightDirection.w == 1.0f
+				? entity.lightDirection.xyz
+				: normalize(vec3(-960.0, 1980.0, 96.0) - modelSpacePosition);
+
+			const vec3 R = reflect(lightDir, normal);
+			const vec3 V = normalize(eyeToVertex);
+			const float l = max(dot(R, V), 0.0);
+			color.a = min(l * l * l * l, 1.0);
 			break;
 		}
 	}
@@ -301,7 +319,7 @@ void main()
 		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
 		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		out_Color = CalcColor(draw, view, entity, color, eyePos.xyz, normal, shader, stage);
+		out_Color = CalcColor(draw, view, entity, color, eyePos.xyz, position, normal, shader, stage);
 		
 		const vec4 texCoords = CalcTexCoords(draw, position, v, shader, stage);
 		out_TexCoord0 = texCoords.st;

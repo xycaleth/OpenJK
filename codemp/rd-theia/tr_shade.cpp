@@ -1249,7 +1249,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 		break;
 	case AGEN_LIGHTING_SPECULAR:
 		RB_CalcSpecularAlpha( ( unsigned char * ) tess.svars.colors );
-		glslSupported = false;
 		break;
 	case AGEN_ENTITY:
 		RB_CalcAlphaFromEntity( ( unsigned char * ) tess.svars.colors );
