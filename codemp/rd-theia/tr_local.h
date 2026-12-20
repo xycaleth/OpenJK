@@ -1244,6 +1244,7 @@ struct gpuViewParams_t
 	float clipPlane[4];
 	vec3_t origin;			// world space
 	int32_t time;			// backEnd.refdef.time, milliseconds
+	float identityLight;
 	uint32_t lightStyles[MAX_LIGHT_STYLES];
 };
 

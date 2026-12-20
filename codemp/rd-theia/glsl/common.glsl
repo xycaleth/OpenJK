@@ -52,6 +52,7 @@ struct ViewParams
 	vec4 clipPlane;
 	vec3 origin; // world space
 	int time; // milliseconds
+	float identityLight;
 	uint lightStylesWordOffset;
 };
 
@@ -62,7 +63,8 @@ ViewParams LoadViewParams(uint offset)
 	view.clipPlane = LoadVec4(offset + 16u, 0);
 	view.origin = LoadVec3(offset + 20u, 0);
 	view.time = int(dwords[offset + 23u]);
-	view.lightStylesWordOffset = offset + 24u;
+	view.identityLight = uintBitsToFloat(dwords[offset + 24u]);
+	view.lightStylesWordOffset = offset + 25u;
 	return view;
 }
 

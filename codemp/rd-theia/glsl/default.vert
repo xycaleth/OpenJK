@@ -13,8 +13,6 @@ layout(location = 4) flat out uint out_DrawIndex;
 // passes can use different variants (D19). GLS_DEPTHFUNC_EQUAL passes need the same depth.
 invariant gl_Position;
 
-float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
-
 // pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
 uint Hash(uint x)
 {
@@ -117,16 +115,16 @@ vec4 CalcColor(
 		color = vec4(1.0);
 		break;
 	case CGEN_IDENTITY_LIGHTING:
-		color = vec4(IDENTITY_LIGHT);
+		color = vec4(view.identityLight);
 		break;
 	case CGEN_VERTEX:
-		color = vec4(inputColor.rgb * IDENTITY_LIGHT, inputColor.a);
+		color = vec4(inputColor.rgb * view.identityLight, inputColor.a);
 		break;
 	case CGEN_EXACT_VERTEX:
 		color = inputColor;
 		break;
 	case CGEN_ONE_MINUS_VERTEX:
-		color.rgb = (vec3(1.0) - inputColor.rgb) * IDENTITY_LIGHT;
+		color.rgb = (vec3(1.0) - inputColor.rgb) * view.identityLight;
 		break;
 	case CGEN_CONST:
 	 	color = stageConstantColor;
@@ -157,7 +155,7 @@ vec4 CalcColor(
 	}
 	case CGEN_WAVEFORM: {
 		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.rgbWaveWordOffset);
-		const float f = clamp(EvalWaveForm(wf, draw.shaderTime, view.time) * IDENTITY_LIGHT, 0.0, 1.0);
+		const float f = clamp(EvalWaveForm(wf, draw.shaderTime, view.time) * view.identityLight, 0.0, 1.0);
 
 		color = vec4(vec3(f), 1.0);
 		break;
@@ -180,7 +178,7 @@ vec4 CalcColor(
 			break;
 		case AGEN_IDENTITY:
 			if (draw.rgbGen != CGEN_IDENTITY) {
-				if ((draw.rgbGen == CGEN_VERTEX && IDENTITY_LIGHT != 1.0) || draw.rgbGen != CGEN_VERTEX) {
+				if ((draw.rgbGen == CGEN_VERTEX && view.identityLight != 1.0) || draw.rgbGen != CGEN_VERTEX) {
 					color.a = 1.0;
 				}
 			}

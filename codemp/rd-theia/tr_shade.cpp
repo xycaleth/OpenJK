@@ -57,6 +57,7 @@ void RB_SetViewParams(const gpuViewParams_t &params)
 {
 	gpuViewParams_t finalParams = params;
 	Com_Memcpy(finalParams.lightStyles, styleColors, sizeof(finalParams.lightStyles));
+	finalParams.identityLight = tr.identityLight;
 	backEnd.viewParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&finalParams, sizeof(finalParams)));
 }
 
