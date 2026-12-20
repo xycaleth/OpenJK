@@ -1242,6 +1242,7 @@ struct gpuViewParams_t
 {
 	float projection[16];	// column-major
 	float clipPlane[4];
+	int32_t time;			// backEnd.refdef.time, milliseconds
 };
 
 struct gpuEntityData_t
@@ -1276,9 +1277,10 @@ struct drawParams_t
 	uint32_t shaderAndStageIndex = UINT32_MAX;  // Hi 28 bits is the shader index, lo 4 bits is stage
 	uint32_t rgbGen = CGEN_BAD;
 	uint32_t alphaGen = AGEN_SKIP;
+	float shaderTime = 0.0f;	// set by RB_CopyDrawParams from tess
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
-static_assert(sizeof(drawParams_t) == 68, "drawParams_t must match the DrawParams array stride");
+static_assert(sizeof(drawParams_t) == 72, "drawParams_t must match the DrawParams array stride");
 
 struct draw2DParams_t
 {

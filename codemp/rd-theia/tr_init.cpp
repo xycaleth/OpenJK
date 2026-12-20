@@ -1132,6 +1132,9 @@ void GL_SetDefaultState( void )
 	// per-draw records, indexed by base instance
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, gpu.ringBuffer);	
 
+	// raw static buffer
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, gpu.staticBuffer);
+
 	// per entity data
 	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 8, gpu.ringBuffer);	
 

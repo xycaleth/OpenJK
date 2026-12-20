@@ -79,6 +79,7 @@ uint32_t RB_CopyDrawParams(const drawParams_t &params)
 	drawParams_t drawParams = params;
 	drawParams.viewParamsOffset = backEnd.viewParamsOffset;
 	drawParams.entityIndex = backEnd.gpuEntityIndex;
+	drawParams.shaderTime = tess.shaderTime;
 
 	// one store: the ring is write-combined, see gpuAlloc_t
 	gpuAlloc_t alloc = R_RingAllocCopy(&drawParams, sizeof(drawParams), sizeof(params));
@@ -1194,7 +1195,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 			break;
 		case CGEN_WAVEFORM:
 			RB_CalcWaveColor( &pStage->rgbWave, ( unsigned char * ) tess.svars.colors );
-			glslSupported = false;
 			break;
 		case CGEN_ENTITY:
 			RB_CalcColorFromEntity( ( unsigned char * ) tess.svars.colors );
@@ -1245,7 +1245,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 		break;
 	case AGEN_WAVEFORM:
 		RB_CalcWaveAlpha( &pStage->alphaWave, ( unsigned char * ) tess.svars.colors );
-		glslSupported = false;
 		break;
 	case AGEN_LIGHTING_SPECULAR:
 		RB_CalcSpecularAlpha( ( unsigned char * ) tess.svars.colors );

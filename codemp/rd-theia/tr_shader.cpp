@@ -2672,7 +2672,11 @@ struct gpuShaderStageData_t
 	vec4_t tc0GenVector1;
 	vec4_t tc1GenVector0;
 	vec4_t tc1GenVector1;
+	uint32_t rgbWaveWordOffset;
+	uint32_t alphaWaveWordOffset;
+	uint32_t pad[2];
 };
+static_assert((sizeof(gpuShaderStageData_t) & 0xf) == 0, "sizeof(gpuShaderStageData_t) must be multiple of 16");
 
 static bool IsMultiStageGLSLSupported(const shader_t *shader)
 {
@@ -2877,6 +2881,16 @@ static void UploadGPUShaderData(shader_t *shader)
 		if (stage->bundle[1].tcGen == TCGEN_VECTOR) {
 			VectorCopy(stage->bundle[1].tcGenVectors[0], data->tc1GenVector0);
 			VectorCopy(stage->bundle[1].tcGenVectors[1], data->tc1GenVector1);
+		}
+
+		if (stage->rgbGen == CGEN_WAVEFORM) {
+			gpuAlloc_t waveAlloc = R_StagingBufferAllocCopy(&stage->rgbWave, sizeof(stage->rgbWave));
+			data->rgbWaveWordOffset = R_StaticBufferAllocCopy(waveAlloc.offset, sizeof(stage->rgbWave), 16) / 4;
+		}
+
+		if (stage->alphaGen == AGEN_WAVEFORM) {
+			gpuAlloc_t waveAlloc = R_StagingBufferAllocCopy(&stage->alphaWave, sizeof(stage->alphaWave));
+			data->alphaWaveWordOffset = R_StaticBufferAllocCopy(waveAlloc.offset, sizeof(stage->alphaWave), 16) / 4;
 		}
 	}
 

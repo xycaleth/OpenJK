@@ -44,6 +44,11 @@ struct Q3ShaderStage
 	vec4 tc0GenVector1;
 	vec4 tc1GenVector0;
 	vec4 tc1GenVector1;
+
+	uint rgbWaveWordOffset;
+	uint alphaWaveWordOffset;
+
+	uint pad[2];
 };
 
 layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
@@ -70,6 +75,31 @@ layout(std430, binding = 8) readonly buffer EntityData
 {
 	Entity entities[];
 };
+
+layout(std430, binding = 3) readonly buffer StaticBufferData
+{
+	uint staticDwords[];
+};
+
+struct WaveForm
+{
+	uint func;
+	float base;
+	float amplitude;
+	float phase;
+	float frequency;
+};
+
+WaveForm LoadWaveFormFromStaticBuffer(uint dwordOffset)
+{
+	WaveForm wf;
+	wf.func = staticDwords[dwordOffset];
+	wf.base = uintBitsToFloat(staticDwords[dwordOffset + 1]);
+	wf.amplitude = uintBitsToFloat(staticDwords[dwordOffset + 2]);
+	wf.phase = uintBitsToFloat(staticDwords[dwordOffset + 3]);
+	wf.frequency = uintBitsToFloat(staticDwords[dwordOffset + 4]);
+	return wf;
+}
  
 #define TCGEN_BAD 0
 #define TCGEN_IDENTITY 1
@@ -90,3 +120,12 @@ layout(std430, binding = 8) readonly buffer EntityData
 #define TMOD_STRETCH 5
 #define TMOD_ROTATE 6
 #define TMOD_ENTITY_TRANSLATE 7
+ 
+#define GF_NONE				0
+#define GF_SIN				1
+#define GF_SQUARE			2
+#define GF_TRIANGLE			3
+#define GF_SAWTOOTH			4
+#define GF_INVERSE_SAWTOOTH	5
+#define GF_NOISE			6
+#define GF_RAND				7

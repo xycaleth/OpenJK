@@ -457,6 +457,7 @@ void RB_BeginDrawingView (void) {
 	} else {
 		RB_SetNoClipPlane( view );
 	}
+	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
 
 	// ensures that depth writes are enabled for the depth clear
@@ -1074,9 +1075,15 @@ void	RB_SetGL2D (void) {
 	// set 2D virtual screen size
 	glViewport( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
 	glScissor( 0, 0, glConfig.vidWidth, glConfig.vidHeight );
+
+	// set time for 2D shaders
+	backEnd.refdef.time = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
+	backEnd.refdef.floatTime = backEnd.refdef.time * 0.001f;
+
 	gpuViewParams_t view;
 	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
 	RB_SetNoClipPlane( view );
+	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
 
 	backEnd.gpuEntityIndex = RB_UploadEntityData(&backEnd.entity2D, s_identityMatrix);
@@ -1087,10 +1094,6 @@ void	RB_SetGL2D (void) {
 
 	glDisable( GL_CULL_FACE );
 	glDisable( GL_CLIP_DISTANCE0 );
-
-	// set time for 2D shaders
-	backEnd.refdef.time = ri.Milliseconds()*ri.Cvar_VariableValue( "timescale" );
-	backEnd.refdef.floatTime = backEnd.refdef.time * 0.001f;
 }
 
 

@@ -15,7 +15,85 @@ invariant gl_Position;
 
 float IDENTITY_LIGHT = 1.0;  // need to pass this in eventually
 
-vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 viewSpacePosition, vec3 normal, Q3Shader shader, Q3ShaderStage stage)
+// pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
+uint Hash(uint x)
+{
+	const uint state = x * 747796405u + 2891336453u;
+	const uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+	return (word >> 22u) ^ word;
+}
+
+// -1..1
+float NoiseValue(int i)
+{
+	return float(Hash(uint(i))) * (2.0 / 4294967295.0) - 1.0;
+}
+
+// -1..1. The same input has to give the same output: every vertex of a surface evaluates it.
+float GetNoise(float t)
+{
+	const float i = floor(t);
+	return mix(NoiseValue(int(i)), NoiseValue(int(i) + 1), t - i);
+}
+
+// 0..2
+float GetNoiseTime(int timeMs)
+{
+	return 1.0 + NoiseValue(timeMs);
+}
+
+#define PI 3.14159265
+
+float CalcWaveFunc(WaveForm wf, float shaderTime)
+{
+	const float t = fract(wf.phase + shaderTime * wf.frequency);
+
+	float f = 0.0;
+	switch (wf.func) {
+		case GF_SIN:
+			f = sin(t * 2.0 * PI);
+			break;
+		case GF_SQUARE:
+			f = t < 0.5 ? 1.0 : -1.0;
+			break;
+		case GF_TRIANGLE:
+			f = t < 0.5 ? 1.0 - abs(4.0 * t - 1.0) : abs(4.0 * t - 3.0) - 1.0;
+			break;
+		case GF_SAWTOOTH:
+			f = t;
+			break;
+		case GF_INVERSE_SAWTOOTH:
+			f = 1.0 - t;
+			break;
+	}
+
+	return wf.base + f * wf.amplitude;
+}
+
+float EvalWaveForm(WaveForm wf, float shaderTime, int viewTime)
+{
+	switch (wf.func) {
+		case GF_NONE:
+			return 0.0;
+		case GF_SIN:
+		case GF_SQUARE:
+		case GF_TRIANGLE:
+		case GF_SAWTOOTH:
+		case GF_INVERSE_SAWTOOTH:
+			return CalcWaveFunc(wf, shaderTime);
+		case GF_NOISE:
+			return wf.base + GetNoise((shaderTime + wf.phase) * wf.frequency) * wf.amplitude;
+		case GF_RAND:
+			if (GetNoiseTime(int(viewTime + wf.phase)) <= wf.frequency) {
+				return wf.base + wf.amplitude;
+			} else {
+				return wf.base;
+			}
+	}
+	return 0.0;
+}
+
+vec4 CalcColor(DrawParams draw, ViewParams view, Entity entity, vec4 inputColor, vec3 viewSpacePosition, vec3 normal, Q3Shader shader, Q3ShaderStage stage)
 {
 	if (draw.rgbGen == CGEN_BAD) {
 		return inputColor;
@@ -68,7 +146,14 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 viewSpacePo
 		color.rgb *= shaderRgba.rgb;
 		break;
 	}
-	case CGEN_WAVEFORM:
+	case CGEN_WAVEFORM: {
+		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.rgbWaveWordOffset);
+		const float f = clamp(EvalWaveForm(wf, draw.shaderTime, view.time) * IDENTITY_LIGHT, 0.0, 1.0);
+
+		color.rgb = vec3(f);
+		color.a = 1.0;
+		break;
+	}
 	case CGEN_LIGHTMAPSTYLE:
 	default:
 	case CGEN_FOG: // unused
@@ -112,8 +197,12 @@ vec4 CalcColor(DrawParams draw, Entity entity, vec4 inputColor, vec3 viewSpacePo
 		case AGEN_PORTAL:
 			color.a = clamp(length(viewSpacePosition) / shader.portalRange, 0.0, 1.0);
 			break;
+		case AGEN_WAVEFORM: {
+			const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.alphaWaveWordOffset);
+			color.a = clamp(EvalWaveForm(wf, draw.shaderTime, view.time), 0.0, 1.0);
+			break;
+		}
 		case AGEN_LIGHTING_SPECULAR:
-		case AGEN_WAVEFORM:
 			break;
 		}
 	}
@@ -211,7 +300,7 @@ void main()
 		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
 		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		out_Color = CalcColor(draw, entity, color, eyePos.xyz, normal, shader, stage);
+		out_Color = CalcColor(draw, view, entity, color, eyePos.xyz, normal, shader, stage);
 		
 		const vec4 texCoords = CalcTexCoords(draw, position, v, shader, stage);
 		out_TexCoord0 = texCoords.st;

@@ -25,6 +25,8 @@ struct DrawParams
 	uint shaderAndStageIndex;
 	uint rgbGen;
 	uint alphaGen;
+
+	float shaderTime; // seconds, from tess.shaderTime
 };
 
 layout(std430, binding = 5) readonly buffer DrawParamsBuffer
@@ -48,6 +50,7 @@ struct ViewParams
 {
 	mat4 projection;
 	vec4 clipPlane;
+	int time; // milliseconds
 };
 
 ViewParams LoadViewParams(uint offset)
@@ -55,6 +58,7 @@ ViewParams LoadViewParams(uint offset)
 	ViewParams view;
 	view.projection = LoadMat4(offset);
 	view.clipPlane = LoadVec4(offset + 16u, 0);
+	view.time = int(dwords[offset + 20u]);
 	return view;
 }
 
