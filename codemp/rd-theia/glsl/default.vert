@@ -150,11 +150,12 @@ vec4 CalcColor(DrawParams draw, ViewParams view, Entity entity, vec4 inputColor,
 		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.rgbWaveWordOffset);
 		const float f = clamp(EvalWaveForm(wf, draw.shaderTime, view.time) * IDENTITY_LIGHT, 0.0, 1.0);
 
-		color.rgb = vec3(f);
-		color.a = 1.0;
+		color = vec4(vec3(f), 1.0);
 		break;
 	}
 	case CGEN_LIGHTMAPSTYLE:
+		color = unpackUnorm4x8(dwords[view.lightStylesWordOffset + stage.lightmapStyle]);
+		break;
 	default:
 	case CGEN_FOG: // unused
 		break;

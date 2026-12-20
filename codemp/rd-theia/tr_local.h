@@ -1243,6 +1243,7 @@ struct gpuViewParams_t
 	float projection[16];	// column-major
 	float clipPlane[4];
 	int32_t time;			// backEnd.refdef.time, milliseconds
+	uint32_t lightStyles[MAX_LIGHT_STYLES];
 };
 
 struct gpuEntityData_t

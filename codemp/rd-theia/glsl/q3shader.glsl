@@ -48,7 +48,9 @@ struct Q3ShaderStage
 	uint rgbWaveWordOffset;
 	uint alphaWaveWordOffset;
 
-	uint pad[2];
+	uint lightmapStyle;
+
+	uint pad[1];
 };
 
 layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer

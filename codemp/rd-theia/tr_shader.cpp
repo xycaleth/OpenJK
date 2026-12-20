@@ -2674,7 +2674,8 @@ struct gpuShaderStageData_t
 	vec4_t tc1GenVector1;
 	uint32_t rgbWaveWordOffset;
 	uint32_t alphaWaveWordOffset;
-	uint32_t pad[2];
+	uint32_t lightmapStyle;
+	uint32_t pad[1];
 };
 static_assert((sizeof(gpuShaderStageData_t) & 0xf) == 0, "sizeof(gpuShaderStageData_t) must be multiple of 16");
 
@@ -2892,6 +2893,8 @@ static void UploadGPUShaderData(shader_t *shader)
 			gpuAlloc_t waveAlloc = R_StagingBufferAllocCopy(&stage->alphaWave, sizeof(stage->alphaWave));
 			data->alphaWaveWordOffset = R_StaticBufferAllocCopy(waveAlloc.offset, sizeof(stage->alphaWave), 16) / 4;
 		}
+
+		data->lightmapStyle = (uint32_t)stage->lightmapStyle;
 	}
 
 	shader->gpuShaderIndex = shaderAllocOffset / sizeof(gpuShaderData_t);

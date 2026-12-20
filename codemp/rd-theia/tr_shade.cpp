@@ -55,7 +55,9 @@ uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc)
 
 void RB_SetViewParams(const gpuViewParams_t &params)
 {
-	backEnd.viewParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&params, sizeof(params)));
+	gpuViewParams_t finalParams = params;
+	Com_Memcpy(finalParams.lightStyles, styleColors, sizeof(finalParams.lightStyles));
+	backEnd.viewParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&finalParams, sizeof(finalParams)));
 }
 
 // A plane that keeps everything, for views without a portal plane.
@@ -1215,7 +1217,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 					*baSource = (byteAlias_t *)&styleColors[pStage->lightmapStyle];
 				baDest->i = baSource->i;
 			}
-			glslSupported = false;
 			break;
 	}
 
