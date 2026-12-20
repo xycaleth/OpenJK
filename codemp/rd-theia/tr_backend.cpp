@@ -457,6 +457,7 @@ void RB_BeginDrawingView (void) {
 	} else {
 		RB_SetNoClipPlane( view );
 	}
+	VectorCopy( backEnd.viewParms.ori.origin, view.origin );
 	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
 
@@ -1083,6 +1084,7 @@ void	RB_SetGL2D (void) {
 	gpuViewParams_t view;
 	RB_MakeOrthoMatrix( 0, 640, 480, 0, 0, 1, view.projection );
 	RB_SetNoClipPlane( view );
+	VectorClear( view.origin );
 	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
 

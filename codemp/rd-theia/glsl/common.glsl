@@ -50,6 +50,7 @@ struct ViewParams
 {
 	mat4 projection;
 	vec4 clipPlane;
+	vec3 origin; // world space
 	int time; // milliseconds
 	uint lightStylesWordOffset;
 };
@@ -59,8 +60,9 @@ ViewParams LoadViewParams(uint offset)
 	ViewParams view;
 	view.projection = LoadMat4(offset);
 	view.clipPlane = LoadVec4(offset + 16u, 0);
-	view.time = int(dwords[offset + 20u]);
-	view.lightStylesWordOffset = offset + 21u;
+	view.origin = LoadVec3(offset + 20u, 0);
+	view.time = int(dwords[offset + 23u]);
+	view.lightStylesWordOffset = offset + 24u;
 	return view;
 }
 
