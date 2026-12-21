@@ -1410,7 +1410,6 @@ static void ComputeTexCoords( shaderStage_t *pStage, bool *glslCompatible ) {
 			else {
 				memset( tess.svars.texcoords[b], 0, sizeof( float ) * 2 * tess.numVertexes );
 			}
-			*glslCompatible = false;
 			break;
 		case TCGEN_BAD:
 			return;
