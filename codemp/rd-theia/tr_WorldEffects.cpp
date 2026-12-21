@@ -1403,6 +1403,7 @@ void RB_RenderWorldEffects(void)
 	gpuViewParams_t view;
 	Com_Memcpy( view.projection, backEnd.viewParms.projectionMatrix, sizeof( view.projection ) );
 	RB_SetNoClipPlane( view );
+	Com_Memcpy( view.view, backEnd.viewParms.world.modelMatrix, sizeof( view.view ) );
 	VectorCopy( backEnd.viewParms.ori.origin, view.origin );
 	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );

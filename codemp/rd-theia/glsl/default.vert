@@ -106,8 +106,22 @@ vec4 CalcColor(
 		return inputColor;
 	}
 
-	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
+	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
+		const vec3 lookDirection = GetLookDirection(view);
+
+		// This only works if the model isn't rotated because 'normal' is in
+		// model space. Easily fixed by rotating the normal into world space once
+		// the model matrix is available.
+		float f = dot(normal, lookDirection);
+		f *= f;
+		f *= f;
+		f *= step(0.2, f);
+
+		return vec4(shaderRgba.r * (1.0 - f));
+	}
+
+	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 	
 	vec4 color;
 	switch (draw.rgbGen) {

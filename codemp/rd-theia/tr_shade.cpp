@@ -1108,7 +1108,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 		}
 
 		killGen = qtrue;
-		glslSupported = false;
 	}
 
 	if (killGen)
@@ -1339,7 +1338,7 @@ avoidGen:
 		}
 	}
 
-	*glslRgbGen = !glslSupported || killGen ? CGEN_BAD : forceRGBGen;
+	*glslRgbGen = !glslSupported ? CGEN_BAD : forceRGBGen;
 }
 
 /*

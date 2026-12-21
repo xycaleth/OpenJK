@@ -49,6 +49,7 @@ layout(std430, binding = 2) readonly buffer WorldFogs
 struct ViewParams
 {
 	mat4 projection;
+	mat4 viewMatrix;
 	vec4 clipPlane;
 	vec3 origin; // world space
 	int time; // milliseconds
@@ -60,12 +61,18 @@ ViewParams LoadViewParams(uint offset)
 {
 	ViewParams view;
 	view.projection = LoadMat4(offset);
-	view.clipPlane = LoadVec4(offset + 16u, 0);
-	view.origin = LoadVec3(offset + 20u, 0);
-	view.time = int(dwords[offset + 23u]);
-	view.identityLight = uintBitsToFloat(dwords[offset + 24u]);
-	view.lightStylesWordOffset = offset + 25u;
+	view.viewMatrix = LoadMat4(offset + 16u);
+	view.clipPlane = LoadVec4(offset + 32u, 0);
+	view.origin = LoadVec3(offset + 36u, 0);
+	view.time = int(dwords[offset + 39u]);
+	view.identityLight = uintBitsToFloat(dwords[offset + 40u]);
+	view.lightStylesWordOffset = offset + 41u;
 	return view;
+}
+
+vec3 GetLookDirection(ViewParams view)
+{
+	return -vec3(view.viewMatrix[0].z, view.viewMatrix[1].z, view.viewMatrix[2].z);
 }
 
 // texEnv_t in tr_local.h
