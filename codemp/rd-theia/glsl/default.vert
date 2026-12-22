@@ -13,6 +13,15 @@ layout(location = 4) flat out uint out_DrawIndex;
 // passes can use different variants (D19). GLS_DEPTHFUNC_EQUAL passes need the same depth.
 invariant gl_Position;
 
+struct Vertex
+{
+	uint id;
+	vec3 position;
+	vec3 normal;
+	vec4 color;
+	vec3 eyeToVertex;
+};
+
 // pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
 uint Hash(uint x)
 {
@@ -94,16 +103,13 @@ float EvalWaveForm(WaveForm wf, float shaderTime, int viewTime)
 vec4 CalcColor(
 	DrawParams draw,
 	ViewParams view,
-	vec3 eyeToVertex,
 	Entity entity,
-	vec4 inputColor,
-	vec3 modelSpacePosition,
-	vec3 normal,
 	Q3Shader shader,
-	Q3ShaderStage stage)
+	Q3ShaderStage stage,
+	Vertex v)
 {
 	if (draw.rgbGen == CGEN_BAD) {
-		return inputColor;
+		return v.color;
 	}
 
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
@@ -113,7 +119,7 @@ vec4 CalcColor(
 		// This only works if the model isn't rotated because 'normal' is in
 		// model space. Easily fixed by rotating the normal into world space once
 		// the model matrix is available.
-		float f = dot(normal, lookDirection);
+		float f = dot(v.normal, lookDirection);
 		f *= f;
 		f *= f;
 		f *= step(0.2, f);
@@ -132,13 +138,13 @@ vec4 CalcColor(
 		color = vec4(view.identityLight);
 		break;
 	case CGEN_VERTEX:
-		color = vec4(inputColor.rgb * view.identityLight, inputColor.a);
+		color = vec4(v.color.rgb * view.identityLight, v.color.a);
 		break;
 	case CGEN_EXACT_VERTEX:
-		color = inputColor;
+		color = v.color;
 		break;
 	case CGEN_ONE_MINUS_VERTEX:
-		color.rgb = (vec3(1.0) - inputColor.rgb) * view.identityLight;
+		color.rgb = (vec3(1.0) - v.color.rgb) * view.identityLight;
 		break;
 	case CGEN_CONST:
 	 	color = stageConstantColor;
@@ -150,7 +156,7 @@ vec4 CalcColor(
 		color = vec4(1.0) - shaderRgba;
 		break;
 	case CGEN_LIGHTING_DIFFUSE: {
-		const float NL = max(0.0, dot(normal, entity.lightDirection.xyz));
+		const float NL = max(0.0, dot(v.normal, entity.lightDirection.xyz));
 		const vec4 ambientLight = unpackUnorm4x8(entity.ambientLight);
 		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
 
@@ -159,7 +165,7 @@ vec4 CalcColor(
 		break;
 	}
 	case CGEN_LIGHTING_DIFFUSE_ENTITY: {
-		const float NL = max(0.0, dot(normal, entity.lightDirection.xyz));
+		const float NL = max(0.0, dot(v.normal, entity.lightDirection.xyz));
 		const vec3 ambientLight = unpackUnorm4x8(entity.ambientLight).rgb;
 		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
 
@@ -199,11 +205,11 @@ vec4 CalcColor(
 			break;
 		case AGEN_VERTEX:
 			if (draw.rgbGen != CGEN_VERTEX) {
-				color.a = inputColor.a;
+				color.a = v.color.a;
 			}
 			break;
 		case AGEN_ONE_MINUS_VERTEX:
-			color.a = 1.0 - inputColor.a;
+			color.a = 1.0 - v.color.a;
 			break;
 		case AGEN_CONST:
 			if (draw.rgbGen != CGEN_CONST) {
@@ -217,7 +223,7 @@ vec4 CalcColor(
 			color.a = 1.0 - shaderRgba.a;
 			break;
 		case AGEN_PORTAL:
-			color.a = clamp(length(eyeToVertex) / shader.portalRange, 0.0, 1.0);
+			color.a = clamp(length(v.eyeToVertex) / shader.portalRange, 0.0, 1.0);
 			break;
 		case AGEN_WAVEFORM: {
 			const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.alphaWaveWordOffset);
@@ -227,10 +233,10 @@ vec4 CalcColor(
 		case AGEN_LIGHTING_SPECULAR:
 			const vec3 lightDir = entity.lightDirection.w == 1.0f
 				? entity.lightDirection.xyz
-				: normalize(vec3(-960.0, 1980.0, 96.0) - modelSpacePosition);
+				: normalize(vec3(-960.0, 1980.0, 96.0) - v.position);
 
-			const vec3 R = reflect(lightDir, normal);
-			const vec3 V = normalize(eyeToVertex);
+			const vec3 R = reflect(lightDir, v.normal);
+			const vec3 V = normalize(v.eyeToVertex);
 			const float l = max(dot(R, V), 0.0);
 			color.a = min(l * l * l * l, 1.0);
 			break;
@@ -240,64 +246,66 @@ vec4 CalcColor(
 	return color;
 }
 
-vec2 GenTexCoordsForBundle(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal, uint vertexID, Q3Shader shader, uint tcGen, vec3 tcGenVector0, vec3 tcGenVector1)
+vec2 GenTexCoordsForBundle(
+	TextureBundle bundle,
+	DrawParams draw,
+	Q3Shader shader,
+	Vertex v)
 {
-	switch (tcGen) {
+	switch (bundle.tcGen) {
 		case TCGEN_TEXTURE:
-			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets);
+			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets);
 		case TCGEN_LIGHTMAP:
-			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 1);
+			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 1);
 		case TCGEN_LIGHTMAP1:
-			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 2);
+			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 2);
 		case TCGEN_LIGHTMAP2:
-			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 3);
+			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 3);
 		case TCGEN_LIGHTMAP3:
-			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets + 4);
+			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 4);
 		case TCGEN_IDENTITY:
 			return vec2(0.0);
 		case TCGEN_VECTOR:
 			return vec2(
-				dot(position, tcGenVector0),
-				dot(position, tcGenVector1)
+				dot(v.position, bundle.tcGenVector0),
+				dot(v.position, bundle.tcGenVector1)
 			);
 		case TCGEN_ENVIRONMENT_MAPPED: {
-			const vec3 V = normalize(eyeToVertex);
-			const vec3 reflected = reflect(V, normal);
+			const vec3 V = normalize(v.eyeToVertex);
+			const vec3 reflected = reflect(V, v.normal);
 			return vec2(reflected.y, -reflected.z) * 0.5 + vec2(0.5);
 		}
 		case TCGEN_FOG:
 		case TCGEN_BAD:
-			return LoadVec2(draw.texCoord0Offset, vertexID * shader.numTexCoordSets);
+			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets);
 	}
 }
 
-vec2 ModifyTexCoords(DrawParams draw, ViewParams view, Entity entity, vec3 position, vec2 tc, uint numTexMods, uint texModsBaseWordOffset)
+vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, Vertex v, TextureBundle bundle)
 {
-	vec2 modifiedTc = tc;
-
-	for (uint i = 0; i < numTexMods; ++i) {
-		const TexMod tm = LoadTexMod(texModsBaseWordOffset, i);
+	for (uint i = 0; i < bundle.numTexMods; ++i) {
+		const TexMod tm = LoadTexMod(bundle.texModBaseWordOffset, i);
 		switch (tm.type) {
 		case TMOD_NONE:
-			i = numTexMods;
+			i = bundle.numTexMods;
 			break;
 		case TMOD_TURBULENT: {
 			const float now = fract(tm.wave.phase + draw.shaderTime * tm.wave.frequency) * 2.0 * PI;
-			modifiedTc += sin(vec2(position.x + position.z, position.y) * (PI / 512.0) + now) * tm.wave.amplitude;
+			tc += sin(vec2(v.position.x + v.position.z, v.position.y) * (PI / 512.0) + now) * tm.wave.amplitude;
 			break;
 		}
 		case TMOD_ENTITY_TRANSLATE: {
-			modifiedTc += fract(entity.shaderTexCoord * draw.shaderTime);
+			tc += fract(entity.shaderTexCoord * draw.shaderTime);
 			break;
 		}
 		case TMOD_SCROLL:
-			modifiedTc += fract(tm.transform[2] * draw.shaderTime);
+			tc += fract(tm.transform[2] * draw.shaderTime);
 			break;
 		case TMOD_TRANSFORM:
-			modifiedTc = tm.transform * vec3(modifiedTc, 1.0);
+			tc = tm.transform * vec3(tc, 1.0);
 			break;
 		case TMOD_SCALE:
-			modifiedTc *= tm.transform[2].xy;  // scale is put into last column
+			tc *= tm.transform[2].xy;  // scale is put into last column
 			break;
 		case TMOD_ROTATE: {
 			const float degreesPerSec = tm.transform[2][0];
@@ -309,12 +317,12 @@ vec2 ModifyTexCoords(DrawParams draw, ViewParams view, Entity entity, vec3 posit
 				vec2(-sinA, cosA),
 				vec2(0.5) + 0.5 * vec2(-cosA, -sinA) + 0.5 * vec2(sinA, -cosA)
 			);
-			modifiedTc = m * vec3(modifiedTc, 1.0);
+			tc = m * vec3(tc, 1.0);
 			break;
 		}
 		case TMOD_STRETCH: {
 			const float scale = 1.0 / EvalWaveForm(tm.wave, draw.shaderTime, view.time);
-			modifiedTc = (modifiedTc - 0.5) * scale + 0.5;
+			tc = (tc - 0.5) * scale + 0.5;
 			break;
 		}
 		default:
@@ -322,52 +330,37 @@ vec2 ModifyTexCoords(DrawParams draw, ViewParams view, Entity entity, vec3 posit
 		}
 	}
 
-	return modifiedTc;
+	return tc;
 }
 
-vec4 CalcTexCoords(DrawParams draw, ViewParams view, Entity entity, vec3 eyeToVertex, vec3 position, vec3 normal, uint vertexID, Q3Shader shader, Q3ShaderStage stage)
+vec4 CalcTexCoords(
+	DrawParams draw,
+	ViewParams view,
+	Entity entity,
+	Q3Shader shader,
+	Q3ShaderStage stage,
+	Vertex v)
 {
 	const bool useTcGen = bitfieldExtract(draw.dataBits, 2, 1) != 0;
 	if (!useTcGen) {
 		return vec4(
-			LoadVec2(draw.texCoord0Offset, vertexID),
-			LoadVec2(draw.texCoord1Offset, vertexID)
+			LoadVec2(draw.texCoord0Offset, v.id),
+			LoadVec2(draw.texCoord1Offset, v.id)
 		);
 	} else {
 		const bool isMultitexture = bitfieldExtract(stage.packedTcGenModData, 0, 1) != 0;
-		const uint tcGen0 = bitfieldExtract(stage.packedTcGenModData, 1, 4);
-		const uint numTexMods0 = bitfieldExtract(stage.packedTcGenModData, 9, 3);
+		const TextureBundle bundle0 = LoadTextureBundle(stage, 0);
 
 		vec4 tc = vec4(0.0);
-		tc.st = GenTexCoordsForBundle(
-			draw,
-			eyeToVertex,
-			position,
-			normal,
-			vertexID,
-			shader,
-			tcGen0,
-			stage.tc0GenVector0.xyz,
-			stage.tc0GenVector1.xyz);
-	
-		tc.st = ModifyTexCoords(draw, view, entity, position, tc.st, numTexMods0, stage.tc0TexModBaseWordOffset);
+
+		tc.st = GenTexCoordsForBundle(bundle0, draw, shader, v);
+		tc.st = ModifyTexCoords(tc.st, draw, view, entity, v, bundle0);
 
 		if (isMultitexture) {
-			const uint tcGen1 = bitfieldExtract(stage.packedTcGenModData, 5, 4);
-			const uint numTexMods1 = bitfieldExtract(stage.packedTcGenModData, 12, 3);
+			const TextureBundle bundle1 = LoadTextureBundle(stage, 1);
 
-			tc.pq = GenTexCoordsForBundle(
-				draw,
-				eyeToVertex,
-				position,
-				normal,
-				vertexID,
-				shader,
-				tcGen1,
-				stage.tc1GenVector0.xyz,
-				stage.tc1GenVector1.xyz);
-		
-			tc.pq = ModifyTexCoords(draw, view, entity, position, tc.pq, numTexMods1, stage.tc1TexModBaseWordOffset);
+			tc.pq = GenTexCoordsForBundle(bundle1, draw, shader, v);
+			tc.pq = ModifyTexCoords(tc.pq, draw, view, entity, v, bundle1);
 		}
 		
 		return tc;
@@ -399,11 +392,16 @@ void main()
 		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
 		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		const vec3 eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * eyePos.xyz;
+		Vertex vertex;
+		vertex.id = v;
+		vertex.position = position;
+		vertex.color = color;
+		vertex.normal = normal;
+		vertex.eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * eyePos.xyz;
 
-		out_Color = CalcColor(draw, view, eyeToVertex, entity, color, position, normal, shader, stage);
+		out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
 		
-		const vec4 texCoords = CalcTexCoords(draw, view, entity, eyeToVertex, position, normal, v, shader, stage);
+		const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
 		out_TexCoord0 = texCoords.st;
 		out_TexCoord1 = texCoords.pq;
 	} else {

@@ -120,6 +120,37 @@ TexMod LoadTexMod(uint baseWordOffset, uint index)
 	);
 	return tm;
 }
+
+struct TextureBundle
+{
+	uint tcGen;
+	vec3 tcGenVector0;
+	vec3 tcGenVector1;
+	uint numTexMods;
+	uint texModBaseWordOffset;
+};
+
+TextureBundle LoadTextureBundle(Q3ShaderStage stage, uint index)
+{
+	const int i = int(index);
+
+	TextureBundle bundle;
+	
+	bundle.tcGen = bitfieldExtract(stage.packedTcGenModData, 1 + i*4, 4);
+	bundle.numTexMods = bitfieldExtract(stage.packedTcGenModData, 9 + i*3, 3);
+	
+	if (index == 0) {
+		bundle.tcGenVector0 = stage.tc0GenVector0.xyz;
+		bundle.tcGenVector1 = stage.tc0GenVector1.xyz;
+		bundle.texModBaseWordOffset = stage.tc0TexModBaseWordOffset;
+	} else {
+		bundle.tcGenVector0 = stage.tc1GenVector0.xyz;
+		bundle.tcGenVector1 = stage.tc1GenVector1.xyz;
+		bundle.texModBaseWordOffset = stage.tc1TexModBaseWordOffset;
+	}
+
+	return bundle;
+}
  
 #define TCGEN_BAD					0
 #define TCGEN_IDENTITY				1
