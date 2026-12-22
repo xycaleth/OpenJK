@@ -1270,7 +1270,6 @@ struct drawParams_t
 	uint32_t viewParamsOffset = 0;		// set by RB_CopyDrawParams from backEnd
 	uint32_t entityIndex = 0;	// set by RB_CopyDrawParams from backEnd
 	// bit 0-1 - tex env
-	// bit 2 - glsl compatible
 	uint32_t dataBits = 0;
 	uint32_t positionsBufferOffset = 0;
 	uint32_t normalsBufferOffset = 0;
@@ -2005,14 +2004,7 @@ void	R_TransformClipToWindow( const vec4_t clip, const viewParms_t *view, vec4_t
 
 void	RB_DeformTessGeometry( void );
 
-void	RB_CalcEnvironmentTexCoords( float *dstTexCoords );
 void	RB_CalcFogTexCoords( float *dstTexCoords );
-void	RB_CalcScrollTexCoords( const float scroll[2], float *dstTexCoords );
-void	RB_CalcRotateTexCoords( float rotSpeed, float *dstTexCoords );
-void	RB_CalcScaleTexCoords( const float scale[2], float *dstTexCoords );
-void	RB_CalcTurbulentTexCoords( const waveForm_t *wf, float *dstTexCoords );
-void	RB_CalcTransformTexCoords( const texModInfo_t *tmi, float *dstTexCoords );
-void	RB_CalcStretchTexCoords( const waveForm_t *wf, float *texCoords );
 void	RB_CalcModulateColorsByFog( unsigned char *dstColors );
 void	RB_CalcModulateAlphasByFog( unsigned char *dstColors );
 void	RB_CalcModulateRGBAsByFog( unsigned char *dstColors );

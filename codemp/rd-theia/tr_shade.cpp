@@ -300,8 +300,7 @@ static void DrawMultitextured(
 	const gpuAlloc_t& surfaceTexCoordsBuffer,
 	const gpuAlloc_t& colorBuffer,
 	const fogState_t &fogState,
-	int glslRgbGen,
-	bool glslTcGen )
+	int glslRgbGen)
 {
 	shaderStage_t	*pStage;
 
@@ -327,23 +326,13 @@ static void DrawMultitextured(
 	GL_SelectTexture( 1 );
 	R_BindAnimatedImage( &pStage->bundle[1] );
 
-	uint32_t tc0BufferOffset = 0;
-	uint32_t tc1BufferOffset = 0;
-	if (glslTcGen) {
-		tc0BufferOffset = RB_ShaderWordOffset(surfaceTexCoordsBuffer);
-	} else {
-		gpuAlloc_t texCoords0Buffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
-		gpuAlloc_t texCoords1Buffer = R_RingAllocCopy(tess.svars.texcoords[1], tess.numVertexes * sizeof(tess.svars.texcoords[1][0]));
-		tc0BufferOffset = RB_ShaderWordOffset(texCoords0Buffer);
-		tc1BufferOffset = RB_ShaderWordOffset(texCoords1Buffer);
-	}
+	uint32_t tc0BufferOffset = RB_ShaderWordOffset(surfaceTexCoordsBuffer);
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
-		.dataBits = ((r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv) & 0x3) | (glslTcGen ? 4 : 0),
+		.dataBits = ((r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv) & 0x3),
 		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 		.normalsBufferOffset = RB_ShaderWordOffset(normalBuffer),
 		.texCoord0BufferOffset = tc0BufferOffset,
-		.texCoord1BufferOffset = tc1BufferOffset,
 		.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 		.fog = fogState,
 		.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
@@ -1341,133 +1330,6 @@ avoidGen:
 	*glslRgbGen = !glslSupported ? CGEN_BAD : forceRGBGen;
 }
 
-/*
-===============
-ComputeTexCoords
-===============
-*/
-static void ComputeTexCoords( shaderStage_t *pStage, bool *glslCompatible ) {
-	int		i;
-	int		b;
-    float	*texcoords;
-
-	for ( b = 0; b < NUM_TEXTURE_BUNDLES; b++ ) {
-		int tm;
-
-        texcoords = (float *)tess.svars.texcoords[b];
-		//
-		// generate the texture coordinates
-		//
-		switch ( pStage->bundle[b].tcGen )
-		{
-		case TCGEN_IDENTITY:
-			memset( tess.svars.texcoords[b], 0, sizeof( float ) * 2 * tess.numVertexes );
-			break;
-		case TCGEN_TEXTURE:
-			for ( i = 0 ; i < tess.numVertexes ; i++ ) {
-				tess.svars.texcoords[b][i][0] = tess.texCoords[i][0][0];
-				tess.svars.texcoords[b][i][1] = tess.texCoords[i][0][1];
-			}
-			break;
-		case TCGEN_LIGHTMAP:
-			for ( i = 0 ; i < tess.numVertexes ; i++,texcoords+=2 ) {
-				texcoords[0] = tess.texCoords[i][1][0];
-				texcoords[1] = tess.texCoords[i][1][1];
-			}
-			break;
-		case TCGEN_LIGHTMAP1:
-			for ( i = 0 ; i < tess.numVertexes ; i++,texcoords+=2 ) {
-				texcoords[0] = tess.texCoords[i][2][0];
-				texcoords[1] = tess.texCoords[i][2][1];
-			}
-			break;
-		case TCGEN_LIGHTMAP2:
-			for ( i = 0 ; i < tess.numVertexes ; i++,texcoords+=2 ) {
-				texcoords[0] = tess.texCoords[i][3][0];
-				texcoords[1] = tess.texCoords[i][3][1];
-			}
-			break;
-		case TCGEN_LIGHTMAP3:
-			for ( i = 0 ; i < tess.numVertexes ; i++,texcoords+=2 ) {
-				texcoords[0] = tess.texCoords[i][4][0];
-				texcoords[1] = tess.texCoords[i][4][1];
-			}
-			break;
-		case TCGEN_VECTOR:
-			for ( i = 0 ; i < tess.numVertexes ; i++ ) {
-				tess.svars.texcoords[b][i][0] = DotProduct( tess.xyz[i], pStage->bundle[b].tcGenVectors[0] );
-				tess.svars.texcoords[b][i][1] = DotProduct( tess.xyz[i], pStage->bundle[b].tcGenVectors[1] );
-			}
-			break;
-		case TCGEN_FOG:
-			RB_CalcFogTexCoords( ( float * ) tess.svars.texcoords[b] );
-			*glslCompatible = false;
-			break;
-		case TCGEN_ENVIRONMENT_MAPPED:
-			if ( r_environmentMapping->integer ) {
-				RB_CalcEnvironmentTexCoords( ( float * ) tess.svars.texcoords[b] );
-			}
-			else {
-				memset( tess.svars.texcoords[b], 0, sizeof( float ) * 2 * tess.numVertexes );
-			}
-			break;
-		case TCGEN_BAD:
-			return;
-		}
-
-		//
-		// alter texture coordinates
-		//
-		for ( tm = 0; tm < pStage->bundle[b].numTexMods ; tm++ ) {
-			switch ( pStage->bundle[b].texMods[tm].type )
-			{
-			case TMOD_NONE:
-				tm = TR_MAX_TEXMODS;		// break out of for loop
-				break;
-
-			case TMOD_TURBULENT:
-				RB_CalcTurbulentTexCoords( &pStage->bundle[b].texMods[tm].wave,
-						                 ( float * ) tess.svars.texcoords[b] );
-				break;
-
-			case TMOD_ENTITY_TRANSLATE:
-				RB_CalcScrollTexCoords( backEnd.currentEntity->e.shaderTexCoord,
-									 ( float * ) tess.svars.texcoords[b] );
-				break;
-
-			case TMOD_SCROLL:
-				RB_CalcScrollTexCoords( pStage->bundle[b].texMods[tm].translate,	//scroll unioned
-										 ( float * ) tess.svars.texcoords[b] );
-				break;
-
-			case TMOD_SCALE:
-				RB_CalcScaleTexCoords( pStage->bundle[b].texMods[tm].translate,
-									 ( float * ) tess.svars.texcoords[b] );
-				break;
-
-			case TMOD_STRETCH:
-				RB_CalcStretchTexCoords( &pStage->bundle[b].texMods[tm].wave,
-						               ( float * ) tess.svars.texcoords[b] );
-				break;
-
-			case TMOD_TRANSFORM:
-				RB_CalcTransformTexCoords( &pStage->bundle[b].texMods[tm],
-						                 ( float * ) tess.svars.texcoords[b] );
-				break;
-
-			case TMOD_ROTATE:
-				RB_CalcRotateTexCoords( pStage->bundle[b].texMods[tm].translate[0],
-										( float * ) tess.svars.texcoords[b] );
-				break;
-
-			default:
-				Com_Error( ERR_DROP, "ERROR: unknown texmod '%d' in shader '%s'\n", pStage->bundle[b].texMods[tm].type, tess.shader->name );
-				break;
-			}
-		}
-	}
-}
-
 void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
 {
 	int	i;
@@ -1607,8 +1469,6 @@ static fogState_t RB_IterateStagesGeneric(
 		{ //this means ignore this, while we do a fade-out
 			ComputeColors( pStage, forceRGBGen, &glslRgbGen );
 		}
-		bool glslTcGen = true;
-		ComputeTexCoords( pStage, &glslTcGen );
 
 		//
 		// do multitexture
@@ -1631,8 +1491,7 @@ static fogState_t RB_IterateStagesGeneric(
 				surfaceTexCoordsBuffer,
 				colorBuffer,
 				fogState,
-				glslRgbGen,
-				glslTcGen );
+				glslRgbGen);
 		}
 		else
 		{
@@ -1693,18 +1552,10 @@ static fogState_t RB_IterateStagesGeneric(
 				colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
 			}
 
-			gpuAlloc_t texCoordsBuffer;
-			if (glslTcGen) {
-				texCoordsBuffer = surfaceTexCoordsBuffer;
-			} else {
-				texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
-			}
-
 			const uint32_t drawIndex = RB_CopyDrawParams({
-				.dataBits = (glslTcGen ? 4u : 0),
 				.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
 				.normalsBufferOffset = RB_ShaderWordOffset(normalBuffer),
-				.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
+				.texCoord0BufferOffset = RB_ShaderWordOffset(surfaceTexCoordsBuffer),
 				.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
 				.fog = fogState,
 				.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),

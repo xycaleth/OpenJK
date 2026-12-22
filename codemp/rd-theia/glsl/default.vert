@@ -20,6 +20,7 @@ struct Vertex
 	vec3 normal;
 	vec4 color;
 	vec3 eyeToVertex;
+	vec3 eyePos;
 };
 
 // pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
@@ -246,6 +247,31 @@ vec4 CalcColor(
 	return color;
 }
 
+#if 0
+vec2 CalcFogTexCoord(Vertex v, ViewParams view)
+{
+	const vec3 worldPos = transpose(mat3(view.viewMatrix)) * v.eyePos + view.origin;
+	
+	const float eyeT = fog.hasSurface ? dot(view.origin, fog.surface.xyz) - fog.surface.w : 1.0;
+	const bool eyeOutside = eyeT < 0.0;
+	
+	float s = -eyePos.z * fog.tcScale + 1.0 / 512.0;
+	float t = fog.hasSurface ? dot(worldPos, fog.surface.xyz) - fog.surface.w : 1.0;
+
+	if (eyeOutside) {
+		if (t < 1.0) {
+			t = 1.0 / 32.0;
+		} else {
+			t = 1.0 / 32.0 + 30.0 / 32.0f * t / (t - eyeT);
+		}
+	} else {
+		t = step(t, 0.0);
+	}
+
+	return vec2(s, t);
+}
+#endif
+
 vec2 GenTexCoordsForBundle(
 	TextureBundle bundle,
 	DrawParams draw,
@@ -275,7 +301,7 @@ vec2 GenTexCoordsForBundle(
 			const vec3 reflected = reflect(V, v.normal);
 			return vec2(reflected.y, -reflected.z) * 0.5 + vec2(0.5);
 		}
-		case TCGEN_FOG:
+		case TCGEN_FOG: // unused tcgen
 		case TCGEN_BAD:
 			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets);
 	}
@@ -341,30 +367,22 @@ vec4 CalcTexCoords(
 	Q3ShaderStage stage,
 	Vertex v)
 {
-	const bool useTcGen = bitfieldExtract(draw.dataBits, 2, 1) != 0;
-	if (!useTcGen) {
-		return vec4(
-			LoadVec2(draw.texCoord0Offset, v.id),
-			LoadVec2(draw.texCoord1Offset, v.id)
-		);
-	} else {
-		const bool isMultitexture = bitfieldExtract(stage.packedTcGenModData, 0, 1) != 0;
-		const TextureBundle bundle0 = LoadTextureBundle(stage, 0);
+	const bool isMultitexture = bitfieldExtract(stage.packedTcGenModData, 0, 1) != 0;
+	const TextureBundle bundle0 = LoadTextureBundle(stage, 0);
 
-		vec4 tc = vec4(0.0);
+	vec4 tc = vec4(0.0);
 
-		tc.st = GenTexCoordsForBundle(bundle0, draw, shader, v);
-		tc.st = ModifyTexCoords(tc.st, draw, view, entity, v, bundle0);
+	tc.st = GenTexCoordsForBundle(bundle0, draw, shader, v);
+	tc.st = ModifyTexCoords(tc.st, draw, view, entity, v, bundle0);
 
-		if (isMultitexture) {
-			const TextureBundle bundle1 = LoadTextureBundle(stage, 1);
+	if (isMultitexture) {
+		const TextureBundle bundle1 = LoadTextureBundle(stage, 1);
 
-			tc.pq = GenTexCoordsForBundle(bundle1, draw, shader, v);
-			tc.pq = ModifyTexCoords(tc.pq, draw, view, entity, v, bundle1);
-		}
-		
-		return tc;
+		tc.pq = GenTexCoordsForBundle(bundle1, draw, shader, v);
+		tc.pq = ModifyTexCoords(tc.pq, draw, view, entity, v, bundle1);
 	}
+	
+	return tc;
 }
 
 void main()
@@ -398,6 +416,7 @@ void main()
 		vertex.color = color;
 		vertex.normal = normal;
 		vertex.eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * eyePos.xyz;
+		vertex.eyePos = eyePos.xyz;
 
 		out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
 		
