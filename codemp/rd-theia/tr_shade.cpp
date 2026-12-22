@@ -1428,43 +1428,36 @@ static void ComputeTexCoords( shaderStage_t *pStage, bool *glslCompatible ) {
 			case TMOD_TURBULENT:
 				RB_CalcTurbulentTexCoords( &pStage->bundle[b].texMods[tm].wave,
 						                 ( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			case TMOD_ENTITY_TRANSLATE:
 				RB_CalcScrollTexCoords( backEnd.currentEntity->e.shaderTexCoord,
 									 ( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			case TMOD_SCROLL:
 				RB_CalcScrollTexCoords( pStage->bundle[b].texMods[tm].translate,	//scroll unioned
 										 ( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			case TMOD_SCALE:
 				RB_CalcScaleTexCoords( pStage->bundle[b].texMods[tm].translate,
 									 ( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			case TMOD_STRETCH:
 				RB_CalcStretchTexCoords( &pStage->bundle[b].texMods[tm].wave,
 						               ( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			case TMOD_TRANSFORM:
 				RB_CalcTransformTexCoords( &pStage->bundle[b].texMods[tm],
 						                 ( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			case TMOD_ROTATE:
 				RB_CalcRotateTexCoords( pStage->bundle[b].texMods[tm].translate[0],
 										( float * ) tess.svars.texcoords[b] );
-				*glslCompatible = false;
 				break;
 
 			default:

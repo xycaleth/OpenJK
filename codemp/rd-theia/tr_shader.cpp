@@ -2665,9 +2665,9 @@ struct gpuShaderData_t
 struct gpuShaderStageData_t
 {
 	uint32_t packedConstantColor;
-	uint32_t packedTcGenData;
-	uint32_t packedTcModData;
-	uint32_t blendFunc;
+	uint32_t packedTcGenModData;
+	uint32_t tc0TexModBaseOffset;
+	uint32_t tc1TexModBaseOffset;
 	vec4_t tc0GenVector0;
 	vec4_t tc0GenVector1;
 	vec4_t tc1GenVector0;
@@ -2828,51 +2828,23 @@ static void UploadGPUShaderData(shader_t *shader)
 		shaderStage_t *stage = shader->stages + i;
 		gpuShaderStageData_t *data = stagesData + gpuStageIndex++;
 		
-		data->blendFunc = 0;
-		#if 0
-		data->blendFunc = stage->stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
-		if (stage->bundle[1].image != nullptr) {
-			// This is the multitexture stage
-			switch (shader->multitextureEnv) {
-			case TEX_ENV_ADD: {
-				data = stagesData + gpuStageIndex++;
-				data->blendFunc = GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE;
-				break;
-			}
-			case TEX_ENV_MODULATE: {
-				data = stagesData + gpuStageIndex++;
-				data->blendFunc = GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO;
-				break;
-			}
-			default:
-				break;
-			}
-		}
-		#endif
-
 		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
-		data->packedTcGenData =
+		data->packedTcGenModData =
 			(stage->bundle[1].image != nullptr ? 1 : 0) |
 			((((uint32_t)stage->bundle[0].tcGen) & 0xF) << 1) |
-			((((uint32_t)stage->bundle[1].tcGen) & 0xF) << 5);
+			((((uint32_t)stage->bundle[1].tcGen) & 0xF) << 5) |
+			((((uint32_t)stage->bundle[0].numTexMods) & 0x7) << 9) |
+			((((uint32_t)stage->bundle[1].numTexMods) & 0x7) << 12);
 
-		uint32_t packedTcModData = 0;
-		packedTcModData |= (stage->bundle[0].numTexMods & 0x3) << 0;
-		packedTcModData |= (stage->bundle[1].numTexMods & 0x3) << 2;
-
-		uint32_t bitOffset = 4;
-		for (int j = 0; j < stage->bundle[0].numTexMods; ++j) {
-			packedTcModData |= (((uint32_t)stage->bundle[0].texMods[j].type) & 0x7) << bitOffset;
-			bitOffset += 3;
+		if (stage->bundle[0].numTexMods > 0) {
+			gpuAlloc_t texModsAlloc = R_StagingBufferAllocCopy(stage->bundle[0].texMods, sizeof(texModInfo_t) * stage->bundle[0].numTexMods);
+			data->tc0TexModBaseOffset = R_StaticBufferAllocCopy(texModsAlloc.offset, sizeof(texModInfo_t) * stage->bundle[0].numTexMods, sizeof(texModInfo_t)) / 4;
 		}
 
-		bitOffset = 17;
-		for (int j = 0; j < stage->bundle[1].numTexMods; ++j) {
-			packedTcModData |= (((uint32_t)stage->bundle[1].texMods[j].type) & 0x7) << bitOffset;
-			bitOffset += 3;
+		if (stage->bundle[1].numTexMods > 0) {
+			gpuAlloc_t texModsAlloc = R_StagingBufferAllocCopy(stage->bundle[1].texMods, sizeof(texModInfo_t) * stage->bundle[1].numTexMods);
+			data->tc1TexModBaseOffset = R_StaticBufferAllocCopy(texModsAlloc.offset, sizeof(texModInfo_t) * stage->bundle[1].numTexMods, sizeof(texModInfo_t)) / 4;
 		}
-
-		data->packedTcModData = packedTcModData;
 
 		if (stage->bundle[0].tcGen == TCGEN_VECTOR) {
 			VectorCopy(stage->bundle[0].tcGenVectors[0], data->tc0GenVector0);

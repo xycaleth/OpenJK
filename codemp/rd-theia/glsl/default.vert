@@ -240,7 +240,7 @@ vec4 CalcColor(
 	return color;
 }
 
-vec2 CalcTexCoordsForBundle(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal, uint vertexID, Q3Shader shader, uint tcGen, vec3 tcGenVector0, vec3 tcGenVector1)
+vec2 GenTexCoordsForBundle(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal, uint vertexID, Q3Shader shader, uint tcGen, vec3 tcGenVector0, vec3 tcGenVector1)
 {
 	switch (tcGen) {
 		case TCGEN_TEXTURE:
@@ -271,7 +271,61 @@ vec2 CalcTexCoordsForBundle(DrawParams draw, vec3 eyeToVertex, vec3 position, ve
 	}
 }
 
-vec4 CalcTexCoords(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal, uint vertexID, Q3Shader shader, Q3ShaderStage stage)
+vec2 ModifyTexCoords(DrawParams draw, ViewParams view, Entity entity, vec3 position, vec2 tc, uint numTexMods, uint texModsBaseWordOffset)
+{
+	vec2 modifiedTc = tc;
+
+	for (uint i = 0; i < numTexMods; ++i) {
+		const TexMod tm = LoadTexMod(texModsBaseWordOffset, i);
+		switch (tm.type) {
+		case TMOD_NONE:
+			i = numTexMods;
+			break;
+		case TMOD_TURBULENT: {
+			const float now = fract(tm.wave.phase + draw.shaderTime * tm.wave.frequency) * 2.0 * PI;
+			modifiedTc += sin(vec2(position.x + position.z, position.y) * (PI / 512.0) + now) * tm.wave.amplitude;
+			break;
+		}
+		case TMOD_ENTITY_TRANSLATE: {
+			modifiedTc += fract(entity.shaderTexCoord * draw.shaderTime);
+			break;
+		}
+		case TMOD_SCROLL:
+			modifiedTc += fract(tm.transform[2] * draw.shaderTime);
+			break;
+		case TMOD_TRANSFORM:
+			modifiedTc = tm.transform * vec3(modifiedTc, 1.0);
+			break;
+		case TMOD_SCALE:
+			modifiedTc *= tm.transform[2].xy;  // scale is put into last column
+			break;
+		case TMOD_ROTATE: {
+			const float degreesPerSec = tm.transform[2][0];
+			const float angle = radians(-degreesPerSec * draw.shaderTime);
+			const float cosA  = cos(angle);
+			const float sinA = sin(angle);
+			const mat3x2 m = mat3x2(
+				vec2(cosA, sinA),
+				vec2(-sinA, cosA),
+				vec2(0.5) + 0.5 * vec2(-cosA, -sinA) + 0.5 * vec2(sinA, -cosA)
+			);
+			modifiedTc = m * vec3(modifiedTc, 1.0);
+			break;
+		}
+		case TMOD_STRETCH: {
+			const float scale = 1.0 / EvalWaveForm(tm.wave, draw.shaderTime, view.time);
+			modifiedTc = (modifiedTc - 0.5) * scale + 0.5;
+			break;
+		}
+		default:
+			break;
+		}
+	}
+
+	return modifiedTc;
+}
+
+vec4 CalcTexCoords(DrawParams draw, ViewParams view, Entity entity, vec3 eyeToVertex, vec3 position, vec3 normal, uint vertexID, Q3Shader shader, Q3ShaderStage stage)
 {
 	const bool useTcGen = bitfieldExtract(draw.dataBits, 2, 1) != 0;
 	if (!useTcGen) {
@@ -280,11 +334,12 @@ vec4 CalcTexCoords(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal
 			LoadVec2(draw.texCoord1Offset, vertexID)
 		);
 	} else {
-		const bool isMultitexture = bitfieldExtract(stage.packedTcGenData, 0, 1) != 0;
-		const uint tcGen0 = bitfieldExtract(stage.packedTcGenData, 1, 4);
+		const bool isMultitexture = bitfieldExtract(stage.packedTcGenModData, 0, 1) != 0;
+		const uint tcGen0 = bitfieldExtract(stage.packedTcGenModData, 1, 4);
+		const uint numTexMods0 = bitfieldExtract(stage.packedTcGenModData, 9, 3);
 
 		vec4 tc = vec4(0.0);
-		tc.st = CalcTexCoordsForBundle(
+		tc.st = GenTexCoordsForBundle(
 			draw,
 			eyeToVertex,
 			position,
@@ -294,10 +349,14 @@ vec4 CalcTexCoords(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal
 			tcGen0,
 			stage.tc0GenVector0.xyz,
 			stage.tc0GenVector1.xyz);
+	
+		tc.st = ModifyTexCoords(draw, view, entity, position, tc.st, numTexMods0, stage.tc0TexModBaseWordOffset);
 
 		if (isMultitexture) {
-			const uint tcGen1 = bitfieldExtract(stage.packedTcGenData, 5, 4);
-			tc.pq = CalcTexCoordsForBundle(
+			const uint tcGen1 = bitfieldExtract(stage.packedTcGenModData, 5, 4);
+			const uint numTexMods1 = bitfieldExtract(stage.packedTcGenModData, 12, 3);
+
+			tc.pq = GenTexCoordsForBundle(
 				draw,
 				eyeToVertex,
 				position,
@@ -307,6 +366,8 @@ vec4 CalcTexCoords(DrawParams draw, vec3 eyeToVertex, vec3 position, vec3 normal
 				tcGen1,
 				stage.tc1GenVector0.xyz,
 				stage.tc1GenVector1.xyz);
+		
+			tc.pq = ModifyTexCoords(draw, view, entity, position, tc.pq, numTexMods1, stage.tc1TexModBaseWordOffset);
 		}
 		
 		return tc;
@@ -342,7 +403,7 @@ void main()
 
 		out_Color = CalcColor(draw, view, eyeToVertex, entity, color, position, normal, shader, stage);
 		
-		const vec4 texCoords = CalcTexCoords(draw, eyeToVertex, position, normal, v, shader, stage);
+		const vec4 texCoords = CalcTexCoords(draw, view, entity, eyeToVertex, position, normal, v, shader, stage);
 		out_TexCoord0 = texCoords.st;
 		out_TexCoord1 = texCoords.pq;
 	} else {

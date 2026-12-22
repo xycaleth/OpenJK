@@ -664,7 +664,9 @@ uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelView
 	Com_Memcpy(entityData->modelViewMatrix, modelViewMatrix, sizeof(entityData->modelViewMatrix));
 
 	Com_Memcpy(&entityData->shaderRgba, entity->e.shaderRGBA, sizeof(entityData->shaderRgba));
+
 	entityData->renderfx = entity->e.renderfx;
+
 	entityData->ambientLightRgba8 = entity->ambientLightInt;
 	entityData->directionalLightRgba8 = ColorBytes4(
 		Q_min(1.0f, entity->directedLight[0] / 255.0f),
@@ -673,6 +675,8 @@ uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelView
 		1.0f);
 	VectorCopy(entity->lightDir, entityData->lightDirection);
 	entityData->lightDirection[3] = entity->e.hModel || entity->e.ghoul2 ? 1.0f : 0.0f;
+
+	VectorCopy2(entity->e.shaderTexCoord, entityData->shaderTexCoord);
 
 	return entityAlloc.offset / sizeof(gpuEntityData_t);
 
