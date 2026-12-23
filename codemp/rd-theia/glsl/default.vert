@@ -101,36 +101,64 @@ float EvalWaveForm(WaveForm wf, float shaderTime, int viewTime)
 	return 0.0;
 }
 
-vec4 CalcColor(
-	DrawParams draw,
-	ViewParams view,
-	Entity entity,
-	Q3Shader shader,
-	Q3ShaderStage stage,
-	Vertex v)
+float DisintegrateThresholdSq(ViewParams view, Entity entity)
 {
-	if (draw.rgbGen == CGEN_BAD) {
-		return v.color;
-	}
+	const float threshold = (view.time - entity.endTime) * 0.045;
+	return threshold * threshold;
+}
 
+float DisintegrateDistanceSq(Entity entity, Vertex v)
+{
+	const vec3 vertexToOrigin = entity.oldorigin - v.position;
+	return dot(vertexToOrigin, vertexToOrigin);
+}
+
+vec4 CalcDisintegrateBodyColor(ViewParams view, Entity entity, Vertex v)
+{
+	const float d = DisintegrateDistanceSq(entity, v);
+	const float thresholdSq = DisintegrateThresholdSq(view, entity);
+
+	if (d < thresholdSq) {
+		return vec4(0.0);
+	} else if (d < (thresholdSq + 60)) {
+		return vec4(0.0, 0.0, 0.0, 1.0);
+	} else if (d < (thresholdSq + 150)) {
+		return vec4(0.44, 0.44, 0.44, 1.0);
+	} else if (d < (thresholdSq + 180)) {
+		return vec4(0.69, 0.69, 0.69, 1.0);
+	} else {
+		return vec4(1.0);
+	}
+}
+
+vec4 CalcDisintegrateGlowColor(ViewParams view, Entity entity, Vertex v)
+{
+	const float d = DisintegrateDistanceSq(entity, v);
+	return d < DisintegrateThresholdSq(view, entity) ? vec4(0.0) : vec4(1.0);
+}
+
+vec4 CalcVolumetricColor(ViewParams view, Entity entity, Vertex v)
+{
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
-	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
-		const vec3 lookDirection = GetLookDirection(view);
+	const vec3 lookDirection = GetLookDirection(view);
 
-		// This only works if the model isn't rotated because 'normal' is in
-		// model space. Easily fixed by rotating the normal into world space once
-		// the model matrix is available.
-		float f = dot(v.normal, lookDirection);
-		f *= f;
-		f *= f;
-		f *= step(0.2, f);
+	// This only works if the model isn't rotated because 'normal' is in
+	// model space. Easily fixed by rotating the normal into world space once
+	// the model matrix is available.
+	float f = dot(v.normal, lookDirection);
+	f *= f;
+	f *= f;
+	f *= step(0.2, f);
 
-		return vec4(shaderRgba.r * (1.0 - f));
-	}
+	return vec4(shaderRgba.r * (1.0 - f));
+}
 
+vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage stage, Vertex v)
+{
+	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
-	
-	vec4 color;
+
+	vec4 color = vec4(0.0);
 	switch (draw.rgbGen) {
 	case CGEN_IDENTITY:
 		color = vec4(1.0);
@@ -148,7 +176,7 @@ vec4 CalcColor(
 		color.rgb = (vec3(1.0) - v.color.rgb) * view.identityLight;
 		break;
 	case CGEN_CONST:
-	 	color = stageConstantColor;
+		color = stageConstantColor;
 		break;
 	case CGEN_ENTITY:
 		color = shaderRgba;
@@ -189,59 +217,103 @@ vec4 CalcColor(
 		break;
 	}
 
-	if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
-		color.a = shaderRgba.a;
-	} else {
-		switch (draw.alphaGen) {
-		default:
-		case AGEN_BLEND: // unused
-		case AGEN_SKIP:
-			break;
-		case AGEN_IDENTITY:
-			if (draw.rgbGen != CGEN_IDENTITY) {
-				if ((draw.rgbGen == CGEN_VERTEX && view.identityLight != 1.0) || draw.rgbGen != CGEN_VERTEX) {
-					color.a = 1.0;
-				}
-			}
-			break;
-		case AGEN_VERTEX:
-			if (draw.rgbGen != CGEN_VERTEX) {
-				color.a = v.color.a;
-			}
-			break;
-		case AGEN_ONE_MINUS_VERTEX:
-			color.a = 1.0 - v.color.a;
-			break;
-		case AGEN_CONST:
-			if (draw.rgbGen != CGEN_CONST) {
-				color.a = stageConstantColor.a;
-			}
-			break;
-		case AGEN_ENTITY:
-			color.a = shaderRgba.a;
-			break;
-		case AGEN_ONE_MINUS_ENTITY:
-			color.a = 1.0 - shaderRgba.a;
-			break;
-		case AGEN_PORTAL:
-			color.a = clamp(length(v.eyeToVertex) / shader.portalRange, 0.0, 1.0);
-			break;
-		case AGEN_WAVEFORM: {
-			const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.alphaWaveWordOffset);
-			color.a = clamp(EvalWaveForm(wf, draw.shaderTime, view.time), 0.0, 1.0);
-			break;
-		}
-		case AGEN_LIGHTING_SPECULAR:
-			const vec3 lightDir = entity.lightDirection.w == 1.0f
-				? entity.lightDirection.xyz
-				: normalize(vec3(-960.0, 1980.0, 96.0) - v.position);
+	return color;
+}
 
-			const vec3 R = reflect(lightDir, v.normal);
-			const vec3 V = normalize(v.eyeToVertex);
-			const float l = max(dot(R, V), 0.0);
-			color.a = min(l * l * l * l, 1.0);
-			break;
+// Some rgbGens set alpha too, and some alphaGens keep it: 'alpha' is what the rgbGen left.
+float CalcAlphaGen(
+	float alpha,
+	DrawParams draw,
+	ViewParams view,
+	Entity entity,
+	Q3Shader shader,
+	Q3ShaderStage stage,
+	Vertex v)
+{
+	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
+	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
+
+	switch (draw.alphaGen) {
+	default:
+	case AGEN_BLEND: // unused
+	case AGEN_SKIP:
+		break;
+	case AGEN_IDENTITY:
+		if (draw.rgbGen != CGEN_IDENTITY) {
+			if ((draw.rgbGen == CGEN_VERTEX && view.identityLight != 1.0) || draw.rgbGen != CGEN_VERTEX) {
+				alpha = 1.0;
+			}
 		}
+		break;
+	case AGEN_VERTEX:
+		if (draw.rgbGen != CGEN_VERTEX) {
+			alpha = v.color.a;
+		}
+		break;
+	case AGEN_ONE_MINUS_VERTEX:
+		alpha = 1.0 - v.color.a;
+		break;
+	case AGEN_CONST:
+		if (draw.rgbGen != CGEN_CONST) {
+			alpha = stageConstantColor.a;
+		}
+		break;
+	case AGEN_ENTITY:
+		alpha = shaderRgba.a;
+		break;
+	case AGEN_ONE_MINUS_ENTITY:
+		alpha = 1.0 - shaderRgba.a;
+		break;
+	case AGEN_PORTAL:
+		alpha = clamp(length(v.eyeToVertex) / shader.portalRange, 0.0, 1.0);
+		break;
+	case AGEN_WAVEFORM: {
+		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.alphaWaveWordOffset);
+		alpha = clamp(EvalWaveForm(wf, draw.shaderTime, view.time), 0.0, 1.0);
+		break;
+	}
+	case AGEN_LIGHTING_SPECULAR:
+		const vec3 lightDir = entity.lightDirection.w == 1.0f
+			? entity.lightDirection.xyz
+			: normalize(vec3(-960.0, 1980.0, 96.0) - v.position);
+
+		const vec3 R = reflect(lightDir, v.normal);
+		const vec3 V = normalize(v.eyeToVertex);
+		const float l = max(dot(R, V), 0.0);
+		alpha = min(l * l * l * l, 1.0);
+		break;
+	}
+
+	return alpha;
+}
+
+vec4 CalcColor(
+	DrawParams draw,
+	ViewParams view,
+	Entity entity,
+	Q3Shader shader,
+	Q3ShaderStage stage,
+	Vertex v)
+{
+	if (draw.rgbGen == CGEN_BAD) {
+		return v.color;
+	}
+
+	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
+		return CalcVolumetricColor(view, entity, v);
+	}
+	if ((entity.renderfx & RF_DISINTEGRATE1) != 0) {
+		return CalcDisintegrateBodyColor(view, entity, v);
+	}
+	if ((entity.renderfx & RF_DISINTEGRATE2) != 0) {
+		return CalcDisintegrateGlowColor(view, entity, v);
+	}
+
+	vec4 color = CalcRgbGen(draw, view, entity, stage, v);
+	if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
+		color.a = unpackUnorm4x8(entity.shaderRgba).a;
+	} else {
+		color.a = CalcAlphaGen(color.a, draw, view, entity, shader, stage, v);
 	}
 
 	return color;

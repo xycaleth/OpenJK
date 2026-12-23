@@ -1258,7 +1258,9 @@ struct gpuEntityData_t
 	uint32_t directionalLightRgba8;
 	vec4_t lightDirection;
 	vec2_t shaderTexCoord;
-	uint32_t pad[6];
+	uint32_t pad[2];
+	vec3_t oldorigin;
+	float endTime;
 };
 static_assert(sizeof(gpuEntityData_t) == 128, "entity data size mismatch");
 

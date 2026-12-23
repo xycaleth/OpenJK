@@ -678,6 +678,9 @@ uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelView
 
 	VectorCopy2(entity->e.shaderTexCoord, entityData->shaderTexCoord);
 
+	VectorCopy(entity->e.oldorigin, entityData->oldorigin);
+	entityData->endTime = entity->e.endTime;
+
 	return entityAlloc.offset / sizeof(gpuEntityData_t);
 
 }

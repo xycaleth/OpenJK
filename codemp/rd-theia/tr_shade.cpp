@@ -1059,7 +1059,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 
 		// We've done some custom alpha and color stuff, so we can skip the rest.  Let it do fog though
 		killGen = qtrue;
-		glslSupported = false;
+		//glslSupported = false;
 	}
 
 	//

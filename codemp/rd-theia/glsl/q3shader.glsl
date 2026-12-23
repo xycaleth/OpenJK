@@ -65,7 +65,10 @@ struct Entity
 
 	vec2 shaderTexCoord;
 
-	uint pad[6];
+	uint pad0[2];
+
+	vec3 oldorigin;
+	float endTime;
 };
 
 layout(std430, binding = 8) readonly buffer EntityData
