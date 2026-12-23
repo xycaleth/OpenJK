@@ -1267,18 +1267,24 @@ static_assert(sizeof(gpuEntityData_t) == 128, "entity data size mismatch");
 
 #define RB_NO_PARAMS UINT32_MAX	// view/entity params offset outside a frame's draws
 
+// Offsets are in 32-bit words from the start of the ring, see RB_ShaderWordOffset.
+struct vertexStreams_t
+{
+	uint32_t positions = 0;
+	uint32_t normals = 0;
+	uint32_t texCoords0 = 0;
+	uint32_t texCoords1 = 0;
+	uint32_t colors = 0;
+	uint32_t colorStride = 1;	// 0 gives every vertex the same colour
+};
+
 struct drawParams_t
 {
 	uint32_t viewParamsOffset = 0;		// set by RB_CopyDrawParams from backEnd
 	uint32_t entityIndex = 0;	// set by RB_CopyDrawParams from backEnd
 	// bit 0-1 - tex env
 	uint32_t dataBits = 0;
-	uint32_t positionsBufferOffset = 0;
-	uint32_t normalsBufferOffset = 0;
-	uint32_t texCoord0BufferOffset = 0;
-	uint32_t texCoord1BufferOffset = 0;
-	uint32_t colorBufferOffset = 0;
-	uint32_t colorBufferStride = 1;
+	vertexStreams_t streams;
 	fogState_t fog;			// GL fog for this draw; default is off
 	uint32_t shaderAndStageIndex = UINT32_MAX;  // Hi 28 bits is the shader index, lo 4 bits is stage
 	uint32_t rgbGen = CGEN_BAD;

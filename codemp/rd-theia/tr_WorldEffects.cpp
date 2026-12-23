@@ -1336,9 +1336,11 @@ public:
 		// Render
 		//
 		uint32_t drawIndex = RB_CopyDrawParams({
-			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
-			.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
-			.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
+			.streams = {
+				.positions = RB_ShaderWordOffset(positionsBuffer),
+				.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
+				.colors = RB_ShaderWordOffset(colorsBuffer),
+			},
 		});
 
         glDrawElementsInstancedBaseInstance(

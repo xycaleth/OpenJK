@@ -111,9 +111,11 @@ void CQuickSpriteSystem::Flush(void)
 	gpuAlloc_t indexBuffer = R_RingAllocCopy(mIndexes, mNumIndexes * sizeof(mIndexes[0]));
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
-		.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
-		.texCoord0BufferOffset = RB_ShaderWordOffset(texCoordsBuffer),
-		.colorBufferOffset = RB_ShaderWordOffset(colorsBuffer),
+		.streams = {
+			.positions = RB_ShaderWordOffset(positionsBuffer),
+			.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
+			.colors = RB_ShaderWordOffset(colorsBuffer),
+		},
 		.fog = mFogState,
 	});
 
@@ -148,10 +150,12 @@ void CQuickSpriteSystem::Flush(void)
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
 
 		const uint32_t drawIndex2 = RB_CopyDrawParams({
-			.positionsBufferOffset = RB_ShaderWordOffset(positionsBuffer),
-			.texCoord0BufferOffset = RB_ShaderWordOffset(fogTexCoordsBuffer),
-			.colorBufferOffset = RB_ShaderWordOffset(colorBuffer),
-			.colorBufferStride = 0,
+			.streams = {
+				.positions = RB_ShaderWordOffset(positionsBuffer),
+				.texCoords0 = RB_ShaderWordOffset(fogTexCoordsBuffer),
+				.colors = RB_ShaderWordOffset(colorBuffer),
+				.colorStride = 0,
+			},
 			.fog = mFogState,
 		});
 

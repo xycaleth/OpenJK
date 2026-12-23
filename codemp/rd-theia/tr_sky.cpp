@@ -417,10 +417,12 @@ static void DrawSkySide( struct image_s *image, const int mins[2], const int max
 
     GL_Bind(image);
     const uint32_t drawIndex = RB_CopyDrawParams({
-        .positionsBufferOffset = RB_ShaderWordOffset(pb),
-        .texCoord0BufferOffset = RB_ShaderWordOffset(tb),
-        .colorBufferOffset = RB_ShaderWordOffset(cb),
-        .colorBufferStride = 0,
+        .streams = {
+            .positions = RB_ShaderWordOffset(pb),
+            .texCoords0 = RB_ShaderWordOffset(tb),
+            .colors = RB_ShaderWordOffset(cb),
+            .colorStride = 0,
+        },
     });
 
     glDrawElementsInstancedBaseInstance(
