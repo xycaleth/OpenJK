@@ -285,6 +285,29 @@ static uint32_t RB_PackShaderAndStageIndex(uint32_t gpuShaderIndex, uint32_t sta
 	return ((gpuShaderIndex & 0x0FFFFFFF) << 4) | (stageIndex & 0xf);
 }
 
+static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderStage_t *stage)
+{
+	uint32_t bits = 0;
+
+	if (stage->bundle[1].image != nullptr) {
+		if (r_lightmap->integer) {
+			bits |= TEX_ENV_REPLACE;
+		} else {
+			bits |= input->shader->multitextureEnv;
+		}
+	}
+
+	if (input->shader == tr.shadowShader || input->shader == tr.projectionShadowShader) {
+		bits |= 4u;
+	}
+
+	if (input->shader == tr.distortionShader && glConfig.stencilBits >= 4) {
+		bits |= 8u;
+	}
+
+	return bits;
+}
+
 /*
 ===================
 DrawMultitextured
@@ -328,7 +351,7 @@ static void DrawMultitextured(
 	R_BindAnimatedImage( &pStage->bundle[1] );
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
-		.dataBits = ((r_lightmap->integer ? TEX_ENV_REPLACE : tess.shader->multitextureEnv) & 0x3),
+		.dataBits = CalcEntityDataBits(input, pStage),
 		.streams = streams,
 		.fog = fogState,
 		.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
@@ -1543,7 +1566,6 @@ static fogState_t RB_IterateStagesGeneric(
 
 			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
-
 			vertexStreams_t stageStreams = surfaceStreams;
 			if (glslRgbGen == CGEN_BAD) {
 				stageStreams.colors = RB_ShaderWordOffset(
@@ -1551,6 +1573,7 @@ static fogState_t RB_IterateStagesGeneric(
 			}
 
 			const uint32_t drawIndex = RB_CopyDrawParams({
+				.dataBits = CalcEntityDataBits(input, pStage),
 				.streams = stageStreams,
 				.fog = fogState,
 				.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),

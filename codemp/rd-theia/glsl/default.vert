@@ -295,6 +295,11 @@ vec4 CalcColor(
 	Q3ShaderStage stage,
 	Vertex v)
 {
+	if (IsDistortionDraw(draw)) {
+		// Distortion draws have color mask disabled so no point calculating the color.
+		return vec4(0.0);
+	}
+
 	if (draw.rgbGen == CGEN_BAD) {
 		return v.color;
 	}
@@ -302,11 +307,14 @@ vec4 CalcColor(
 	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
 		return CalcVolumetricColor(view, entity, v);
 	}
-	if ((entity.renderfx & RF_DISINTEGRATE1) != 0) {
-		return CalcDisintegrateBodyColor(view, entity, v);
-	}
-	if ((entity.renderfx & RF_DISINTEGRATE2) != 0) {
-		return CalcDisintegrateGlowColor(view, entity, v);
+
+	if (!IsShadowDraw(draw)) {
+		if ((entity.renderfx & RF_DISINTEGRATE1) != 0) {
+			return CalcDisintegrateBodyColor(view, entity, v);
+		}
+		if ((entity.renderfx & RF_DISINTEGRATE2) != 0) {
+			return CalcDisintegrateGlowColor(view, entity, v);
+		}
 	}
 
 	vec4 color = CalcRgbGen(draw, view, entity, stage, v);

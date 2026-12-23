@@ -75,6 +75,16 @@ vec3 GetLookDirection(ViewParams view)
 	return -vec3(view.viewMatrix[0].z, view.viewMatrix[1].z, view.viewMatrix[2].z);
 }
 
+bool IsShadowDraw(DrawParams draw)
+{
+	return bitfieldExtract(draw.dataBits, 2, 1) != 0;
+}
+
+bool IsDistortionDraw(DrawParams draw)
+{
+	return bitfieldExtract(draw.dataBits, 3, 1) != 0;
+}
+
 // texEnv_t in tr_local.h
 #define TEX_ENV_NONE     0
 #define TEX_ENV_MODULATE 1

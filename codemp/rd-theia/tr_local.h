@@ -1283,6 +1283,8 @@ struct drawParams_t
 	uint32_t viewParamsOffset = 0;		// set by RB_CopyDrawParams from backEnd
 	uint32_t entityIndex = 0;	// set by RB_CopyDrawParams from backEnd
 	// bit 0-1 - tex env
+	// bit 2 - using shadow shader
+	// bit 3 - using distortion shader
 	uint32_t dataBits = 0;
 	vertexStreams_t streams;
 	fogState_t fog;			// GL fog for this draw; default is off

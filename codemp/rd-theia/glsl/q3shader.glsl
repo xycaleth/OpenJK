@@ -154,7 +154,7 @@ TextureBundle LoadTextureBundle(Q3ShaderStage stage, uint index)
 
 	return bundle;
 }
- 
+
 #define TCGEN_BAD					0
 #define TCGEN_IDENTITY				1
 #define TCGEN_LIGHTMAP				2
