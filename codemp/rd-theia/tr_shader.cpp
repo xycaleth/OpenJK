@@ -2660,6 +2660,9 @@ struct gpuShaderData_t
 	uint32_t stagePackedData;
 	uint32_t numTexCoordSets;
 	float portalRange;
+
+	uint32_t numVertexDeforms;
+	uint32_t vertexDeformWordOffset;
 };
 
 struct gpuShaderStageData_t
@@ -2766,6 +2769,19 @@ static bool IsMultiStageGLSLSupported(const shader_t *shader)
 	return true;
 }
 
+static uint32_t UploadVertexDeforms(const shader_t *shader)
+{
+	const size_t bufSize = sizeof(deformStage_t) * shader->numDeforms;
+	gpuAlloc_t stagingAlloc = R_StagingBufferAlloc(bufSize);
+	deformStage_t *dst = (deformStage_t *)stagingAlloc.ptr;
+
+	for (int i = 0; i < shader->numDeforms; ++i) {
+		Com_Memcpy(&dst[i], shader->deforms[i], sizeof(dst[i]));
+	}
+
+	return R_StaticBufferAllocCopy(stagingAlloc.offset, bufSize, 16) / 4;
+}
+
 static int GetNumTexCoordsUsed()
 {
 	int numTexCoords = 1;
@@ -2822,6 +2838,8 @@ static void UploadGPUShaderData(shader_t *shader)
 		(numUncollapsedStages & 0xF);
 	shaderData->numTexCoordSets = shader->numTexCoordSets;
 	shaderData->portalRange = shader->portalRange;
+	shaderData->numVertexDeforms = shader->numDeforms;
+	shaderData->vertexDeformWordOffset = UploadVertexDeforms(shader);
 
 	int gpuStageIndex = 0;
 	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {

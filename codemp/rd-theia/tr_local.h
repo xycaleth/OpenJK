@@ -328,6 +328,7 @@ typedef struct deformStage_s {
 	float		bulgeHeight;
 	float		bulgeSpeed;
 } deformStage_t;
+static_assert(sizeof(deformStage_t) == 13*4, "Expected sizeof(deformStage_t) to be 13 dwords");
 
 
 typedef struct texModInfo_s {

@@ -10,6 +10,9 @@ struct Q3Shader
 	uint numTexCoordSets;
 
 	float portalRange;
+
+	uint numVertexDeforms;
+	uint vertexDeformWordOffset;
 };
 
 layout(std430, binding = 6) readonly buffer ShaderDataBuffer
@@ -155,6 +158,40 @@ TextureBundle LoadTextureBundle(Q3ShaderStage stage, uint index)
 	return bundle;
 }
 
+// size = 13 words
+struct VertexDeform
+{
+	uint type;
+
+	vec3 moveVector;
+	WaveForm wave;
+	float spread;
+
+	float bulgeWidth;
+	float bulgeHeight;
+	float bulgeSpeed;
+};
+
+VertexDeform LoadVertexDeform(uint baseWordOffset, uint index)
+{
+	const uint wordOffset = baseWordOffset + index * 13;
+
+	VertexDeform deform;
+	deform.type = staticDwords[wordOffset];
+	deform.moveVector = uintBitsToFloat(
+		uvec3(
+			staticDwords[wordOffset + 1],
+			staticDwords[wordOffset + 2],
+			staticDwords[wordOffset + 3]));
+	deform.wave = LoadWaveFormFromStaticBuffer(wordOffset + 4);
+	deform.spread = uintBitsToFloat(staticDwords[wordOffset + 9]);
+	deform.bulgeWidth = uintBitsToFloat(staticDwords[wordOffset + 10]);
+	deform.bulgeHeight = uintBitsToFloat(staticDwords[wordOffset + 11]);
+	deform.bulgeSpeed = uintBitsToFloat(staticDwords[wordOffset + 12]);
+
+	return deform;
+}
+
 #define TCGEN_BAD					0
 #define TCGEN_IDENTITY				1
 #define TCGEN_LIGHTMAP				2
@@ -183,3 +220,20 @@ TextureBundle LoadTextureBundle(Q3ShaderStage stage, uint index)
 #define GF_INVERSE_SAWTOOTH	5
 #define GF_NOISE			6
 #define GF_RAND				7
+
+#define DEFORM_NONE					0
+#define DEFORM_WAVE					1
+#define DEFORM_NORMALS				2
+#define DEFORM_BULGE				3
+#define DEFORM_MOVE					4
+#define DEFORM_PROJECTION_SHADOW	5
+#define DEFORM_AUTOSPRITE			6
+#define DEFORM_AUTOSPRITE2			7
+#define DEFORM_TEXT0				8
+#define DEFORM_TEXT1				9
+#define DEFORM_TEXT2				10
+#define DEFORM_TEXT3				11
+#define DEFORM_TEXT4				12
+#define DEFORM_TEXT5				13
+#define DEFORM_TEXT6				14
+#define DEFORM_TEXT7				15
