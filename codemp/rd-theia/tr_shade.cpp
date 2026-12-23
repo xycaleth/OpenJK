@@ -287,6 +287,10 @@ static uint32_t RB_PackShaderAndStageIndex(uint32_t gpuShaderIndex, uint32_t sta
 
 static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderStage_t *stage)
 {
+	const uint32_t SHADOW_DRAW = 1u << 2;
+	const uint32_t DISTORTION_DRAW = 1u << 3;
+	const uint32_t FADING_OUT = 1u << 4;
+
 	uint32_t bits = 0;
 
 	if (stage->bundle[1].image != nullptr) {
@@ -298,11 +302,15 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 	}
 
 	if (input->shader == tr.shadowShader || input->shader == tr.projectionShadowShader) {
-		bits |= 4u;
+		bits |= SHADOW_DRAW;
 	}
 
 	if (input->shader == tr.distortionShader && glConfig.stencilBits >= 4) {
-		bits |= 8u;
+		bits |= DISTORTION_DRAW;
+	}
+
+	if (input->fading) {
+		bits |= FADING_OUT;
 	}
 
 	return bits;
