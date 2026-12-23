@@ -1367,18 +1367,6 @@ avoidGen:
 	*glslRgbGen = !glslSupported ? CGEN_BAD : forceRGBGen;
 }
 
-void ForceAlpha(unsigned char *dstColors, int TR_ForceEntAlpha)
-{
-	int	i;
-
-	dstColors += 3;
-
-	for ( i = 0; i < tess.numVertexes; i++, dstColors += 4 )
-	{
-		*dstColors = TR_ForceEntAlpha;
-	}
-}
-
 /*
 ** RB_IterateStagesGeneric
 */
@@ -1559,8 +1547,6 @@ static fogState_t RB_IterateStagesGeneric(
 			}
 			else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
 			{
-				ForceAlpha((unsigned char *) tess.svars.colors, backEnd.currentEntity->e.shaderRGBA[3]);
-
 				if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
 				{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
 					//we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.

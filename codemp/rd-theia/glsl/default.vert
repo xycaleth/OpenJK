@@ -301,7 +301,11 @@ vec4 CalcColor(
 	}
 
 	if (draw.rgbGen == CGEN_BAD) {
-		return v.color;
+		vec4 color = v.color;
+		if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
+			color.a = unpackUnorm4x8(entity.shaderRgba).a;
+		}
+		return color;
 	}
 
 	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
