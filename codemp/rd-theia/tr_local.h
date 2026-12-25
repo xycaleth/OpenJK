@@ -1239,7 +1239,7 @@ struct gpuAlloc_t
 };
 
 // Per-view constants, written by each RB_BeginDrawingView (the glow pass runs it again) and RB_SetGL2D.
-// Mirrors ViewParams in common.glsl.
+// Mirrors ViewParams in view.glsl.
 struct gpuViewParams_t
 {
 	float projection[16];	// column-major
@@ -1253,7 +1253,7 @@ struct gpuViewParams_t
 
 struct gpuEntityData_t
 {
-	float modelViewMatrix[16];
+	float modelMatrix[16];	// column-major, model to world
 	uint32_t shaderRgba;
 	uint32_t renderfx;
 	uint32_t ambientLightRgba8;
@@ -1592,6 +1592,7 @@ int R_CullPointAndRadius( const vec3_t origin, float radius );
 int R_CullLocalPointAndRadius( const vec3_t origin, float radius );
 
 void R_RotateForEntity( const trRefEntity_t *ent, const viewParms_t *viewParms, orientationr_t *ori );
+void R_OrientationToModelMatrix( const orientationr_t &ori, float out[16] );
 
 /*
 ** GL wrapper/helper functions
@@ -1818,7 +1819,7 @@ void RB_SetNoClipPlane(gpuViewParams_t &params);
 // Mark both missing, so a draw before the next RB_Set*Params asserts. Call when the ring region changes.
 void RB_ClearViewAndEntityParams();
 
-uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelViewMatrix);
+uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const orientationr_t &ori);
 
 /*
 ============================================================

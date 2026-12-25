@@ -1410,7 +1410,7 @@ void RB_RenderWorldEffects(void)
 	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
 	
-	backEnd.gpuEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world.modelMatrix);
+	backEnd.gpuEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world);
 
 
 	// Calculate Elapsed Time For Scale Purposes

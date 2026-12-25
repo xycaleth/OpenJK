@@ -54,7 +54,7 @@ layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
 
 struct Entity
 {
-	mat4 modelViewMatrix;
+	mat4 modelMatrix; // model to world
 	
 	uint shaderRgba;
 	uint renderfx;

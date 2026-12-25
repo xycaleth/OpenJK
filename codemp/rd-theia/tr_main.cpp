@@ -356,6 +356,19 @@ void R_RotateForEntity( const trRefEntity_t *ent, const viewParms_t *viewParms,
 	ori->viewOrigin[2] = DotProduct( delta, ori->axis[2] ) * axisLength;
 }
 
+// Model to world, column-major. ori.modelMatrix is not this: it has the view baked in.
+void R_OrientationToModelMatrix( const orientationr_t &ori, float out[16] )
+{
+	for ( int i = 0; i < 3; i++ ) {
+		out[0 + i] = ori.axis[0][i];
+		out[4 + i] = ori.axis[1][i];
+		out[8 + i] = ori.axis[2][i];
+		out[12 + i] = ori.origin[i];
+	}
+	out[3] = out[7] = out[11] = 0.0f;
+	out[15] = 1.0f;
+}
+
 /*
 =================
 R_RotateForViewer

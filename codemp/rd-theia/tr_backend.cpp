@@ -49,6 +49,11 @@ static const float s_identityMatrix[16] = {
 	0, 0, 0, 1
 };
 
+static const orientationr_t s_identityOrientation = {
+	{ 0, 0, 0 },
+	{ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } },
+};
+
 // Same matrix as glOrtho, column-major.
 static void RB_MakeOrthoMatrix(float left, float right, float bottom, float top, float zNear, float zFar, float out[16])
 {
@@ -656,12 +661,12 @@ static inline bool R_AverageTessXYZ(vec3_t dest)
 }
 #endif
 
-uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const float *modelViewMatrix)
+uint32_t RB_UploadEntityData(const trRefEntity_t *entity, const orientationr_t &ori)
 {
 	gpuAlloc_t entityAlloc = R_RingAlloc(sizeof(gpuEntityData_t), sizeof(gpuEntityData_t));
 	gpuEntityData_t *entityData = (gpuEntityData_t *)entityAlloc.ptr;
 
-	Com_Memcpy(entityData->modelViewMatrix, modelViewMatrix, sizeof(entityData->modelViewMatrix));
+	R_OrientationToModelMatrix(ori, entityData->modelMatrix);
 
 	Com_Memcpy(&entityData->shaderRgba, entity->e.shaderRGBA, sizeof(entityData->shaderRgba));
 
@@ -722,7 +727,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 
 	backEnd.pc.c_surfaces += numDrawSurfs;
 
-	const uint32_t gpuWorldEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world.modelMatrix);
+	const uint32_t gpuWorldEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world);
 
 	for (i = 0, drawSurf = drawSurfs ; i < numDrawSurfs ; i++, drawSurf++)
 	{
@@ -898,7 +903,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 					depthRange = 1;
 				}
 
-				backEnd.gpuEntityIndex = RB_UploadEntityData(backEnd.currentEntity, backEnd.ori.modelMatrix);
+				backEnd.gpuEntityIndex = RB_UploadEntityData(backEnd.currentEntity, backEnd.ori);
 			} else {
 				backEnd.currentEntity = &tr.worldEntity;
 				backEnd.refdef.floatTime = originalTime;
@@ -982,7 +987,7 @@ void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 			// set up the transformation matrix
 			R_RotateForEntity( backEnd.currentEntity, &backEnd.viewParms, &backEnd.ori );
 
-			backEnd.gpuEntityIndex = RB_UploadEntityData(backEnd.currentEntity, backEnd.ori.modelMatrix);
+			backEnd.gpuEntityIndex = RB_UploadEntityData(backEnd.currentEntity, backEnd.ori);
 
 			// set up the dynamic lighting if needed
 			if ( backEnd.currentEntity->needDlights ) {
@@ -1097,7 +1102,7 @@ void	RB_SetGL2D (void) {
 	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
 
-	backEnd.gpuEntityIndex = RB_UploadEntityData(&backEnd.entity2D, s_identityMatrix);
+	backEnd.gpuEntityIndex = RB_UploadEntityData(&backEnd.entity2D, s_identityOrientation);
 
 	GL_State( GLS_DEPTHTEST_DISABLE |
 			  GLS_SRCBLEND_SRC_ALPHA |

@@ -16,13 +16,13 @@ invariant gl_Position;
 struct Vertex
 {
 	uint id;
-	vec3 position;
-	vec3 normal;
 	vec4 color;
-	vec2 texcoord;
-	vec3 eyeToVertex;
-	vec3 eyePos;
+	vec3 modelPosition; // after deforms
+	vec3 worldPosition;
+	vec3 worldNormal;
 };
+
+#define NO_SHADER 0x0FFFFFFFu
 
 // pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
 uint Hash(uint x)
@@ -110,7 +110,8 @@ float DisintegrateThresholdSq(ViewParams view, Entity entity)
 
 float DisintegrateDistanceSq(Entity entity, Vertex v)
 {
-	const vec3 vertexToOrigin = entity.oldorigin - v.position;
+	const vec3 burnOrigin = (entity.modelMatrix * vec4(entity.oldorigin, 1.0)).xyz;
+	const vec3 vertexToOrigin = burnOrigin - v.worldPosition;
 	return dot(vertexToOrigin, vertexToOrigin);
 }
 
@@ -143,10 +144,7 @@ vec4 CalcVolumetricColor(ViewParams view, Entity entity, Vertex v)
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
 	const vec3 lookDirection = GetLookDirection(view);
 
-	// This only works if the model isn't rotated because 'normal' is in
-	// model space. Easily fixed by rotating the normal into world space once
-	// the model matrix is available.
-	float f = dot(v.normal, lookDirection);
+	float f = dot(v.worldNormal, lookDirection);
 	f *= f;
 	f *= f;
 	f *= step(0.2, f);
@@ -186,7 +184,7 @@ vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage s
 		color = vec4(1.0) - shaderRgba;
 		break;
 	case CGEN_LIGHTING_DIFFUSE: {
-		const float NL = max(0.0, dot(v.normal, entity.lightDirection.xyz));
+		const float NL = max(0.0, dot(v.worldNormal, DirectionToWorld(entity.modelMatrix, entity.lightDirection.xyz)));
 		const vec4 ambientLight = unpackUnorm4x8(entity.ambientLight);
 		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
 
@@ -195,7 +193,7 @@ vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage s
 		break;
 	}
 	case CGEN_LIGHTING_DIFFUSE_ENTITY: {
-		const float NL = max(0.0, dot(v.normal, entity.lightDirection.xyz));
+		const float NL = max(0.0, dot(v.worldNormal, DirectionToWorld(entity.modelMatrix, entity.lightDirection.xyz)));
 		const vec3 ambientLight = unpackUnorm4x8(entity.ambientLight).rgb;
 		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
 
@@ -266,7 +264,7 @@ float CalcAlphaGen(
 		alpha = 1.0 - shaderRgba.a;
 		break;
 	case AGEN_PORTAL:
-		alpha = clamp(length(v.eyeToVertex) / shader.portalRange, 0.0, 1.0);
+		alpha = clamp(distance(v.worldPosition, view.origin) / shader.portalRange, 0.0, 1.0);
 		break;
 	case AGEN_WAVEFORM: {
 		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.alphaWaveWordOffset);
@@ -275,11 +273,11 @@ float CalcAlphaGen(
 	}
 	case AGEN_LIGHTING_SPECULAR:
 		const vec3 lightDir = entity.lightDirection.w == 1.0f
-			? entity.lightDirection.xyz
-			: normalize(vec3(-960.0, 1980.0, 96.0) - v.position);
+			? DirectionToWorld(entity.modelMatrix, entity.lightDirection.xyz)
+			: normalize(vec3(-960.0, 1980.0, 96.0) - v.worldPosition);
 
-		const vec3 R = reflect(lightDir, v.normal);
-		const vec3 V = normalize(v.eyeToVertex);
+		const vec3 R = reflect(lightDir, v.worldNormal);
+		const vec3 V = normalize(v.worldPosition - view.origin);
 		const float l = max(dot(R, V), 0.0);
 		alpha = min(l * l * l * l, 1.0);
 		break;
@@ -333,15 +331,13 @@ vec4 CalcColor(
 }
 
 #if 0
-vec2 CalcFogTexCoord(Vertex v, ViewParams view)
+vec2 CalcFogTexCoord(Vertex v, vec3 eyePos, ViewParams view)
 {
-	const vec3 worldPos = transpose(mat3(view.viewMatrix)) * v.eyePos + view.origin;
-
 	const float eyeT = fog.hasSurface ? dot(view.origin, fog.surface.xyz) - fog.surface.w : 1.0;
 	const bool eyeOutside = eyeT < 0.0;
 
 	float s = -eyePos.z * fog.tcScale + 1.0 / 512.0;
-	float t = fog.hasSurface ? dot(worldPos, fog.surface.xyz) - fog.surface.w : 1.0;
+	float t = fog.hasSurface ? dot(v.worldPosition, fog.surface.xyz) - fog.surface.w : 1.0;
 
 	if (eyeOutside) {
 		if (t < 1.0) {
@@ -360,6 +356,7 @@ vec2 CalcFogTexCoord(Vertex v, ViewParams view)
 vec2 GenTexCoordsForBundle(
 	TextureBundle bundle,
 	DrawParams draw,
+	ViewParams view,
 	Q3Shader shader,
 	Vertex v)
 {
@@ -378,12 +375,12 @@ vec2 GenTexCoordsForBundle(
 			return vec2(0.0);
 		case TCGEN_VECTOR:
 			return vec2(
-				dot(v.position, bundle.tcGenVector0),
-				dot(v.position, bundle.tcGenVector1)
+				dot(v.modelPosition, bundle.tcGenVector0),
+				dot(v.modelPosition, bundle.tcGenVector1)
 			);
 		case TCGEN_ENVIRONMENT_MAPPED: {
-			const vec3 V = normalize(v.eyeToVertex);
-			const vec3 reflected = reflect(V, v.normal);
+			const vec3 V = normalize(v.worldPosition - view.origin);
+			const vec3 reflected = reflect(V, v.worldNormal);
 			return vec2(reflected.y, -reflected.z) * 0.5 + vec2(0.5);
 		}
 		case TCGEN_FOG: // unused tcgen
@@ -402,7 +399,7 @@ vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, V
 			break;
 		case TMOD_TURBULENT: {
 			const float now = fract(tm.wave.phase + draw.shaderTime * tm.wave.frequency) * 2.0 * PI;
-			tc += sin(vec2(v.position.x + v.position.z, v.position.y) * (PI / 512.0) + now) * tm.wave.amplitude;
+			tc += sin(vec2(v.modelPosition.x + v.modelPosition.z, v.modelPosition.y) * (PI / 512.0) + now) * tm.wave.amplitude;
 			break;
 		}
 		case TMOD_ENTITY_TRANSLATE: {
@@ -457,24 +454,27 @@ vec4 CalcTexCoords(
 
 	vec4 tc = vec4(0.0);
 
-	tc.st = GenTexCoordsForBundle(bundle0, draw, shader, v);
+	tc.st = GenTexCoordsForBundle(bundle0, draw, view, shader, v);
 	tc.st = ModifyTexCoords(tc.st, draw, view, entity, v, bundle0);
 
 	if (isMultitexture) {
 		const TextureBundle bundle1 = LoadTextureBundle(stage, 1);
 
-		tc.pq = GenTexCoordsForBundle(bundle1, draw, shader, v);
+		tc.pq = GenTexCoordsForBundle(bundle1, draw, view, shader, v);
 		tc.pq = ModifyTexCoords(tc.pq, draw, view, entity, v, bundle1);
 	}
 
 	return tc;
 }
 
- Vertex DeformVertex(Vertex v, DrawParams draw, Q3Shader shader, ViewParams view)
- {
-	vec3 position = v.position;
-	vec3 normal = v.normal;
-
+void DeformVertex(
+	inout vec3 position,
+	inout vec3 normal,
+	vec2 texcoord,
+	DrawParams draw,
+	Q3Shader shader,
+	ViewParams view)
+{
 	for (uint i = 0; i < shader.numVertexDeforms; ++i) {
 		const VertexDeform d = LoadVertexDeform(shader.vertexDeformWordOffset, i);
 		switch (d.type) {
@@ -485,7 +485,7 @@ vec4 CalcTexCoords(
 			const float now = view.time * d.bulgeSpeed * 0.001;
 			const float scale = (d.bulgeSpeed == 0.0f && d.bulgeWidth == 0.0f)
 				? d.bulgeHeight
-				: sin(v.texcoord.x * d.bulgeWidth + now) * d.bulgeHeight;
+				: sin(texcoord.x * d.bulgeWidth + now) * d.bulgeHeight;
 
 			position += normal * scale;
 			break;
@@ -510,10 +510,16 @@ vec4 CalcTexCoords(
 		}
 		}
 	}
+}
 
-	v.position = position;
-	v.normal = normal;
-
+Vertex MakeVertex(uint id, vec3 modelPosition, vec3 modelNormal, vec4 color, Entity entity)
+{
+	Vertex v;
+	v.id = id;
+	v.color = color;
+	v.modelPosition = modelPosition;
+	v.worldPosition = (entity.modelMatrix * vec4(modelPosition, 1.0)).xyz;
+	v.worldNormal = DirectionToWorld(entity.modelMatrix, modelNormal);
 	return v;
 }
 
@@ -532,36 +538,26 @@ void main()
 {
 	const uint drawIndex = uint(gl_BaseInstance);
 	const DrawParams draw = drawParams[drawIndex];
-	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
-	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
 	const Entity entity = entities[draw.entityIndex];
+	const ViewParams view = LoadViewParams(draw.viewParamsOffset);
+	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
 
-	const uint v = uint(gl_VertexID);
-	const vec3 position = LoadVec3(draw.positionOffset, v);
-	vec4 eyePos = entity.modelViewMatrix * vec4(position, 1.0);
+	const uint id = uint(gl_VertexID);
+	const vec4 color = UnpackColor(dwords[draw.colorOffset + id * draw.colorStride]);
+	vec3 position = LoadVec3(draw.positionOffset, id);
 
-	const vec4 color = UnpackColor(dwords[draw.colorOffset + v * draw.colorStride]);
-	const vec3 normal = LoadVec3(draw.normalOffset, v);
-
-	ViewParams view = LoadViewParams(draw.viewParamsOffset);
-
-	if (shaderIndex != 0x0FFFFFFFu ) {
+	if (shaderIndex != NO_SHADER) {
 		const Q3Shader shader = shaders[shaderIndex];
 		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
+		const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
 		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		Vertex vertex;
-		vertex.id = v;
-		vertex.position = position;
-		vertex.color = color;
-		vertex.normal = normal;
-		vertex.texcoord = LoadVec2(draw.texCoord0Offset, v * shader.numTexCoordSets);
+		const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
 
-		vertex = DeformVertex(vertex, draw, shader, view);
-		eyePos = entity.modelViewMatrix * vec4(vertex.position, 1.0);
+		vec3 normal = LoadVec3(draw.normalOffset, id);
+		DeformVertex(position, normal, texcoord, draw, shader, view);
 
-		vertex.eyePos = eyePos.xyz;
-		vertex.eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * eyePos.xyz;
+		const Vertex vertex = MakeVertex(id, position, normal, color, entity);
 
 		out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
 
@@ -570,10 +566,11 @@ void main()
 		out_TexCoord1 = texCoords.pq;
 	} else {
 		out_Color = color;
-		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
-		out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
+		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, id);
+		out_TexCoord1 = LoadVec2(draw.texCoord1Offset, id);
 	}
 
+	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, position);
 	gl_Position = view.projection * eyePos;
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
