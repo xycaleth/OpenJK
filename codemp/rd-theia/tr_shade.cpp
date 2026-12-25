@@ -1633,7 +1633,9 @@ void RB_StageIteratorGeneric( void )
 
 	input = &tess;
 
-	RB_DeformTessGeometry();
+	if (!input->shader->useGpuDeform) {
+		RB_DeformTessGeometry();
+	}
 
 	//
 	// log this call
@@ -1678,6 +1680,11 @@ void RB_StageIteratorGeneric( void )
 		input,
 		surfaceStreams,
 		ib);
+
+	if (input->shader->useGpuDeform) {
+		// THEIA: temporary while the below passes use cpu positions
+		RB_DeformTessGeometry();
+	}
 
 	//
 	// now do any dynamic lighting needed

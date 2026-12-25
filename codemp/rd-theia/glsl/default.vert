@@ -19,6 +19,7 @@ struct Vertex
 	vec3 position;
 	vec3 normal;
 	vec4 color;
+	vec2 texcoord;
 	vec3 eyeToVertex;
 	vec3 eyePos;
 };
@@ -335,10 +336,10 @@ vec4 CalcColor(
 vec2 CalcFogTexCoord(Vertex v, ViewParams view)
 {
 	const vec3 worldPos = transpose(mat3(view.viewMatrix)) * v.eyePos + view.origin;
-	
+
 	const float eyeT = fog.hasSurface ? dot(view.origin, fog.surface.xyz) - fog.surface.w : 1.0;
 	const bool eyeOutside = eyeT < 0.0;
-	
+
 	float s = -eyePos.z * fog.tcScale + 1.0 / 512.0;
 	float t = fog.hasSurface ? dot(worldPos, fog.surface.xyz) - fog.surface.w : 1.0;
 
@@ -465,8 +466,55 @@ vec4 CalcTexCoords(
 		tc.pq = GenTexCoordsForBundle(bundle1, draw, shader, v);
 		tc.pq = ModifyTexCoords(tc.pq, draw, view, entity, v, bundle1);
 	}
-	
+
 	return tc;
+}
+
+ Vertex DeformVertex(Vertex v, DrawParams draw, Q3Shader shader, ViewParams view)
+ {
+	vec3 position = v.position;
+	vec3 normal = v.normal;
+
+	for (uint i = 0; i < shader.numVertexDeforms; ++i) {
+		const VertexDeform d = LoadVertexDeform(shader.vertexDeformWordOffset, i);
+		switch (d.type) {
+		default:
+		case DEFORM_NONE:
+			break;
+		case DEFORM_BULGE: {
+			const float now = view.time * d.bulgeSpeed * 0.001;
+			const float scale = (d.bulgeSpeed == 0.0f && d.bulgeWidth == 0.0f)
+				? d.bulgeHeight
+				: sin(v.texcoord.x * d.bulgeWidth + now) * d.bulgeHeight;
+
+			position += normal * scale;
+			break;
+		}
+		case DEFORM_MOVE: {
+			position += d.moveVector * CalcWaveFunc(d.wave, draw.shaderTime);
+			position.z += 30.0;
+			break;
+		}
+		case DEFORM_WAVE: {
+			if (d.wave.frequency == 0.0) {
+				position += normal * EvalWaveForm(d.wave, draw.shaderTime, view.time);
+			} else {
+				const float offset = (position.x + position.y + position.z) * d.spread;
+
+				WaveForm wave = d.wave;
+				wave.phase += offset;
+
+				position += normal * CalcWaveFunc(wave, draw.shaderTime);
+			}
+			break;
+		}
+		}
+	}
+
+	v.position = position;
+	v.normal = normal;
+
+	return v;
 }
 
 void main()
@@ -477,17 +525,14 @@ void main()
 	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
 	const Entity entity = entities[draw.entityIndex];
 
-	uint v = uint(gl_VertexID);
-	vec3 position = LoadVec3(draw.positionOffset, v);
+	const uint v = uint(gl_VertexID);
+	const vec3 position = LoadVec3(draw.positionOffset, v);
 	vec4 eyePos = entity.modelViewMatrix * vec4(position, 1.0);
-	
+
 	const vec4 color = UnpackColor(dwords[draw.colorOffset + v * draw.colorStride]);
 	const vec3 normal = LoadVec3(draw.normalOffset, v);
 
 	ViewParams view = LoadViewParams(draw.viewParamsOffset);
-
-	gl_Position = view.projection * eyePos;
-	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
 	if (shaderIndex != 0x0FFFFFFFu ) {
 		const Q3Shader shader = shaders[shaderIndex];
@@ -499,11 +544,16 @@ void main()
 		vertex.position = position;
 		vertex.color = color;
 		vertex.normal = normal;
-		vertex.eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * eyePos.xyz;
+		vertex.texcoord = LoadVec2(draw.texCoord0Offset, v * shader.numTexCoordSets);
+
+		vertex = DeformVertex(vertex, draw, shader, view);
+		eyePos = entity.modelViewMatrix * vec4(vertex.position, 1.0);
+
 		vertex.eyePos = eyePos.xyz;
+		vertex.eyeToVertex = transpose(mat3(entity.modelViewMatrix)) * eyePos.xyz;
 
 		out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
-		
+
 		const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
 		out_TexCoord0 = texCoords.st;
 		out_TexCoord1 = texCoords.pq;
@@ -512,7 +562,10 @@ void main()
 		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, v);
 		out_TexCoord1 = LoadVec2(draw.texCoord1Offset, v);
 	}
-	
+
+	gl_Position = view.projection * eyePos;
+	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
+
 	out_FogDepth = abs(eyePos.z);
 	out_DrawIndex = drawIndex;
 }

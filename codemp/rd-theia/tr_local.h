@@ -519,6 +519,7 @@ typedef struct shader_s {
 	bool hasGlow;
 	size_t gpuShaderIndex;
 	int numTexCoordSets;
+	bool useGpuDeform;
 
 	struct shader_s *remappedShader;                  // current shader this one is remapped too
 	struct	shader_s	*next;

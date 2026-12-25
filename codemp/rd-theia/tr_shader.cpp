@@ -2806,6 +2806,35 @@ static int GetNumTexCoordsUsed()
 	return numTexCoords;
 }
 
+static bool IsDeformGLSLCompatible(const shader_t *shader)
+{
+	for (int i = 0; i < shader->numDeforms; i++) {
+		const deformStage_t *ds = shader->deforms[i];
+		switch (ds->deformation) {
+		case DEFORM_NONE:
+		case DEFORM_BULGE:
+		case DEFORM_MOVE:
+		case DEFORM_WAVE:
+			break;
+		case DEFORM_NORMALS:
+		case DEFORM_PROJECTION_SHADOW:
+		case DEFORM_AUTOSPRITE:
+		case DEFORM_AUTOSPRITE2:
+		case DEFORM_TEXT0:
+		case DEFORM_TEXT1:
+		case DEFORM_TEXT2:
+		case DEFORM_TEXT3:
+		case DEFORM_TEXT4:
+		case DEFORM_TEXT5:
+		case DEFORM_TEXT6:
+		case DEFORM_TEXT7:
+			return false;
+		}
+	}
+
+	return true;
+}
+
 static void UploadGPUShaderData(shader_t *shader)
 {
 	#if 0
@@ -2823,6 +2852,8 @@ static void UploadGPUShaderData(shader_t *shader)
 	}
 	#endif
 
+	shader->useGpuDeform = false; //IsDeformGLSLCompatible(shader);
+
 	const size_t shaderDataSize = sizeof(gpuShaderData_t);
 	const size_t shaderStagesDataSize = sizeof(gpuShaderStageData_t) * numUncollapsedStages;
 
@@ -2838,14 +2869,20 @@ static void UploadGPUShaderData(shader_t *shader)
 		(numUncollapsedStages & 0xF);
 	shaderData->numTexCoordSets = shader->numTexCoordSets;
 	shaderData->portalRange = shader->portalRange;
-	shaderData->numVertexDeforms = shader->numDeforms;
-	shaderData->vertexDeformWordOffset = UploadVertexDeforms(shader);
+
+	if (shader->useGpuDeform) {
+		shaderData->numVertexDeforms = shader->numDeforms;
+		shaderData->vertexDeformWordOffset = UploadVertexDeforms(shader);
+	} else {
+		shaderData->numVertexDeforms = 0;
+		shaderData->vertexDeformWordOffset = 0;
+	}
 
 	int gpuStageIndex = 0;
 	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
 		shaderStage_t *stage = shader->stages + i;
 		gpuShaderStageData_t *data = stagesData + gpuStageIndex++;
-		
+
 		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
 		data->packedTcGenModData =
 			(stage->bundle[1].image != nullptr ? 1 : 0) |

@@ -560,7 +560,6 @@ static void Autosprite2Deform( void ) {
 	}
 }
 
-
 /*
 =====================
 RB_DeformTessGeometry
