@@ -54,8 +54,8 @@ layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
 
 struct Entity
 {
-	mat4 modelMatrix; // model to world
-	
+	mat4 modelMatrix;
+
 	uint shaderRgba;
 	uint renderfx;
 
@@ -141,10 +141,10 @@ TextureBundle LoadTextureBundle(Q3ShaderStage stage, uint index)
 	const int i = int(index);
 
 	TextureBundle bundle;
-	
+
 	bundle.tcGen = bitfieldExtract(stage.packedTcGenModData, 1 + i*4, 4);
 	bundle.numTexMods = bitfieldExtract(stage.packedTcGenModData, 9 + i*3, 3);
-	
+
 	if (index == 0) {
 		bundle.tcGenVector0 = stage.tc0GenVector0.xyz;
 		bundle.tcGenVector1 = stage.tc0GenVector1.xyz;
@@ -202,7 +202,7 @@ VertexDeform LoadVertexDeform(uint baseWordOffset, uint index)
 #define TCGEN_ENVIRONMENT_MAPPED	7
 #define TCGEN_FOG					8
 #define TCGEN_VECTOR				9
- 
+
 #define TMOD_NONE				0
 #define TMOD_TRANSFORM			1
 #define TMOD_TURBULENT			2
@@ -211,7 +211,7 @@ VertexDeform LoadVertexDeform(uint baseWordOffset, uint index)
 #define TMOD_STRETCH			5
 #define TMOD_ROTATE				6
 #define TMOD_ENTITY_TRANSLATE	7
- 
+
 #define GF_NONE				0
 #define GF_SIN				1
 #define GF_SQUARE			2
