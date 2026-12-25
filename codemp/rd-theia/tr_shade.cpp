@@ -339,7 +339,7 @@ static void DrawMultitextured(
 
 	pStage = &tess.xstages[stage];
 
-	GL_BindPipeline(PROGRAM_DEFAULT, pStage->stateBits);
+	GL_BindPipeline(PROGRAM_PASS_SHADER_STAGES, pStage->stateBits);
 
 	// this is an ugly hack to work around a GeForce driver
 	// bug with multitexture and clip planes
@@ -1546,7 +1546,7 @@ static fogState_t RB_IterateStagesGeneric(
 				}
 			}
 
-			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
+			GL_BindPipeline(PROGRAM_PASS_SHADER_STAGES, stateBits);
 
 			vertexStreams_t stageStreams = surfaceStreams;
 			if (glslRgbGen == CGEN_BAD) {

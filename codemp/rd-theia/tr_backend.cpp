@@ -130,13 +130,25 @@ void GL_SelectTexture( int unit )
 
 static glslProgram_t GL_ResolveProgram(glslProgram_t program, const uint32_t stateBits)
 {
-	if (program == PROGRAM_DEFAULT) {
+	switch (program) {
+	case PROGRAM_DEFAULT:
 		switch (stateBits & GLS_ATEST_BITS) {
-			case GLS_ATEST_GT_0: return PROGRAM_DEFAULT_ATEST_GT0;
+			case GLS_ATEST_GT_0:  return PROGRAM_DEFAULT_ATEST_GT0;
 			case GLS_ATEST_GE_80: return PROGRAM_DEFAULT_ATEST_GE128;
 			case GLS_ATEST_LT_80: return PROGRAM_DEFAULT_ATEST_LT128;
 			case GLS_ATEST_GE_C0: return PROGRAM_DEFAULT_ATEST_GE192;
 		}
+		break;
+	case PROGRAM_PASS_SHADER_STAGES:
+		switch (stateBits & GLS_ATEST_BITS) {
+			case GLS_ATEST_GT_0:  return PROGRAM_PASS_SHADER_STAGES_ATEST_GT0;
+			case GLS_ATEST_GE_80: return PROGRAM_PASS_SHADER_STAGES_ATEST_GE128;
+			case GLS_ATEST_LT_80: return PROGRAM_PASS_SHADER_STAGES_ATEST_LT128;
+			case GLS_ATEST_GE_C0: return PROGRAM_PASS_SHADER_STAGES_ATEST_GE192;
+		}
+		break;
+	default:
+		break;
 	}
 
 	return program;
@@ -1174,7 +1186,7 @@ void RE_UploadCinematic (int cols, int rows, const byte *data, int client, qbool
 		glCreateTextures(GL_TEXTURE_2D, 1, &scratchImage->texnum);
 		glObjectLabel(GL_TEXTURE, scratchImage->texnum, -1, "scratchImage");
 		GL_Bind(scratchImage);
-		
+
 		glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB8, cols, rows);
 
 		glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );

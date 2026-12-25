@@ -1409,7 +1409,7 @@ void RB_RenderWorldEffects(void)
 	VectorCopy( backEnd.viewParms.ori.origin, view.origin );
 	view.time = backEnd.refdef.time;
 	RB_SetViewParams( view );
-	
+
 	backEnd.gpuEntityIndex = RB_UploadEntityData(&tr.worldEntity, backEnd.viewParms.world);
 
 

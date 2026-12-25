@@ -9,8 +9,10 @@ layout(location = 2) out vec4 out_Color;
 layout(location = 3) out float out_FogDepth;
 layout(location = 4) flat out uint out_DrawIndex;
 
-// default and its alpha-test variants each compile this file, and one surface's
-// passes can use different variants (D19). GLS_DEPTHFUNC_EQUAL passes need the same depth.
+// Ensure different passes of this same shader will produce identical
+// position outputs. There can still be differences between say, the
+// shader stages passes, and the fog/dlighting passes since they are
+// compiled as different shader programs.
 invariant gl_Position;
 
 struct Vertex
@@ -21,8 +23,6 @@ struct Vertex
 	vec3 worldPosition;
 	vec3 worldNormal;
 };
-
-#define NO_SHADER 0x0FFFFFFFu
 
 // pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
 uint Hash(uint x)
@@ -538,37 +538,38 @@ void main()
 {
 	const uint drawIndex = uint(gl_BaseInstance);
 	const DrawParams draw = drawParams[drawIndex];
-	const Entity entity = entities[draw.entityIndex];
 	const ViewParams view = LoadViewParams(draw.viewParamsOffset);
-	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
+	const Entity entity = entities[draw.entityIndex];
 
 	const uint id = uint(gl_VertexID);
 	const vec4 color = UnpackColor(dwords[draw.colorOffset + id * draw.colorStride]);
 	vec3 position = LoadVec3(draw.positionOffset, id);
 
-	if (shaderIndex != NO_SHADER) {
-		const Q3Shader shader = shaders[shaderIndex];
-		const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
-		const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
-		const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
+#if defined(PASS_SHADER_STAGES)
+	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
+	const Q3Shader shader = shaders[shaderIndex];
 
-		const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
+	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
+	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
+	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
-		vec3 normal = LoadVec3(draw.normalOffset, id);
-		DeformVertex(position, normal, texcoord, draw, shader, view);
+	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
 
-		const Vertex vertex = MakeVertex(id, position, normal, color, entity);
+	vec3 normal = LoadVec3(draw.normalOffset, id);
+	DeformVertex(position, normal, texcoord, draw, shader, view);
 
-		out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
+	const Vertex vertex = MakeVertex(id, position, normal, color, entity);
 
-		const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
-		out_TexCoord0 = texCoords.st;
-		out_TexCoord1 = texCoords.pq;
-	} else {
-		out_Color = color;
-		out_TexCoord0 = LoadVec2(draw.texCoord0Offset, id);
-		out_TexCoord1 = LoadVec2(draw.texCoord1Offset, id);
-	}
+	out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
+
+	const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
+	out_TexCoord0 = texCoords.st;
+	out_TexCoord1 = texCoords.pq;
+#else
+	out_Color = color;
+	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, id);
+	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, id);
+#endif
 
 	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, position);
 	gl_Position = view.projection * eyePos;
