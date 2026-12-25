@@ -1294,9 +1294,10 @@ struct drawParams_t
 	uint32_t rgbGen = CGEN_BAD;
 	uint32_t alphaGen = AGEN_SKIP;
 	float shaderTime = 0.0f;	// set by RB_CopyDrawParams from tess
+	uint32_t dlightBits = 0;
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
-static_assert(sizeof(drawParams_t) == 72, "drawParams_t must match the DrawParams array stride");
+static_assert(sizeof(drawParams_t) == 76, "drawParams_t must match the DrawParams array stride");
 
 struct draw2DParams_t
 {

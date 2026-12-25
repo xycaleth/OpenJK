@@ -83,6 +83,7 @@ uint32_t RB_CopyDrawParams(const drawParams_t &params)
 	drawParams.viewParamsOffset = backEnd.viewParamsOffset;
 	drawParams.entityIndex = backEnd.gpuEntityIndex;
 	drawParams.shaderTime = tess.shaderTime;
+	drawParams.dlightBits = tess.dlightBits;
 
 	// one store: the ring is write-combined, see gpuAlloc_t
 	gpuAlloc_t alloc = R_RingAllocCopy(&drawParams, sizeof(drawParams), sizeof(params));
@@ -408,13 +409,6 @@ static void ProjectDlightTexture2() {
 	vec3_t	floatColor;
 	byte colorTemp[4];
 
-	bool needResetVerts = false;
-
-	if ( !backEnd.refdef.num_dlights )
-	{
-		return;
-	}
-
 	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ )
 	{
 		dlight_t	*dl;
@@ -582,10 +576,6 @@ static void ProjectDlightTexture2() {
 			continue;
 		}
 
-		// No GL fog on dlight passes: it would double over the fogged surface (vanilla
-		// disabled GL_FOG here). Their draw params leave fog off.
-
-
 		dStage = NULL;
 		if (tess.shader)
 		{
@@ -603,8 +593,6 @@ static void ProjectDlightTexture2() {
 				i++;
 			}
 		}
-
-		needResetVerts = true;
 
 		gpuAlloc_t vertCoordsBuffer = R_RingAllocCopy(vertCoordsArray, numVertexes * sizeof(vertCoordsArray[0]));
 		gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(texCoordsArray, numVertexes * sizeof(texCoordsArray[0]));

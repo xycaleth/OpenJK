@@ -517,6 +517,17 @@ vec4 CalcTexCoords(
 	return v;
 }
 
+float LightFalloff(float x)
+{
+	// x = distance to light / light radius
+	//
+	// This mimics the original dlight texture, but now it's
+	// a smooth falloff instead of being pixellated (and it
+	// saves us having to read from a texture).
+	const float t = clamp((1.03012 - x) / (1.03012 - 0.20788), 0.0, 1.0);
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
 void main()
 {
 	const uint drawIndex = uint(gl_BaseInstance);

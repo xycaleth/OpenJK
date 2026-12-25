@@ -27,6 +27,8 @@ struct DrawParams
 	uint alphaGen;
 
 	float shaderTime; // seconds, from tess.shaderTime
+
+	uint dlightBits;
 };
 
 layout(std430, binding = 5) readonly buffer DrawParamsBuffer
@@ -116,7 +118,7 @@ bool IsDistortionDraw(DrawParams draw)
 #define GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA		0x00000060
 #define GLS_DSTBLEND_DST_ALPHA					0x00000070
 #define GLS_DSTBLEND_ONE_MINUS_DST_ALPHA		0x00000080
- 
+
 #define CGEN_BAD						0
 #define CGEN_IDENTITY_LIGHTING			1
 #define CGEN_IDENTITY					2
@@ -131,7 +133,7 @@ bool IsDistortionDraw(DrawParams draw)
 #define CGEN_FOG						11
 #define CGEN_CONST						12
 #define CGEN_LIGHTMAPSTYLE				13
- 
+
 #define AGEN_IDENTITY					0
 #define AGEN_SKIP						1
 #define AGEN_ENTITY						2
