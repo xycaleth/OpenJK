@@ -270,24 +270,18 @@ float CalcAlphaGen(
 	case AGEN_SKIP:
 		break;
 	case AGEN_IDENTITY:
-		if (rgbGen != CGEN_IDENTITY) {
-			if ((rgbGen == CGEN_VERTEX && view.identityLight != 1.0) || rgbGen != CGEN_VERTEX) {
-				alpha = 1.0;
-			}
+		if (rgbGen != CGEN_VERTEX || view.identityLight != 1.0) {
+			alpha = 1.0;
 		}
 		break;
 	case AGEN_VERTEX:
-		if (rgbGen != CGEN_VERTEX) {
-			alpha = v.color.a;
-		}
+		alpha = v.color.a;
 		break;
 	case AGEN_ONE_MINUS_VERTEX:
 		alpha = 1.0 - v.color.a;
 		break;
 	case AGEN_CONST:
-		if (rgbGen != CGEN_CONST) {
-			alpha = stageConstantColor.a;
-		}
+		alpha = stageConstantColor.a;
 		break;
 	case AGEN_ENTITY:
 		alpha = shaderRgba.a;
