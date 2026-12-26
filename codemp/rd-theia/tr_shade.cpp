@@ -1018,15 +1018,7 @@ Blends a fog texture on top of everything else
 ===================
 */
 static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &indexBuffer) {
-	fog_t		*fog;
-	int			i;
-
-	fog = tr.world->fogs + tess.fogNum;
-
-	for ( i = 0; i < tess.numVertexes; i++ ) {
-		byteAlias_t *ba = (byteAlias_t *)&tess.svars.colors[i];
-		ba->i = fog->colorInt;
-	}
+	const fog_t *fog = tr.world->fogs + tess.fogNum;
 
 	RB_CalcFogTexCoords( ( float * ) tess.svars.texcoords[0] );
 
@@ -1039,7 +1031,7 @@ static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &
 
 	GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
 
-	gpuAlloc_t colorBuffer = R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0]));
+	gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
 	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
@@ -1047,6 +1039,7 @@ static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &
 			.positions = surfaceStreams.positions,
 			.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
 			.colors = RB_ShaderWordOffset(colorBuffer),
+			.colorStride = 0,
 		},
 	});
 
