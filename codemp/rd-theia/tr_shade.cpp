@@ -1017,7 +1017,7 @@ RB_FogPass
 Blends a fog texture on top of everything else
 ===================
 */
-static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &indexBuffer, const fogState_t &fogState) {
+static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &indexBuffer) {
 	fog_t		*fog;
 	int			i;
 
@@ -1048,8 +1048,6 @@ static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &
 			.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
 			.colors = RB_ShaderWordOffset(colorBuffer),
 		},
-		// GL fog is still on here for the "special" fog slot, which gets both
-		.fog = fogState,
 	});
 
 	glDrawElementsInstancedBaseInstance(
@@ -1370,9 +1368,9 @@ static fogState_t RB_IterateStagesGeneric(
 	fog_t	*fog = NULL;
 	fogState_t fogState;
 
-	if (tess.fogNum && tess.shader->fogPass && (tess.fogNum == tr.world->globalFog || tess.fogNum == tr.world->numfogs)
+	if (tess.fogNum && tess.shader->fogPass && tess.fogNum == tr.world->globalFog
 		&& r_drawfog->value == 2)
-	{	// only gl fog global fog and the "special fog"
+	{	// only gl fog global fog
 		fog = tr.world->fogs + tess.fogNum;
 
 		if (tr.rangedFog)
@@ -1460,7 +1458,7 @@ static fogState_t RB_IterateStagesGeneric(
 		// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
 		// The colour override only matters when fogState.mode is on: the shader ignores it
 		// otherwise. FogColorChange tracks a stage having changed the colour, so the next stage
-		// without an override (and RB_FogPass/surface sprites, after the loop) get the fog's own
+		// without an override (and surface sprites, after the loop) get the fog's own
 		// colour back. Quirk kept for parity: in the glow pass that restore is to the fog's colour,
 		// not black, so glow stages after an override stage fog to the map colour.
 		if (pStage->mGLFogColorOverride)
@@ -1694,7 +1692,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	if (tr.world && (tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) && r_drawfog->value && tess.fogNum && tess.shader->fogPass)
 	{
-		RB_FogPass(surfaceStreams, ib, fogState);
+		RB_FogPass(surfaceStreams, ib);
 	}
 
 	//

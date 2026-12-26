@@ -356,6 +356,16 @@ static shader_t *ShaderForShaderNum( int shaderNum, const int *lightmapNum, cons
 	return shader;
 }
 
+static int R_SurfaceFogIndex( const dsurface_t *ds, int index )
+{
+	if (index)
+	{
+		// The draw code looks fogs up in tr.world, so a bsp instance's own fog numbers don't apply
+		return tr.world->globalFog != -1 ? tr.world->globalFog : 0;
+	}
+	return LittleLong( ds->fogNum ) + 1;
+}
+
 /*
 ===============
 ParseFace
@@ -374,11 +384,7 @@ static void ParseFace( dsurface_t *ds, mapVert_t *verts, msurface_t *surf, int *
 	}
 
 	// get fog volume
-	surf->fogIndex = LittleLong( ds->fogNum ) + 1;
-	if (index && !surf->fogIndex && tr.world->globalFog != -1)
-	{
-		surf->fogIndex = worldData.globalFog;
-	}
+	surf->fogIndex = R_SurfaceFogIndex( ds, index );
 
 	// get shader value
 	surf->shader = ShaderForShaderNum( ds->shaderNum, lightmapNum, ds->lightmapStyles, ds->vertexStyles, worldData );
@@ -462,11 +468,7 @@ static void ParseMesh ( dsurface_t *ds, mapVert_t *verts, msurface_t *surf, worl
 	}
 
 	// get fog volume
-	surf->fogIndex = LittleLong( ds->fogNum ) + 1;
-	if (index && !surf->fogIndex && tr.world->globalFog != -1)
-	{
-		surf->fogIndex = worldData.globalFog;
-	}
+	surf->fogIndex = R_SurfaceFogIndex( ds, index );
 
 	// get shader value
 	surf->shader = ShaderForShaderNum( ds->shaderNum, lightmapNum, ds->lightmapStyles, ds->vertexStyles, worldData );
@@ -532,11 +534,7 @@ static void ParseTriSurf( dsurface_t *ds, mapVert_t *verts, msurface_t *surf, in
 	int				numVerts, numIndexes;
 
 	// get fog volume
-	surf->fogIndex = LittleLong( ds->fogNum ) + 1;
-	if (index && !surf->fogIndex && tr.world->globalFog != -1)
-	{
-		surf->fogIndex = worldData.globalFog;
-	}
+	surf->fogIndex = R_SurfaceFogIndex( ds, index );
 
 	// get shader
 	surf->shader = ShaderForShaderNum( ds->shaderNum, lightmapsVertex, ds->lightmapStyles, ds->vertexStyles, worldData );
@@ -608,11 +606,7 @@ static void ParseFlare( dsurface_t *ds, mapVert_t *verts, msurface_t *surf, int 
 	int				lightmaps[MAXLIGHTMAPS] = { LIGHTMAP_BY_VERTEX };
 
 	// get fog volume
-	surf->fogIndex = LittleLong( ds->fogNum ) + 1;
-	if (index && !surf->fogIndex && tr.world->globalFog != -1)
-	{
-		surf->fogIndex = worldData.globalFog;
-	}
+	surf->fogIndex = R_SurfaceFogIndex( ds, index );
 
 	// get shader
 	surf->shader = ShaderForShaderNum( ds->shaderNum, lightmaps, ds->lightmapStyles, ds->vertexStyles, worldData );
@@ -1733,7 +1727,7 @@ R_LoadFogs
 
 =================
 */
-static	void R_LoadFogs( lump_t *l, lump_t *brushesLump, lump_t *sidesLump, world_t &worldData, int index ) {
+static	void R_LoadFogs( lump_t *l, lump_t *brushesLump, lump_t *sidesLump, world_t &worldData ) {
 	int			i;
 	fog_t		*out;
 	dfog_t		*fogs;
@@ -1758,18 +1752,6 @@ static	void R_LoadFogs( lump_t *l, lump_t *brushesLump, lump_t *sidesLump, world
 	worldData.fogs = (fog_t *)Hunk_Alloc ( worldData.numfogs*sizeof(*out), h_low);
 	worldData.globalFog = -1;
 	out = worldData.fogs + 1;
-
-	// Copy the global fog from the main world into the bsp instance
-	if(index)
-	{
-		if(tr.world && (tr.world->globalFog != -1))
-		{
-			// Use the nightvision fog slot
-			worldData.fogs[worldData.numfogs] = tr.world->fogs[tr.world->globalFog];
-			worldData.globalFog = worldData.numfogs;
-			worldData.numfogs++;
-		}
-	}
 
 	if ( !count ) {
 		return;
@@ -2084,8 +2066,7 @@ qboolean R_GetEntityToken( char *buffer, int size ) {
 ** R_UploadWorldFogs
 
 Writes the world's fog parameters into gpu.fogBuffer (SSBO 2), once per map load.
-Entry i is tr.world->fogs[i]. One extra entry at numfogs holds the global fog: that's
-the "special" fog slot that bsp instances (misc_bsp) use for their copy of it.
+Entry i is tr.world->fogs[i].
 */
 static void R_UploadWorldFogs(const world_t *world)
 {
@@ -2094,18 +2075,11 @@ static void R_UploadWorldFogs(const world_t *world)
         gpu.fogBuffer = 0;
     }
 
-    const int count = world->numfogs + 1;
+    const int count = world->numfogs;
     std::vector<gpuFog_t> fogs(count, gpuFog_t{});
 
     for (int i = 1; i < count; i++) {
-        const fog_t *fog;
-        if (i < world->numfogs) {
-            fog = &world->fogs[i];
-        } else if (world->globalFog != -1 && world->globalFog < world->numfogs) {
-            fog = &world->fogs[world->globalFog];
-        } else {
-            continue;
-        }
+        const fog_t *fog = &world->fogs[i];
 
         // GL clamps GL_FOG_COLOR to [0, 1]
         for (int c = 0; c < 3; c++) {
@@ -2204,7 +2178,10 @@ void RE_LoadWorldMap_Actual( const char *name, world_t &worldData, int index )
 	R_LoadLightmaps( &header->lumps[LUMP_LIGHTMAPS], name, worldData );
 	int64_t t2 = R_LoadTimeUs();
 	R_LoadPlanes (&header->lumps[LUMP_PLANES], worldData);
-	R_LoadFogs( &header->lumps[LUMP_FOGS], &header->lumps[LUMP_BRUSHES], &header->lumps[LUMP_BRUSHSIDES], worldData, index );
+	if (!index)
+	{
+		R_LoadFogs( &header->lumps[LUMP_FOGS], &header->lumps[LUMP_BRUSHES], &header->lumps[LUMP_BRUSHSIDES], worldData );
+	}
 	int64_t t3 = R_LoadTimeUs();
 	R_LoadSurfaces( &header->lumps[LUMP_SURFACES], &header->lumps[LUMP_DRAWVERTS], &header->lumps[LUMP_DRAWINDEXES], worldData, index );
 	int64_t t4 = R_LoadTimeUs();

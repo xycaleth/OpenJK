@@ -1190,8 +1190,7 @@ struct gpuGlobals_t
 {
 	GLuint	globalVao;
 
-	// Per-map fog parameters (gpuFog_t), indexed by fog number, plus one entry
-	// for the "special" fog slot tr.world->numfogs. Static between map loads.
+	// Per-map fog parameters (gpuFog_t), indexed by fog number. Static between map loads.
 	GLuint	fogBuffer;
 
 	size_t	ssboAlignment;			// GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT

@@ -156,7 +156,6 @@ void CQuickSpriteSystem::Flush(void)
 				.colors = RB_ShaderWordOffset(colorBuffer),
 				.colorStride = 0,
 			},
-			.fog = mFogState,
 		});
 
 		glDrawElementsInstancedBaseInstance(
