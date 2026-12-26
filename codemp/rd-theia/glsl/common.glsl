@@ -61,6 +61,11 @@ bool IsDistortionDraw(DrawParams draw)
 	return bitfieldExtract(draw.dataBits, 3, 1) != 0;
 }
 
+bool IsG2SurfaceFadingOut(DrawParams draw)
+{
+	return bitfieldExtract(draw.dataBits, 4, 1) != 0;
+}
+
 // texEnv_t in tr_local.h
 #define TEX_ENV_NONE     0
 #define TEX_ENV_MODULATE 1

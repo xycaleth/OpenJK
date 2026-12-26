@@ -176,7 +176,7 @@ float CalcFogFactor(WorldFog fog, ViewParams view, Vertex v, float viewDepth)
 
 uint GetRgbGen(Q3ShaderStage stage, Entity entity)
 {
-	return (entity.renderfx & RF_RGB_TINT) != 0
+	return HasRenderFx(entity, RF_RGB_TINT)
 		? CGEN_ENTITY
 		: bitfieldExtract(stage.colorGen, 0, 4);
 }
@@ -343,7 +343,7 @@ vec4 AdjustColorForFog(vec4 color, DrawParams draw, ViewParams view, Entity enti
 	return color;
 }
 
-vec4 CalcColorWithoutFog(
+vec4 CalcStageColor(
 	DrawParams draw,
 	ViewParams view,
 	Entity entity,
@@ -351,22 +351,8 @@ vec4 CalcColorWithoutFog(
 	Q3ShaderStage stage,
 	Vertex v)
 {
-	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
-		return CalcVolumetricColor(view, entity, v);
-	}
-
-	if (!IsShadowDraw(draw)) {
-		if ((entity.renderfx & RF_DISINTEGRATE1) != 0) {
-			return CalcDisintegrateBodyColor(view, entity, v);
-		}
-		if ((entity.renderfx & RF_DISINTEGRATE2) != 0) {
-			return CalcDisintegrateGlowColor(view, entity, v);
-		}
-	}
-
 	vec4 color = CalcRgbGen(draw, view, entity, stage, v);
 	color.a = CalcAlphaGen(color.a, draw, view, entity, shader, stage, v);
-
 	return color;
 }
 
@@ -383,10 +369,20 @@ vec4 CalcColor(
 		return vec4(0.0);
 	}
 
-	vec4 color = CalcColorWithoutFog(draw, view, entity, shader, stage, v);
+	const bool canDisintegrate = !IsShadowDraw(draw);
 
-	const bool isG2SurfaceFadingOut = bitfieldExtract(draw.dataBits, 4, 1) != 0;
-	if (isG2SurfaceFadingOut) {
+	vec4 color;
+	if (HasRenderFx(entity, RF_VOLUMETRIC)) {
+		color = CalcVolumetricColor(view, entity, v);
+	} else if (canDisintegrate && HasRenderFx(entity, RF_DISINTEGRATE1)) {
+		color = CalcDisintegrateBodyColor(view, entity, v);
+	} else if (canDisintegrate && HasRenderFx(entity, RF_DISINTEGRATE2)) {
+		color = CalcDisintegrateGlowColor(view, entity, v);
+	} else {
+		color = CalcStageColor(draw, view, entity, shader, stage, v);
+	}
+
+	if (IsG2SurfaceFadingOut(draw)) {
 		color = vec4(
 			min(color.rgb, vec3(draw.g2SurfaceFade)),
 			draw.g2SurfaceFade
@@ -395,7 +391,7 @@ vec4 CalcColor(
 		color = AdjustColorForFog(color, draw, view, entity, stage, v);
 	}
 
-	if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
+	if (HasRenderFx(entity, RF_FORCE_ENT_ALPHA)) {
 		// This is a bit dumb that we just override any alpha color, even if the alpha
 		// was adjusted for fog or it was overriden for a fading G2 surface, but this is
 		// how vanilla did it.

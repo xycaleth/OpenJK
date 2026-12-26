@@ -77,6 +77,11 @@ struct Entity
 	float endTime;
 };
 
+bool HasRenderFx(Entity entity, uint renderfx)
+{
+	return (entity.renderfx & renderfx) != 0;
+}
+
 layout(std430, binding = 8) readonly buffer EntityData
 {
 	Entity entities[];
