@@ -24,12 +24,12 @@ struct DrawParams
 	float fogEnd;
 
 	uint shaderAndStageIndex;
-	uint rgbGen;
-	uint alphaGen;
 
 	float shaderTime; // seconds, from tess.shaderTime
 
 	uint dlightBits;
+
+	float g2SurfaceFade;
 };
 
 layout(std430, binding = 5) readonly buffer DrawParamsBuffer
@@ -41,6 +41,9 @@ struct WorldFog
 {
 	vec3 color;
 	float density;
+	vec4 surface;
+	float depthForOpaque;
+	uint pad[3];
 };
 
 layout(std430, binding = 2) readonly buffer WorldFogs

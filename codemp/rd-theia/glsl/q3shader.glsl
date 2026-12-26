@@ -44,7 +44,10 @@ struct Q3ShaderStage
 
 	uint lightmapStyle;
 
-	uint pad[1];
+	// bits 0-3: rgbGen
+	// bits 4-7: alphaGen
+	// bits 8-9: adjust color for fog
+	uint colorGen;
 };
 
 layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
@@ -237,3 +240,8 @@ VertexDeform LoadVertexDeform(uint baseWordOffset, uint index)
 #define DEFORM_TEXT5				13
 #define DEFORM_TEXT6				14
 #define DEFORM_TEXT7				15
+
+#define ACFF_NONE			0
+#define ACFF_MODULATE_RGB	1
+#define ACFF_MODULATE_RGBA	2
+#define ACFF_MODULATE_ALPHA	3

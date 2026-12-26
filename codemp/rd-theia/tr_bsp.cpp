@@ -2080,12 +2080,15 @@ static void R_UploadWorldFogs(const world_t *world)
 
     for (int i = 1; i < count; i++) {
         const fog_t *fog = &world->fogs[i];
+		gpuFog_t *gpuFog = &fogs[i];
 
         // GL clamps GL_FOG_COLOR to [0, 1]
         for (int c = 0; c < 3; c++) {
-            fogs[i].color[c] = Q_min(1.0f, Q_max(0.0f, fog->parms.color[c]));
+            gpuFog->color[c] = Q_min(1.0f, Q_max(0.0f, fog->parms.color[c]));
         }
-        fogs[i].density = fog->density;
+        gpuFog->density = fog->density;
+		VectorCopy4(fog->surface, gpuFog->surface);
+		gpuFog->depthForOpaque = Q_max(1.0f, fog->parms.depthForOpaque);
     }
 
     glCreateBuffers(1, &gpu.fogBuffer);

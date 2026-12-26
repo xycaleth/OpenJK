@@ -152,16 +152,46 @@ vec4 CalcVolumetricColor(ViewParams view, Entity entity, Vertex v)
 	return vec4(shaderRgba.r * (1.0 - f));
 }
 
+float SignedDistanceToPlane(vec3 point, vec4 plane)
+{
+	return dot(point, plane.xyz) - plane.w;
+}
+
+float CalcFogFactor(WorldFog fog, ViewParams view, Vertex v, float viewDepth)
+{
+	// Positive is inside the fog
+	const float cameraDist = SignedDistanceToPlane(view.origin, fog.surface);
+	const float vertexDist = SignedDistanceToPlane(v.worldPosition, fog.surface);
+	const bool vertexOutsideFog = vertexDist < 0.0;
+
+	float fractionInFog;
+	if (cameraDist < 0.0) {
+		fractionInFog = vertexOutsideFog ? 0.0 : vertexDist / (vertexDist - cameraDist);
+	} else {
+		fractionInFog = vertexOutsideFog ? 0.0 : 1.0;
+	}
+
+	return 1.0 - sqrt(clamp(viewDepth * fractionInFog / fog.depthForOpaque, 0.0, 1.0));
+}
+
+uint GetRgbGen(Q3ShaderStage stage, Entity entity)
+{
+	return (entity.renderfx & RF_RGB_TINT) != 0
+		? CGEN_ENTITY
+		: bitfieldExtract(stage.colorGen, 0, 4);
+}
+
 vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage stage, Vertex v)
 {
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 
 	vec4 color = vec4(0.0);
-	switch (draw.rgbGen) {
+	switch (GetRgbGen(stage, entity)) {
 	case CGEN_IDENTITY:
 		color = vec4(1.0);
 		break;
+	case CGEN_BAD:
 	case CGEN_IDENTITY_LIGHTING:
 		color = vec4(view.identityLight);
 		break;
@@ -231,21 +261,23 @@ float CalcAlphaGen(
 {
 	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
+	const uint alphaGen = bitfieldExtract(stage.colorGen, 4, 4);
+	const uint rgbGen = GetRgbGen(stage, entity);
 
-	switch (draw.alphaGen) {
+	switch (alphaGen) {
 	default:
 	case AGEN_BLEND: // unused
 	case AGEN_SKIP:
 		break;
 	case AGEN_IDENTITY:
-		if (draw.rgbGen != CGEN_IDENTITY) {
-			if ((draw.rgbGen == CGEN_VERTEX && view.identityLight != 1.0) || draw.rgbGen != CGEN_VERTEX) {
+		if (rgbGen != CGEN_IDENTITY) {
+			if ((rgbGen == CGEN_VERTEX && view.identityLight != 1.0) || rgbGen != CGEN_VERTEX) {
 				alpha = 1.0;
 			}
 		}
 		break;
 	case AGEN_VERTEX:
-		if (draw.rgbGen != CGEN_VERTEX) {
+		if (rgbGen != CGEN_VERTEX) {
 			alpha = v.color.a;
 		}
 		break;
@@ -253,7 +285,7 @@ float CalcAlphaGen(
 		alpha = 1.0 - v.color.a;
 		break;
 	case AGEN_CONST:
-		if (draw.rgbGen != CGEN_CONST) {
+		if (rgbGen != CGEN_CONST) {
 			alpha = stageConstantColor.a;
 		}
 		break;
@@ -286,7 +318,32 @@ float CalcAlphaGen(
 	return alpha;
 }
 
-vec4 CalcColor(
+vec4 AdjustColorForFog(vec4 color, DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage stage, Vertex v)
+{
+	const uint adjustColorsForFog = bitfieldExtract(stage.colorGen, 8, 2);
+
+	if (draw.fogIndex <= 0 || adjustColorsForFog == ACFF_NONE) {
+		return color;
+	}
+
+	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, v.modelPosition);
+	const float fogFactor = CalcFogFactor(fogs[draw.fogIndex], view, v, -eyePos.z);
+	switch (adjustColorsForFog) {
+	case ACFF_MODULATE_RGB:
+		color.rgb *= fogFactor;
+		break;
+	case ACFF_MODULATE_RGBA:
+		color *= fogFactor;
+		break;
+	case ACFF_MODULATE_ALPHA:
+		color.a *= fogFactor;
+		break;
+	}
+
+	return color;
+}
+
+vec4 CalcColorWithoutFog(
 	DrawParams draw,
 	ViewParams view,
 	Entity entity,
@@ -294,19 +351,6 @@ vec4 CalcColor(
 	Q3ShaderStage stage,
 	Vertex v)
 {
-	if (IsDistortionDraw(draw)) {
-		// Distortion draws have color mask disabled so no point calculating the color.
-		return vec4(0.0);
-	}
-
-	if (draw.rgbGen == CGEN_BAD) {
-		vec4 color = v.color;
-		if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
-			color.a = unpackUnorm4x8(entity.shaderRgba).a;
-		}
-		return color;
-	}
-
 	if ((entity.renderfx & RF_VOLUMETRIC) != 0) {
 		return CalcVolumetricColor(view, entity, v);
 	}
@@ -321,37 +365,45 @@ vec4 CalcColor(
 	}
 
 	vec4 color = CalcRgbGen(draw, view, entity, stage, v);
-	if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
-		color.a = unpackUnorm4x8(entity.shaderRgba).a;
-	} else {
-		color.a = CalcAlphaGen(color.a, draw, view, entity, shader, stage, v);
-	}
+	color.a = CalcAlphaGen(color.a, draw, view, entity, shader, stage, v);
 
 	return color;
 }
 
-#if 0
-vec2 CalcFogTexCoord(Vertex v, vec3 eyePos, ViewParams view)
+vec4 CalcColor(
+	DrawParams draw,
+	ViewParams view,
+	Entity entity,
+	Q3Shader shader,
+	Q3ShaderStage stage,
+	Vertex v)
 {
-	const float eyeT = fog.hasSurface ? dot(view.origin, fog.surface.xyz) - fog.surface.w : 1.0;
-	const bool eyeOutside = eyeT < 0.0;
-
-	float s = -eyePos.z * fog.tcScale + 1.0 / 512.0;
-	float t = fog.hasSurface ? dot(v.worldPosition, fog.surface.xyz) - fog.surface.w : 1.0;
-
-	if (eyeOutside) {
-		if (t < 1.0) {
-			t = 1.0 / 32.0;
-		} else {
-			t = 1.0 / 32.0 + 30.0 / 32.0f * t / (t - eyeT);
-		}
-	} else {
-		t = step(t, 0.0);
+	if (IsDistortionDraw(draw)) {
+		// Distortion draws have color mask disabled so no point calculating the color.
+		return vec4(0.0);
 	}
 
-	return vec2(s, t);
+	vec4 color = CalcColorWithoutFog(draw, view, entity, shader, stage, v);
+
+	const bool isG2SurfaceFadingOut = bitfieldExtract(draw.dataBits, 4, 1) != 0;
+	if (isG2SurfaceFadingOut) {
+		color = vec4(
+			min(color.rgb, vec3(draw.g2SurfaceFade)),
+			draw.g2SurfaceFade
+		);
+	} else {
+		color = AdjustColorForFog(color, draw, view, entity, stage, v);
+	}
+
+	if ((entity.renderfx & RF_FORCE_ENT_ALPHA) != 0) {
+		// This is a bit dumb that we just override any alpha color, even if the alpha
+		// was adjusted for fog or it was overriden for a fading G2 surface, but this is
+		// how vanilla did it.
+		color.a = unpackUnorm4x8(entity.shaderRgba).a;
+	}
+
+	return color;
 }
-#endif
 
 vec2 GenTexCoordsForBundle(
 	TextureBundle bundle,

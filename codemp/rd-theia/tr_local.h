@@ -1163,8 +1163,11 @@ struct fogState_t
 // Mirrors WorldFog in common.glsl.
 struct gpuFog_t
 {
-	float		color[3];					// GL_FOG_COLOR
-	float		density;					// GL_FOG_DENSITY for FOG_MODE_EXP2
+	float color[3];
+	float density;
+	vec4_t surface;
+	float depthForOpaque;
+	uint32_t pad[3];
 };
 
 struct gpuStagingFence_t
@@ -1297,13 +1300,12 @@ struct drawParams_t
 	vertexStreams_t streams;
 	fogState_t fog;			// GL fog for this draw; default is off
 	uint32_t shaderAndStageIndex = UINT32_MAX;  // Hi 28 bits is the shader index, lo 4 bits is stage
-	uint32_t rgbGen = CGEN_BAD;
-	uint32_t alphaGen = AGEN_SKIP;
 	float shaderTime = 0.0f;	// set by RB_CopyDrawParams from tess
 	uint32_t dlightBits = 0;
+	float g2SurfaceFade = 0.0f;
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
-static_assert(sizeof(drawParams_t) == 76, "drawParams_t must match the DrawParams array stride");
+static_assert(sizeof(drawParams_t) == 72, "drawParams_t must match the DrawParams array stride");
 
 struct draw2DParams_t
 {

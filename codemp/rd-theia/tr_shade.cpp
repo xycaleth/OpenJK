@@ -290,7 +290,7 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 {
 	const uint32_t SHADOW_DRAW = 1u << 2;
 	const uint32_t DISTORTION_DRAW = 1u << 3;
-	const uint32_t FADING_OUT = 1u << 4;
+	const uint32_t G2SURFACE_FADING = 1u << 4;
 
 	uint32_t bits = 0;
 
@@ -311,7 +311,7 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 	}
 
 	if (input->fading) {
-		bits |= FADING_OUT;
+		bits |= G2SURFACE_FADING;
 	}
 
 	return bits;
@@ -332,9 +332,10 @@ static void DrawMultitextured(
 	int stage,
 	const vertexStreams_t &streams,
 	const gpuAlloc_t &indexBuffer,
-	const fogState_t &fogState,
-	int glslRgbGen)
+	const fogState_t &fogState)
 {
+	assert(!input->fading && "Unexpected fading G2 surface with multitexture");
+
 	shaderStage_t	*pStage;
 
 	pStage = &tess.xstages[stage];
@@ -364,8 +365,6 @@ static void DrawMultitextured(
 		.streams = streams,
 		.fog = fogState,
 		.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
-		.rgbGen = (uint32_t)glslRgbGen,
-		.alphaGen = pStage->alphaGen,
 	});
 
 	glDrawElementsInstancedBaseInstance(
@@ -1059,13 +1058,12 @@ ComputeColors
 ===============
 */
 
-static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbGen )
+static void ComputeColors( shaderStage_t *pStage, int forceRGBGen )
 {
 	int			i;
 	color4ub_t	*colors = tess.svars.colors;
 	qboolean killGen = qfalse;
 	alphaGen_t forceAlphaGen = pStage->alphaGen;//set this up so we can override below
-	bool glslSupported = true;
 
 	if ( tess.shader != tr.projectionShadowShader && tess.shader != tr.shadowShader &&
 			( backEnd.currentEntity->e.renderfx & (RF_DISINTEGRATE1|RF_DISINTEGRATE2)))
@@ -1075,7 +1073,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 
 		// We've done some custom alpha and color stuff, so we can skip the rest.  Let it do fog though
 		killGen = qtrue;
-		//glslSupported = false;
 	}
 
 	//
@@ -1188,7 +1185,7 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 				}
 			}
 			break;
-		case CGEN_FOG:
+		case CGEN_FOG: // unused
 			{
 				fog_t		*fog;
 
@@ -1313,7 +1310,6 @@ static void ComputeColors( shaderStage_t *pStage, int forceRGBGen, int *glslRgbG
 				colors[i][3] = tess.vertexAlphas[i][pStage->index]; //rwwRMG - added support
 			}
 		}
-		glslSupported = false;
 		break;
 	default:
 		break;
@@ -1328,22 +1324,17 @@ avoidGen:
 		{
 		case ACFF_MODULATE_RGB:
 			RB_CalcModulateColorsByFog( ( unsigned char * ) tess.svars.colors );
-			glslSupported = false;
 			break;
 		case ACFF_MODULATE_ALPHA:
 			RB_CalcModulateAlphasByFog( ( unsigned char * ) tess.svars.colors );
-			glslSupported = false;
 			break;
 		case ACFF_MODULATE_RGBA:
 			RB_CalcModulateRGBAsByFog( ( unsigned char * ) tess.svars.colors );
-			glslSupported = false;
 			break;
 		case ACFF_NONE:
 			break;
 		}
 	}
-
-	*glslRgbGen = !glslSupported ? CGEN_BAD : forceRGBGen;
 }
 
 /*
@@ -1360,6 +1351,7 @@ static fogState_t RB_IterateStagesGeneric(
 	bool	FogColorChange = false;
 	fog_t	*fog = NULL;
 	fogState_t fogState;
+	fogState.index = tess.fogNum;
 
 	if (tess.fogNum && tess.shader->fogPass && tess.fogNum == tr.world->globalFog
 		&& r_drawfog->value == 2)
@@ -1397,7 +1389,6 @@ static fogState_t RB_IterateStagesGeneric(
 			// density is fog_t::density, in gpu.fogBuffer
 			fogState.mode = FOG_MODE_EXP2;
 		}
-		fogState.index = tess.fogNum;
 		// the glow pass fogs to black
 		fogState.colorOverride = g_bRenderGlowingObjects ? GLFOGOVERRIDE_BLACK : GLFOGOVERRIDE_NONE;
 	}
@@ -1405,8 +1396,6 @@ static fogState_t RB_IterateStagesGeneric(
 	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 	{
 		shaderStage_t *pStage = &tess.xstages[stage];
-
-		int forceRGBGen = 0;
 
 		if ( !pStage->active )
 		{
@@ -1435,11 +1424,6 @@ static fogState_t RB_IterateStagesGeneric(
 				// we want to be able to rip a hole in the thing being disintegrated, and by doing the depth-testing it avoids some kinds of artefacts, but will probably introduce others?
 				stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE | GLS_ATEST_GE_C0;
 			}
-
-			if ( backEnd.currentEntity->e.renderfx & RF_RGB_TINT )
-			{//want to use RGBGen from ent
-				forceRGBGen = CGEN_ENTITY;
-			}
 		}
 
 		if (pStage->ss && pStage->ss->surfaceSpriteType)
@@ -1465,30 +1449,17 @@ static fogState_t RB_IterateStagesGeneric(
 			fogState.colorOverride = GLFOGOVERRIDE_NONE;
 		}
 
-		int glslRgbGen = CGEN_BAD;
-		if (!input->fading)
-		{ //this means ignore this, while we do a fade-out
-			ComputeColors( pStage, forceRGBGen, &glslRgbGen );
-		}
-
 		//
 		// do multitexture
 		//
 		if ( pStage->bundle[1].image != 0 )
 		{
-			vertexStreams_t stageStreams = surfaceStreams;
-			if (glslRgbGen == CGEN_BAD) {
-				stageStreams.colors = RB_ShaderWordOffset(
-					R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0])));
-			}
-
 			DrawMultitextured(
 				input,
 				stage,
-				stageStreams,
+				surfaceStreams,
 				indexBuffer,
-				fogState,
-				glslRgbGen);
+				fogState);
 		}
 		else
 		{
@@ -1526,6 +1497,8 @@ static fogState_t RB_IterateStagesGeneric(
 			}
 			else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
 			{
+				// alpha is overriden in GLSL
+
 				if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
 				{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
 					//we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.
@@ -1539,19 +1512,17 @@ static fogState_t RB_IterateStagesGeneric(
 
 			GL_BindPipeline(PROGRAM_PASS_SHADER_STAGES, stateBits);
 
-			vertexStreams_t stageStreams = surfaceStreams;
-			if (glslRgbGen == CGEN_BAD) {
-				stageStreams.colors = RB_ShaderWordOffset(
-					R_RingAllocCopy(tess.svars.colors, tess.numVertexes * sizeof(tess.svars.colors[0])));
-			}
-
 			const uint32_t drawIndex = RB_CopyDrawParams({
 				.dataBits = CalcEntityDataBits(input, pStage),
-				.streams = stageStreams,
+				.streams = surfaceStreams,
 				.fog = fogState,
 				.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
-				.rgbGen = (uint32_t)glslRgbGen,
-				.alphaGen = (uint32_t)(input->fading ? AGEN_SKIP : pStage->alphaGen),
+
+				// This looks a bit weird for now, but the fade value for g2 surfaces is in all
+				// alpha channels of the current surface. We can always fetch the alpha value
+				// for any surface because this field is only read in GLSL when input->fading
+				// is true.
+				.g2SurfaceFade = tess.svars.colors[0][3] / 255.0f,
 			});
 
 			//

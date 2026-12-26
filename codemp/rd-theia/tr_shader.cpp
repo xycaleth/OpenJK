@@ -2678,7 +2678,7 @@ struct gpuShaderStageData_t
 	uint32_t rgbWaveWordOffset;
 	uint32_t alphaWaveWordOffset;
 	uint32_t lightmapStyle;
-	uint32_t pad[1];
+	uint32_t colorGen;
 };
 static_assert((sizeof(gpuShaderStageData_t) & 0xf) == 0, "sizeof(gpuShaderStageData_t) must be multiple of 16");
 
@@ -2922,6 +2922,10 @@ static void UploadGPUShaderData(shader_t *shader)
 		}
 
 		data->lightmapStyle = (uint32_t)stage->lightmapStyle;
+		data->colorGen =
+			((uint32_t)stage->rgbGen << 0) |
+			((uint32_t)stage->alphaGen << 4) |
+			((uint32_t)stage->adjustColorsForFog << 8);
 	}
 
 	shader->gpuShaderIndex = shaderAllocOffset / sizeof(gpuShaderData_t);
