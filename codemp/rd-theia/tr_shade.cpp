@@ -1360,7 +1360,11 @@ void RB_StageIteratorGeneric( void )
 	//
 	// now do fog
 	//
-	if (tr.world && (tess.fogNum != tr.world->globalFog || r_drawfog->value != 2) && r_drawfog->value && tess.fogNum && tess.shader->fogPass)
+	if (tr.world &&
+		(tess.fogNum != tr.world->globalFog || r_drawfog->integer != 2) &&
+		r_drawfog->integer &&
+		tess.fogNum &&
+		tess.shader->fogPass)
 	{
 		RB_FogPass(surfaceStreams, ib);
 	}
