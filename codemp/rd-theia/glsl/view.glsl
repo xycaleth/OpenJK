@@ -32,8 +32,6 @@ vec3 GetLookDirection(ViewParams view)
 
 vec4 ModelToViewSpace(ViewParams view, mat4 modelMatrix, vec3 position)
 {
-	// Combine the matrices first: going through world space would round each vertex separately,
-	// which can make models near the camera shimmer when they're far from the map origin.
 	return (view.viewMatrix * modelMatrix) * vec4(position, 1.0);
 }
 
