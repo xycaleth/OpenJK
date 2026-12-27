@@ -26,6 +26,14 @@ struct Vertex
 	vec3 worldNormal;
 };
 
+struct DrawContext
+{
+	DrawParams draw;
+	ViewParams view;
+	Entity entity;
+	Q3Shader shader;
+};
+
 // pcg, from Jarzynski and Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
 uint Hash(uint x)
 {
@@ -161,28 +169,28 @@ uint GetRgbGen(Q3ShaderStage stage, Entity entity)
 		: bitfieldExtract(stage.colorGen, 0, 4);
 }
 
-vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage stage, Vertex v)
+vec4 CalcRgbGen(DrawContext ctx, Q3ShaderStage stage, Vertex v)
 {
-	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
+	const vec4 shaderRgba = unpackUnorm4x8(ctx.entity.shaderRgba);
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 
 	vec4 color = vec4(0.0);
-	switch (GetRgbGen(stage, entity)) {
+	switch (GetRgbGen(stage, ctx.entity)) {
 	case CGEN_IDENTITY:
 		color = vec4(1.0);
 		break;
 	case CGEN_BAD:
 	case CGEN_IDENTITY_LIGHTING:
-		color = vec4(view.identityLight);
+		color = vec4(ctx.view.identityLight);
 		break;
 	case CGEN_VERTEX:
-		color = vec4(v.color.rgb * view.identityLight, v.color.a);
+		color = vec4(v.color.rgb * ctx.view.identityLight, v.color.a);
 		break;
 	case CGEN_EXACT_VERTEX:
 		color = v.color;
 		break;
 	case CGEN_ONE_MINUS_VERTEX:
-		color.rgb = (vec3(1.0) - v.color.rgb) * view.identityLight;
+		color.rgb = (vec3(1.0) - v.color.rgb) * ctx.view.identityLight;
 		break;
 	case CGEN_CONST:
 		color = stageConstantColor;
@@ -194,18 +202,18 @@ vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage s
 		color = vec4(1.0) - shaderRgba;
 		break;
 	case CGEN_LIGHTING_DIFFUSE: {
-		const float NL = max(0.0, dot(v.worldNormal, DirectionToWorld(entity.modelMatrix, entity.lightDirection.xyz)));
-		const vec4 ambientLight = unpackUnorm4x8(entity.ambientLight);
-		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
+		const float NL = max(0.0, dot(v.worldNormal, DirectionToWorld(ctx.entity.modelMatrix, ctx.entity.lightDirection.xyz)));
+		const vec4 ambientLight = unpackUnorm4x8(ctx.entity.ambientLight);
+		const vec3 directionalLight = unpackUnorm4x8(ctx.entity.directionalLight).rgb;
 
 		const float alpha = NL > 0.0 ? 1.0 : ambientLight.a;
 		color = vec4(min(vec3(1.0), ambientLight.rgb + NL*directionalLight), alpha);
 		break;
 	}
 	case CGEN_LIGHTING_DIFFUSE_ENTITY: {
-		const float NL = max(0.0, dot(v.worldNormal, DirectionToWorld(entity.modelMatrix, entity.lightDirection.xyz)));
-		const vec3 ambientLight = unpackUnorm4x8(entity.ambientLight).rgb;
-		const vec3 directionalLight = unpackUnorm4x8(entity.directionalLight).rgb;
+		const float NL = max(0.0, dot(v.worldNormal, DirectionToWorld(ctx.entity.modelMatrix, ctx.entity.lightDirection.xyz)));
+		const vec3 ambientLight = unpackUnorm4x8(ctx.entity.ambientLight).rgb;
+		const vec3 directionalLight = unpackUnorm4x8(ctx.entity.directionalLight).rgb;
 
 		color = vec4(min(vec3(1.0), ambientLight + NL*directionalLight), shaderRgba.a);
 		color.rgb *= shaderRgba.rgb;
@@ -213,13 +221,13 @@ vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage s
 	}
 	case CGEN_WAVEFORM: {
 		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.rgbWaveWordOffset);
-		const float f = clamp(EvalWaveForm(wf, draw.shaderTime, view.time) * view.identityLight, 0.0, 1.0);
+		const float f = clamp(EvalWaveForm(wf, ctx.draw.shaderTime, ctx.view.time) * ctx.view.identityLight, 0.0, 1.0);
 
 		color = vec4(vec3(f), 1.0);
 		break;
 	}
 	case CGEN_LIGHTMAPSTYLE:
-		color = unpackUnorm4x8(dwords[view.lightStylesWordOffset + stage.lightmapStyle]);
+		color = unpackUnorm4x8(dwords[ctx.view.lightStylesWordOffset + stage.lightmapStyle]);
 		break;
 	default:
 	case CGEN_FOG: // unused
@@ -230,19 +238,12 @@ vec4 CalcRgbGen(DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage s
 }
 
 // Some rgbGens set alpha too, and some alphaGens keep it: 'alpha' is what the rgbGen left.
-float CalcAlphaGen(
-	float alpha,
-	DrawParams draw,
-	ViewParams view,
-	Entity entity,
-	Q3Shader shader,
-	Q3ShaderStage stage,
-	Vertex v)
+float CalcAlphaGen(float alpha, DrawContext ctx, Q3ShaderStage stage, Vertex v)
 {
-	const vec4 shaderRgba = unpackUnorm4x8(entity.shaderRgba);
+	const vec4 shaderRgba = unpackUnorm4x8(ctx.entity.shaderRgba);
 	const vec4 stageConstantColor = unpackUnorm4x8(stage.packedConstantColor);
 	const uint alphaGen = bitfieldExtract(stage.colorGen, 4, 4);
-	const uint rgbGen = GetRgbGen(stage, entity);
+	const uint rgbGen = GetRgbGen(stage, ctx.entity);
 
 	switch (alphaGen) {
 	default:
@@ -250,7 +251,7 @@ float CalcAlphaGen(
 	case AGEN_SKIP:
 		break;
 	case AGEN_IDENTITY:
-		if (rgbGen != CGEN_VERTEX || view.identityLight != 1.0) {
+		if (rgbGen != CGEN_VERTEX || ctx.view.identityLight != 1.0) {
 			alpha = 1.0;
 		}
 		break;
@@ -270,20 +271,20 @@ float CalcAlphaGen(
 		alpha = 1.0 - shaderRgba.a;
 		break;
 	case AGEN_PORTAL:
-		alpha = clamp(distance(v.worldPosition, view.origin) / shader.portalRange, 0.0, 1.0);
+		alpha = clamp(distance(v.worldPosition, ctx.view.origin) / ctx.shader.portalRange, 0.0, 1.0);
 		break;
 	case AGEN_WAVEFORM: {
 		const WaveForm wf = LoadWaveFormFromStaticBuffer(stage.alphaWaveWordOffset);
-		alpha = clamp(EvalWaveForm(wf, draw.shaderTime, view.time), 0.0, 1.0);
+		alpha = clamp(EvalWaveForm(wf, ctx.draw.shaderTime, ctx.view.time), 0.0, 1.0);
 		break;
 	}
 	case AGEN_LIGHTING_SPECULAR:
-		const vec3 lightDir = entity.lightDirection.w == 1.0f
-			? DirectionToWorld(entity.modelMatrix, entity.lightDirection.xyz)
+		const vec3 lightDir = ctx.entity.lightDirection.w == 1.0f
+			? DirectionToWorld(ctx.entity.modelMatrix, ctx.entity.lightDirection.xyz)
 			: normalize(vec3(-960.0, 1980.0, 96.0) - v.worldPosition);
 
 		const vec3 R = reflect(lightDir, v.worldNormal);
-		const vec3 V = normalize(v.worldPosition - view.origin);
+		const vec3 V = normalize(v.worldPosition - ctx.view.origin);
 		const float l = max(dot(R, V), 0.0);
 		alpha = min(l * l * l * l, 1.0);
 		break;
@@ -292,16 +293,16 @@ float CalcAlphaGen(
 	return alpha;
 }
 
-vec4 AdjustColorForFog(vec4 color, DrawParams draw, ViewParams view, Entity entity, Q3ShaderStage stage, Vertex v)
+vec4 AdjustColorForFog(vec4 color, DrawContext ctx, Q3ShaderStage stage, Vertex v)
 {
 	const uint adjustColorsForFog = bitfieldExtract(stage.colorGen, 8, 2);
 
-	if (draw.fogIndex <= 0 || adjustColorsForFog == ACFF_NONE) {
+	if (ctx.draw.fogIndex <= 0 || adjustColorsForFog == ACFF_NONE) {
 		return color;
 	}
 
-	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, v.modelPosition);
-	const float fogFactor = 1.0 - CalcFogFactor(fogs[draw.fogIndex], view.origin, v.worldPosition, -eyePos.z);
+	const vec4 eyePos = ModelToViewSpace(ctx.view, ctx.entity.modelMatrix, v.modelPosition);
+	const float fogFactor = 1.0 - CalcFogFactor(fogs[ctx.draw.fogIndex], ctx.view.origin, v.worldPosition, -eyePos.z);
 	switch (adjustColorsForFog) {
 	case ACFF_MODULATE_RGB:
 		color.rgb *= fogFactor;
@@ -317,82 +318,65 @@ vec4 AdjustColorForFog(vec4 color, DrawParams draw, ViewParams view, Entity enti
 	return color;
 }
 
-vec4 CalcStageColor(
-	DrawParams draw,
-	ViewParams view,
-	Entity entity,
-	Q3Shader shader,
-	Q3ShaderStage stage,
-	Vertex v)
+vec4 CalcStageColor(DrawContext ctx, Q3ShaderStage stage, Vertex v)
 {
-	vec4 color = CalcRgbGen(draw, view, entity, stage, v);
-	color.a = CalcAlphaGen(color.a, draw, view, entity, shader, stage, v);
+	vec4 color = CalcRgbGen(ctx, stage, v);
+	color.a = CalcAlphaGen(color.a, ctx, stage, v);
 	return color;
 }
 
-vec4 CalcColor(
-	DrawParams draw,
-	ViewParams view,
-	Entity entity,
-	Q3Shader shader,
-	Q3ShaderStage stage,
-	Vertex v)
+vec4 CalcColor(DrawContext ctx, Q3ShaderStage stage, Vertex v)
 {
-	if (IsDistortionDraw(draw)) {
+	if (IsDistortionDraw(ctx.draw)) {
 		// Distortion draws have color mask disabled so no point calculating the color.
 		return vec4(0.0);
 	}
 
-	const bool canDisintegrate = !IsShadowDraw(draw);
+	const bool canDisintegrate = !IsShadowDraw(ctx.draw);
 
 	vec4 color;
-	if (HasRenderFx(entity, RF_VOLUMETRIC)) {
-		color = CalcVolumetricColor(view, entity, v);
-	} else if (canDisintegrate && HasRenderFx(entity, RF_DISINTEGRATE1)) {
-		color = CalcDisintegrateBodyColor(view, entity, v);
-	} else if (canDisintegrate && HasRenderFx(entity, RF_DISINTEGRATE2)) {
-		color = CalcDisintegrateGlowColor(view, entity, v);
+	if (HasRenderFx(ctx.entity, RF_VOLUMETRIC)) {
+		color = CalcVolumetricColor(ctx.view, ctx.entity, v);
+	} else if (canDisintegrate && HasRenderFx(ctx.entity, RF_DISINTEGRATE1)) {
+		color = CalcDisintegrateBodyColor(ctx.view, ctx.entity, v);
+	} else if (canDisintegrate && HasRenderFx(ctx.entity, RF_DISINTEGRATE2)) {
+		color = CalcDisintegrateGlowColor(ctx.view, ctx.entity, v);
 	} else {
-		color = CalcStageColor(draw, view, entity, shader, stage, v);
+		color = CalcStageColor(ctx, stage, v);
 	}
 
-	if (IsG2SurfaceFadingOut(draw)) {
+	if (IsG2SurfaceFadingOut(ctx.draw)) {
 		color = vec4(
-			min(color.rgb, vec3(draw.g2SurfaceFade)),
-			draw.g2SurfaceFade
+			min(color.rgb, vec3(ctx.draw.g2SurfaceFade)),
+			ctx.draw.g2SurfaceFade
 		);
 	} else {
-		color = AdjustColorForFog(color, draw, view, entity, stage, v);
+		color = AdjustColorForFog(color, ctx, stage, v);
 	}
 
-	if (HasRenderFx(entity, RF_FORCE_ENT_ALPHA)) {
+	if (HasRenderFx(ctx.entity, RF_FORCE_ENT_ALPHA)) {
 		// This is a bit dumb that we just override any alpha color, even if the alpha
 		// was adjusted for fog or it was overriden for a fading G2 surface, but this is
 		// how vanilla did it.
-		color.a = unpackUnorm4x8(entity.shaderRgba).a;
+		color.a = unpackUnorm4x8(ctx.entity.shaderRgba).a;
 	}
 
 	return color;
 }
 
-vec2 GenTexCoordsForBundle(
-	TextureBundle bundle,
-	DrawParams draw,
-	ViewParams view,
-	Q3Shader shader,
-	Vertex v)
+vec2 GenTexCoordsForBundle(TextureBundle bundle, DrawContext ctx, Vertex v)
 {
 	switch (bundle.tcGen) {
 		case TCGEN_TEXTURE:
-			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets);
+			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets);
 		case TCGEN_LIGHTMAP:
-			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 1);
+			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 1);
 		case TCGEN_LIGHTMAP1:
-			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 2);
+			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 2);
 		case TCGEN_LIGHTMAP2:
-			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 3);
+			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 3);
 		case TCGEN_LIGHTMAP3:
-			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets + 4);
+			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 4);
 		case TCGEN_IDENTITY:
 			return vec2(0.0);
 		case TCGEN_VECTOR:
@@ -401,17 +385,17 @@ vec2 GenTexCoordsForBundle(
 				dot(v.modelPosition, bundle.tcGenVector1)
 			);
 		case TCGEN_ENVIRONMENT_MAPPED: {
-			const vec3 V = normalize(v.worldPosition - view.origin);
+			const vec3 V = normalize(v.worldPosition - ctx.view.origin);
 			const vec3 reflected = reflect(V, v.worldNormal);
 			return vec2(reflected.y, -reflected.z) * 0.5 + vec2(0.5);
 		}
 		case TCGEN_FOG: // unused tcgen
 		case TCGEN_BAD:
-			return LoadVec2(draw.texCoord0Offset, v.id * shader.numTexCoordSets);
+			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets);
 	}
 }
 
-vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, Vertex v, TextureBundle bundle)
+vec2 ModifyTexCoords(vec2 tc, TextureBundle bundle, DrawContext ctx, Vertex v)
 {
 	for (uint i = 0; i < bundle.numTexMods; ++i) {
 		const TexMod tm = LoadTexMod(bundle.texModBaseWordOffset, i);
@@ -420,16 +404,16 @@ vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, V
 			i = bundle.numTexMods;
 			break;
 		case TMOD_TURBULENT: {
-			const float now = fract(tm.wave.phase + draw.shaderTime * tm.wave.frequency) * 2.0 * PI;
+			const float now = fract(tm.wave.phase + ctx.draw.shaderTime * tm.wave.frequency) * 2.0 * PI;
 			tc += sin(vec2(v.modelPosition.x + v.modelPosition.z, v.modelPosition.y) * (PI / 512.0) + now) * tm.wave.amplitude;
 			break;
 		}
 		case TMOD_ENTITY_TRANSLATE: {
-			tc += fract(entity.shaderTexCoord * draw.shaderTime);
+			tc += fract(ctx.entity.shaderTexCoord * ctx.draw.shaderTime);
 			break;
 		}
 		case TMOD_SCROLL:
-			tc += fract(tm.transform[2] * draw.shaderTime);
+			tc += fract(tm.transform[2] * ctx.draw.shaderTime);
 			break;
 		case TMOD_TRANSFORM:
 			tc = tm.transform * vec3(tc, 1.0);
@@ -439,7 +423,7 @@ vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, V
 			break;
 		case TMOD_ROTATE: {
 			const float degreesPerSec = tm.transform[2][0];
-			const float angle = radians(-degreesPerSec * draw.shaderTime);
+			const float angle = radians(-degreesPerSec * ctx.draw.shaderTime);
 			const float cosA  = cos(angle);
 			const float sinA = sin(angle);
 			const mat3x2 m = mat3x2(
@@ -451,7 +435,7 @@ vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, V
 			break;
 		}
 		case TMOD_STRETCH: {
-			const float scale = 1.0 / EvalWaveForm(tm.wave, draw.shaderTime, view.time);
+			const float scale = 1.0 / EvalWaveForm(tm.wave, ctx.draw.shaderTime, ctx.view.time);
 			tc = (tc - 0.5) * scale + 0.5;
 			break;
 		}
@@ -463,27 +447,21 @@ vec2 ModifyTexCoords(vec2 tc, DrawParams draw, ViewParams view, Entity entity, V
 	return tc;
 }
 
-vec4 CalcTexCoords(
-	DrawParams draw,
-	ViewParams view,
-	Entity entity,
-	Q3Shader shader,
-	Q3ShaderStage stage,
-	Vertex v)
+vec4 CalcTexCoords(DrawContext ctx, Q3ShaderStage stage, Vertex v)
 {
 	const bool isMultitexture = bitfieldExtract(stage.packedTcGenModData, 0, 1) != 0;
 	const TextureBundle bundle0 = LoadTextureBundle(stage, 0);
 
 	vec4 tc = vec4(0.0);
 
-	tc.st = GenTexCoordsForBundle(bundle0, draw, view, shader, v);
-	tc.st = ModifyTexCoords(tc.st, draw, view, entity, v, bundle0);
+	tc.st = GenTexCoordsForBundle(bundle0, ctx, v);
+	tc.st = ModifyTexCoords(tc.st, bundle0, ctx, v);
 
 	if (isMultitexture) {
 		const TextureBundle bundle1 = LoadTextureBundle(stage, 1);
 
-		tc.pq = GenTexCoordsForBundle(bundle1, draw, view, shader, v);
-		tc.pq = ModifyTexCoords(tc.pq, draw, view, entity, v, bundle1);
+		tc.pq = GenTexCoordsForBundle(bundle1, ctx, v);
+		tc.pq = ModifyTexCoords(tc.pq, bundle1, ctx, v);
 	}
 
 	return tc;
@@ -493,9 +471,9 @@ void DeformVertex(
 	inout vec3 position,
 	inout vec3 normal,
 	vec2 texcoord,
-	DrawParams draw,
 	Q3Shader shader,
-	ViewParams view)
+	float shaderTime,
+	int viewTime)
 {
 	for (uint i = 0; i < shader.numVertexDeforms; ++i) {
 		const VertexDeform d = LoadVertexDeform(shader.vertexDeformWordOffset, i);
@@ -504,7 +482,7 @@ void DeformVertex(
 		case DEFORM_NONE:
 			break;
 		case DEFORM_BULGE: {
-			const float now = view.time * d.bulgeSpeed * 0.001;
+			const float now = viewTime * d.bulgeSpeed * 0.001;
 			const float scale = (d.bulgeSpeed == 0.0f && d.bulgeWidth == 0.0f)
 				? d.bulgeHeight
 				: sin(texcoord.x * d.bulgeWidth + now) * d.bulgeHeight;
@@ -513,19 +491,19 @@ void DeformVertex(
 			break;
 		}
 		case DEFORM_MOVE: {
-			position += d.moveVector * CalcWaveFunc(d.wave, draw.shaderTime);
+			position += d.moveVector * CalcWaveFunc(d.wave, shaderTime);
 			break;
 		}
 		case DEFORM_WAVE: {
 			if (d.wave.frequency == 0.0) {
-				position += normal * EvalWaveForm(d.wave, draw.shaderTime, view.time);
+				position += normal * EvalWaveForm(d.wave, shaderTime, viewTime);
 			} else {
 				const float offset = (position.x + position.y + position.z) * d.spread;
 
 				WaveForm wave = d.wave;
 				wave.phase += offset;
 
-				position += normal * CalcWaveFunc(wave, draw.shaderTime);
+				position += normal * CalcWaveFunc(wave, shaderTime);
 			}
 			break;
 		}
@@ -573,50 +551,42 @@ void main()
 	const vec4 color = UnpackColor(dwords[draw.colorOffset + id * draw.colorStride]);
 	vec3 position = LoadVec3(draw.positionOffset, id);
 
-#if defined(PASS_SHADER_STAGES)
+#if defined(PASS_SHADER_STAGES) || defined(PASS_FOG) || defined(PASS_LIGHTING)
 	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
-	const Q3Shader shader = shaders[shaderIndex];
+	const DrawContext ctx = DrawContext(draw, view, entity, shaders[shaderIndex]);
 
-	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
-	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
-	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
-
-	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
-
+	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * ctx.shader.numTexCoordSets);
 	vec3 normal = LoadVec3(draw.normalOffset, id);
-	DeformVertex(position, normal, texcoord, draw, shader, view);
+	DeformVertex(position, normal, texcoord, ctx.shader, draw.shaderTime, view.time);
 
 	Vertex vertex = MakeVertex(id, position, normal, color, entity);
 
-	out_Color = CalcColor(draw, view, entity, shader, stage, vertex);
+ #if defined(PASS_SHADER_STAGES)
+	const uint firstStageIndex = bitfieldExtract(ctx.shader.stagePackedData, 4, 28);
+	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
+	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
+
+	out_Color = CalcColor(ctx, stage, vertex);
+ #endif
 
 	// This is unfortunate that this can't go in DeformVertex. The
 	// disintegration colors depend on the positions before this deform.
 	position += CalcDisintegrateDeform(vertex, normal, draw, entity, view);
 	vertex = MakeVertex(id, position, normal, color, entity);
 
-	const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
+ #if defined(PASS_SHADER_STAGES)
+	const vec4 texCoords = CalcTexCoords(ctx, stage, vertex);
 	out_TexCoord0 = texCoords.st;
 	out_TexCoord1 = texCoords.pq;
-#elif defined(PASS_FOG) || defined(PASS_LIGHTING)
-	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
-	const Q3Shader shader = shaders[shaderIndex];
+ #else
+	out_Position = vertex.worldPosition;
 
-	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
-	vec3 normal = LoadVec3(draw.normalOffset, id);
+  #if defined(PASS_LIGHTING)
+	out_Normal = vertex.worldNormal;
 
-	DeformVertex(position, normal, texcoord, draw, shader, view);
-
-	const Vertex vertex = MakeVertex(id, position, normal, color, entity);
-	position += CalcDisintegrateDeform(vertex, normal, draw, entity, view);
-
-	out_Position = (entity.modelMatrix * vec4(position, 1.0)).xyz;
-
- #if defined(PASS_LIGHTING)
-	out_Normal = DirectionToWorld(entity.modelMatrix, normal);
-
-  #if !defined(PASS_LIGHTING_TRANSLUCENT)
+   #if !defined(PASS_LIGHTING_TRANSLUCENT)
 	out_TexCoord0 = texcoord;
+   #endif
   #endif
  #endif
 #else
