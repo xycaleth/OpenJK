@@ -368,15 +368,15 @@ vec2 GenTexCoordsForBundle(TextureBundle bundle, DrawContext ctx, Vertex v)
 {
 	switch (bundle.tcGen) {
 		case TCGEN_TEXTURE:
-			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets);
+			return LoadTexCoord(ctx.draw.texCoord0Offset, ctx.shader.numTexCoordSets, v.id, 0);
 		case TCGEN_LIGHTMAP:
-			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 1);
+			return LoadTexCoord(ctx.draw.texCoord0Offset, ctx.shader.numTexCoordSets, v.id, 1);
 		case TCGEN_LIGHTMAP1:
-			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 2);
+			return LoadTexCoord(ctx.draw.texCoord0Offset, ctx.shader.numTexCoordSets, v.id, 2);
 		case TCGEN_LIGHTMAP2:
-			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 3);
+			return LoadTexCoord(ctx.draw.texCoord0Offset, ctx.shader.numTexCoordSets, v.id, 3);
 		case TCGEN_LIGHTMAP3:
-			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets + 4);
+			return LoadTexCoord(ctx.draw.texCoord0Offset, ctx.shader.numTexCoordSets, v.id, 4);
 		case TCGEN_IDENTITY:
 			return vec2(0.0);
 		case TCGEN_VECTOR:
@@ -391,7 +391,7 @@ vec2 GenTexCoordsForBundle(TextureBundle bundle, DrawContext ctx, Vertex v)
 		}
 		case TCGEN_FOG: // unused tcgen
 		case TCGEN_BAD:
-			return LoadVec2(ctx.draw.texCoord0Offset, v.id * ctx.shader.numTexCoordSets);
+			return LoadTexCoord(ctx.draw.texCoord0Offset, ctx.shader.numTexCoordSets, v.id, 0);
 	}
 }
 
@@ -555,7 +555,7 @@ void main()
 	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
 	const DrawContext ctx = DrawContext(draw, view, entity, shaders[shaderIndex]);
 
-	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * ctx.shader.numTexCoordSets);
+	const vec2 texcoord = LoadTexCoord(draw.texCoord0Offset, ctx.shader.numTexCoordSets, id, 0);
 	vec3 normal = LoadVec3(draw.normalOffset, id);
 	DeformVertex(position, normal, texcoord, ctx.shader, draw.shaderTime, view.time);
 
@@ -591,8 +591,8 @@ void main()
  #endif
 #else
 	out_Color = color;
-	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, id);
-	out_TexCoord1 = LoadVec2(draw.texCoord1Offset, id);
+	out_TexCoord0 = LoadTexCoord(draw.texCoord0Offset, 1, id, 0);
+	out_TexCoord1 = LoadTexCoord(draw.texCoord1Offset, 1, id, 0);
 #endif
 
 	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, position);

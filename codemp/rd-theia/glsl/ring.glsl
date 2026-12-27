@@ -16,6 +16,11 @@ vec2 LoadVec2(uint wordOffset, uint index)
 			dwords[wordOffset + index*2 + 1]));
 }
 
+vec2 LoadTexCoord(uint wordOffset, uint numTexCoordSets, uint vertexId, uint texCoordSet)
+{
+	return LoadVec2(wordOffset, vertexId * numTexCoordSets + texCoordSet);
+}
+
 vec3 LoadVec3(uint wordOffset, uint index)
 {
 	// Intentionally have a stride of 4 words because we use a stride of 16 bytes
