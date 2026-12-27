@@ -1289,8 +1289,7 @@ struct vertexStreams_t
 {
 	uint32_t positions = 0;
 	uint32_t normals = 0;
-	uint32_t texCoords0 = 0;
-	uint32_t texCoords1 = 0;
+	uint32_t texCoords = 0;
 	uint32_t colors = 0;
 	uint32_t colorStride = 1;	// 0 gives every vertex the same colour
 };
@@ -1311,7 +1310,7 @@ struct drawParams_t
 	float g2SurfaceFade = 0.0f;
 };
 // DrawParams in common.glsl is read as an array over the ring, so its stride must match.
-static_assert(sizeof(drawParams_t) == 72, "drawParams_t must match the DrawParams array stride");
+static_assert(sizeof(drawParams_t) == 68, "drawParams_t must match the DrawParams array stride");
 
 struct draw2DParams_t
 {

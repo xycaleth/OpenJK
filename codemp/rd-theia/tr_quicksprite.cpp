@@ -113,7 +113,7 @@ void CQuickSpriteSystem::Flush(void)
 	const uint32_t drawIndex = RB_CopyDrawParams({
 		.streams = {
 			.positions = RB_ShaderWordOffset(positionsBuffer),
-			.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
+			.texCoords = RB_ShaderWordOffset(texCoordsBuffer),
 			.colors = RB_ShaderWordOffset(colorsBuffer),
 		},
 		.fog = mFogState,
@@ -152,7 +152,7 @@ void CQuickSpriteSystem::Flush(void)
 		const uint32_t drawIndex2 = RB_CopyDrawParams({
 			.streams = {
 				.positions = RB_ShaderWordOffset(positionsBuffer),
-				.texCoords0 = RB_ShaderWordOffset(fogTexCoordsBuffer),
+				.texCoords = RB_ShaderWordOffset(fogTexCoordsBuffer),
 				.colors = RB_ShaderWordOffset(colorBuffer),
 				.colorStride = 0,
 			},

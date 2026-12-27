@@ -41,28 +41,34 @@ vec4 ApplyFog(DrawParams draw, vec4 color)
 	return vec4(mix(fogColor, color.rgb, f), color.a);
 }
 
-vec4 CalcDefaultFragColor(DrawParams draw)
+vec4 SampleStageTextures(DrawParams draw)
 {
 	const uint multitextureEnv = bitfieldExtract(draw.dataBits, 0, 2);
 
-	vec4 color = vec4(0.0);
 	switch (multitextureEnv) {
 		case TEX_ENV_NONE:
-			color = texture(u_texture0, in_TexCoord0);
-			break;
+			return texture(u_texture0, in_TexCoord0);
 		case TEX_ENV_ADD: {
 			vec4 c0 = texture(u_texture0, in_TexCoord0);
 			vec4 c1 = texture(u_texture1, in_TexCoord1);
-			color = vec4(c0.rgb + c1.rgb, c0.a * c1.a);
-			break;
+			return vec4(c0.rgb + c1.rgb, c0.a * c1.a);
 		}
 		case TEX_ENV_REPLACE:
-			color = texture(u_texture1, in_TexCoord1);
-			break;
+			return texture(u_texture1, in_TexCoord1);
 		case TEX_ENV_MODULATE:
-			color = texture(u_texture0, in_TexCoord0) * texture(u_texture1, in_TexCoord1);
-			break;
+			return texture(u_texture0, in_TexCoord0) * texture(u_texture1, in_TexCoord1);
 	}
+
+	return vec4(0.0);
+}
+
+vec4 CalcSurfaceColor(DrawParams draw)
+{
+#if defined(PASS_SHADER_STAGES)
+	vec4 color = SampleStageTextures(draw);
+#else
+	vec4 color = texture(u_texture0, in_TexCoord0);
+#endif
 
 	color *= in_Color;
 
@@ -160,6 +166,6 @@ void main()
 	out_Color = CalcLightingPassColor(draw);
  #endif
 #else
-	out_Color = CalcDefaultFragColor(draw);
+	out_Color = CalcSurfaceColor(draw);
 #endif
 }

@@ -797,7 +797,7 @@ void RB_StageIteratorGeneric( void )
 	const vertexStreams_t surfaceStreams = {
 		.positions = RB_ShaderWordOffset(pb),
 		.normals = RB_ShaderWordOffset(normalBuffer),
-		.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
+		.texCoords = RB_ShaderWordOffset(texCoordsBuffer),
 		.colors = RB_ShaderWordOffset(colorBuffer),
 	};
 

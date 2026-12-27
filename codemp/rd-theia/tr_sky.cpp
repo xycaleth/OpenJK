@@ -419,7 +419,7 @@ static void DrawSkySide( struct image_s *image, const int mins[2], const int max
     const uint32_t drawIndex = RB_CopyDrawParams({
         .streams = {
             .positions = RB_ShaderWordOffset(pb),
-            .texCoords0 = RB_ShaderWordOffset(tb),
+            .texCoords = RB_ShaderWordOffset(tb),
             .colors = RB_ShaderWordOffset(cb),
             .colorStride = 0,
         },
@@ -798,4 +798,3 @@ void RB_StageIteratorSky( void )
 	// note that sky was drawn so we will draw a sun later
 	backEnd.skyRenderedThisView = qtrue;
 }
-

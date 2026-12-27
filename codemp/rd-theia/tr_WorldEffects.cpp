@@ -1338,7 +1338,7 @@ public:
 		uint32_t drawIndex = RB_CopyDrawParams({
 			.streams = {
 				.positions = RB_ShaderWordOffset(positionsBuffer),
-				.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
+				.texCoords = RB_ShaderWordOffset(texCoordsBuffer),
 				.colors = RB_ShaderWordOffset(colorsBuffer),
 			},
 		});

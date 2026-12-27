@@ -11,8 +11,7 @@ struct DrawParams
 	uint dataBits;
 	uint positionOffset;
 	uint normalOffset;
-	uint texCoord0Offset;
-	uint texCoord1Offset;
+	uint texCoordsOffset;
 	uint colorOffset;
 	uint colorStride;
 
