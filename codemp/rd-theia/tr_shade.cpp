@@ -1017,29 +1017,19 @@ Blends a fog texture on top of everything else
 ===================
 */
 static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &indexBuffer) {
-	const fog_t *fog = tr.world->fogs + tess.fogNum;
-
-	RB_CalcFogTexCoords( ( float * ) tess.svars.texcoords[0] );
-
-	GL_Bind( tr.fogImage );
-
     const uint32_t stateBits =
         tess.shader->fogPass == FP_EQUAL
             ? GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL
             : GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
 
-	GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
-
-	gpuAlloc_t colorBuffer = R_RingAllocCopy(&fog->colorInt, sizeof(fog->colorInt));
-	gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
+	GL_BindPipeline(PROGRAM_PASS_FOG, stateBits);
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
-		.streams = {
-			.positions = surfaceStreams.positions,
-			.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
-			.colors = RB_ShaderWordOffset(colorBuffer),
-			.colorStride = 0,
+		.streams = surfaceStreams,
+		.fog = {
+			.index = (uint32_t)tess.fogNum,
 		},
+		.shaderAndStageIndex = RB_PackShaderAndStageIndex(tess.shader->gpuShaderIndex, 0),
 	});
 
 	glDrawElementsInstancedBaseInstance(
@@ -1049,6 +1039,7 @@ static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &
 		BUFFER_OFFSET(indexBuffer.offset),
 		1,
 		drawIndex);
+
 	backEnd.pc.c_drawCalls++;
 }
 
@@ -1479,4 +1470,3 @@ void RB_EndSurface( void ) {
 
 	GLimp_LogComment( "----------\n" );
 }
-

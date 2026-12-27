@@ -66,6 +66,29 @@ bool IsG2SurfaceFadingOut(DrawParams draw)
 	return bitfieldExtract(draw.dataBits, 4, 1) != 0;
 }
 
+float SignedDistanceToPlane(vec3 point, vec4 plane)
+{
+	return dot(point, plane.xyz) - plane.w;
+}
+
+float CalcFogFactor(WorldFog fog, vec3 viewOrigin, vec3 worldPosition, float viewDepth)
+{
+	// Positive is inside the fog
+	const float cameraDist = SignedDistanceToPlane(viewOrigin, fog.surface);
+	const float vertexDist = SignedDistanceToPlane(worldPosition, fog.surface);
+	const bool vertexOutsideFog = vertexDist < -0.001;
+
+	float fractionInFog;
+	if (cameraDist < 0.0) {
+		fractionInFog = vertexOutsideFog ? 0.0 : vertexDist / (vertexDist - cameraDist);
+	} else {
+		fractionInFog = vertexOutsideFog ? 0.0 : 1.0;
+	}
+
+	return sqrt(clamp(viewDepth * fractionInFog / fog.depthForOpaque, 0.0, 1.0));
+}
+
+
 // texEnv_t in tr_local.h
 #define TEX_ENV_NONE     0
 #define TEX_ENV_MODULATE 1

@@ -8,6 +8,7 @@ layout(location = 1) out vec2 out_TexCoord1;
 layout(location = 2) out vec4 out_Color;
 layout(location = 3) out float out_FogDepth;
 layout(location = 4) flat out uint out_DrawIndex;
+layout(location = 5) out vec3 out_PositionWS;
 
 // Ensure different passes of this same shader will produce identical
 // position outputs. There can still be differences between say, the
@@ -150,28 +151,6 @@ vec4 CalcVolumetricColor(ViewParams view, Entity entity, Vertex v)
 	f *= step(0.2, f);
 
 	return vec4(shaderRgba.r * (1.0 - f));
-}
-
-float SignedDistanceToPlane(vec3 point, vec4 plane)
-{
-	return dot(point, plane.xyz) - plane.w;
-}
-
-float CalcFogFactor(WorldFog fog, ViewParams view, Vertex v, float viewDepth)
-{
-	// Positive is inside the fog
-	const float cameraDist = SignedDistanceToPlane(view.origin, fog.surface);
-	const float vertexDist = SignedDistanceToPlane(v.worldPosition, fog.surface);
-	const bool vertexOutsideFog = vertexDist < 0.0;
-
-	float fractionInFog;
-	if (cameraDist < 0.0) {
-		fractionInFog = vertexOutsideFog ? 0.0 : vertexDist / (vertexDist - cameraDist);
-	} else {
-		fractionInFog = vertexOutsideFog ? 0.0 : 1.0;
-	}
-
-	return 1.0 - sqrt(clamp(viewDepth * fractionInFog / fog.depthForOpaque, 0.0, 1.0));
 }
 
 uint GetRgbGen(Q3ShaderStage stage, Entity entity)
@@ -321,7 +300,7 @@ vec4 AdjustColorForFog(vec4 color, DrawParams draw, ViewParams view, Entity enti
 	}
 
 	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, v.modelPosition);
-	const float fogFactor = CalcFogFactor(fogs[draw.fogIndex], view, v, -eyePos.z);
+	const float fogFactor = 1.0 - CalcFogFactor(fogs[draw.fogIndex], view.origin, v.worldPosition, -eyePos.z);
 	switch (adjustColorsForFog) {
 	case ACFF_MODULATE_RGB:
 		color.rgb *= fogFactor;
@@ -624,12 +603,25 @@ void main()
 
 	// This is unfortunate that this can't go in DeformVertex. The
 	// disintegration colors depend on the positions before this deform.
-	position += CalcDisintegratedDeform(vertex, normal, draw, entity, view);
+	position += CalcDisintegrateDeform(vertex, normal, draw, entity, view);
 	vertex = MakeVertex(id, position, normal, color, entity);
 
 	const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
 	out_TexCoord0 = texCoords.st;
 	out_TexCoord1 = texCoords.pq;
+#elif defined(PASS_FOG)
+	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
+	const Q3Shader shader = shaders[shaderIndex];
+
+	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
+	vec3 normal = LoadVec3(draw.normalOffset, id);
+
+	DeformVertex(position, normal, texcoord, draw, shader, view);
+
+	const Vertex vertex = MakeVertex(id, position, normal, color, entity);
+	position += CalcDisintegrateDeform(vertex, normal, draw, entity, view);
+
+	out_PositionWS = (entity.modelMatrix * vec4(position, 1.0)).xyz;
 #else
 	out_Color = color;
 	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, id);
@@ -640,6 +632,6 @@ void main()
 	gl_Position = view.projection * eyePos;
 	gl_ClipDistance[0] = dot(view.clipPlane, eyePos);	// portal plane, used while GL_CLIP_DISTANCE0 is on
 
-	out_FogDepth = abs(eyePos.z);
+	out_FogDepth = -eyePos.z;
 	out_DrawIndex = drawIndex;
 }
