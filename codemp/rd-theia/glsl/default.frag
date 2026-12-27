@@ -10,7 +10,8 @@ layout(location = 1) in vec2 in_TexCoord1;
 layout(location = 2) in vec4 in_Color;
 layout(location = 3) in float in_FogDepth;
 layout(location = 4) flat in uint in_DrawIndex;
-layout(location = 5) in vec3 in_PositionWS;
+layout(location = 5) in vec3 in_Position;
+layout(location = 6) in vec3 in_Normal;
 
 layout(location = 0) out vec4 out_Color;
 
@@ -78,6 +79,51 @@ vec4 CalcDefaultFragColor(DrawParams draw)
 	return ApplyFog(draw, color);
 }
 
+float LightFalloff(float x)
+{
+	// x = distance to light / light radius
+	//
+	// This mimics the original dlight texture, but now it's
+	// a smooth falloff instead of being pixellated (and it
+	// saves us having to read from a texture).
+	const float t = clamp((1.03012 - x) / (1.03012 - 0.20788), 0.0, 1.0);
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+vec4 CalcLighting(DrawParams draw)
+{
+	const vec3 N = normalize(in_Normal);
+	const ViewParams view = LoadViewParams(draw.viewParamsOffset);
+
+	vec3 lighting = vec3(0.0);
+
+	for (uint dlightBits = draw.dlightBits; dlightBits != 0; dlightBits &= dlightBits - 1u) {
+		const uint lightIndex = findLSB(dlightBits);
+		const Light light = LoadLight(view, lightIndex);
+		const vec3 toLight = light.position - in_Position;
+		const float distToLight = length(toLight);
+		const vec3 L = toLight / max(distToLight, 1e-4);
+
+		const float NL = max(0.0, dot(N, L));
+		lighting += NL * light.color * LightFalloff(distToLight / light.radius);
+	}
+
+	return vec4(lighting, 1.0);
+}
+
+vec4 CalcLightingPassColorTranslucent(DrawParams draw)
+{
+	return CalcLighting(draw);
+}
+
+vec4 CalcLightingPassColor(DrawParams draw)
+{
+	const vec4 albedo = texture(u_texture0, in_TexCoord0);
+	const vec4 lighting = CalcLighting(draw);
+
+	return albedo * lighting;
+}
+
 vec4 CalcFogPassColor(DrawParams draw)
 {
 	const WorldFog fog = fogs[draw.fogIndex];
@@ -85,7 +131,7 @@ vec4 CalcFogPassColor(DrawParams draw)
 
 	return vec4(
 		fog.color * view.identityLight,
-		CalcFogFactor(fog, view.origin, in_PositionWS, in_FogDepth)
+		CalcFogFactor(fog, view.origin, in_Position, in_FogDepth)
 	);
 }
 
@@ -94,6 +140,12 @@ void main()
 	const DrawParams draw = drawParams[in_DrawIndex];
 #if defined(PASS_FOG)
 	out_Color = CalcFogPassColor(draw);
+#elif defined(PASS_LIGHTING)
+ #if defined(PASS_LIGHTING_TRANSLUCENT)
+	out_Color = CalcLightingPassColorTranslucent(draw);
+ #else
+	out_Color = CalcLightingPassColor(draw);
+ #endif
 #else
 	out_Color = CalcDefaultFragColor(draw);
 #endif

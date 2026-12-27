@@ -88,7 +88,6 @@ float CalcFogFactor(WorldFog fog, vec3 viewOrigin, vec3 worldPosition, float vie
 	return sqrt(clamp(viewDepth * fractionInFog / fog.depthForOpaque, 0.0, 1.0));
 }
 
-
 // texEnv_t in tr_local.h
 #define TEX_ENV_NONE     0
 #define TEX_ENV_MODULATE 1

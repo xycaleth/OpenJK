@@ -9,7 +9,18 @@ struct ViewParams
 	vec3 origin; // world space
 	int time; // milliseconds
 	float identityLight;
+	uint dlightsWordOffset;
 	uint lightStylesWordOffset;
+};
+
+// size = 7 words
+#define LIGHT_WORD_SIZE 7
+#define MAX_LIGHTS 32
+struct Light
+{
+	vec3 position;
+	vec3 color;
+	float radius;
 };
 
 ViewParams LoadViewParams(uint offset)
@@ -21,8 +32,20 @@ ViewParams LoadViewParams(uint offset)
 	view.origin = LoadVec3(offset + 36u, 0);
 	view.time = int(dwords[offset + 39u]);
 	view.identityLight = uintBitsToFloat(dwords[offset + 40u]);
-	view.lightStylesWordOffset = offset + 41u;
+	view.dlightsWordOffset = dwords[offset + 41u];
+	view.lightStylesWordOffset = dwords[offset + 42u];
 	return view;
+}
+
+Light LoadLight(ViewParams view, uint index)
+{
+	const uint baseOffset = view.dlightsWordOffset + index*7;
+
+	Light light;
+	light.position = LoadVec3(baseOffset, 0);
+	light.color = LoadVec3(baseOffset + 3, 0);
+	light.radius = uintBitsToFloat(dwords[baseOffset + 6]);
+	return light;
 }
 
 vec3 GetLookDirection(ViewParams view)

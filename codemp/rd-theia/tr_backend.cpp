@@ -426,6 +426,13 @@ void SetViewportAndScissor( void ) {
 		backEnd.viewParms.viewportWidth, backEnd.viewParms.viewportHeight );
 }
 
+struct gpuLight_t
+{
+	vec3_t position;
+	vec3_t color;
+	float radius;
+};
+
 /*
 =================
 RB_BeginDrawingView
@@ -477,6 +484,20 @@ void RB_BeginDrawingView (void) {
 	Com_Memcpy( view.view, backEnd.viewParms.world.modelMatrix, sizeof( view.view ) );
 	VectorCopy( backEnd.viewParms.ori.origin, view.origin );
 	view.time = backEnd.refdef.time;
+	view.lightStylesWordOffset = RB_ShaderWordOffset(R_RingAllocCopy(styleColors, sizeof(styleColors)));
+
+	gpuAlloc_t lightsAlloc = R_RingAlloc(sizeof(gpuLight_t) * backEnd.refdef.num_dlights, 16);
+	gpuLight_t *lights = (gpuLight_t *)lightsAlloc.ptr;
+	for (int i = 0; i < backEnd.refdef.num_dlights; ++i) {
+		const dlight_t *dlight = backEnd.refdef.dlights + i;
+		gpuLight_t *gpuLight = lights + i;
+
+		VectorCopy(dlight->origin, gpuLight->position);
+		VectorCopy(dlight->color, gpuLight->color);
+		gpuLight->radius = dlight->radius;
+	}
+	view.lightsWordOffset = RB_ShaderWordOffset(lightsAlloc);
+
 	RB_SetViewParams( view );
 
 	// ensures that depth writes are enabled for the depth clear

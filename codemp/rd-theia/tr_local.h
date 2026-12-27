@@ -1125,6 +1125,9 @@ enum glslProgram_t
 
 	PROGRAM_PASS_FOG,
 
+	PROGRAM_PASS_LIGHTING,
+	PROGRAM_PASS_LIGHTING_TRANSLUCENT,
+
 	PROGRAM_RECT2D,
 	PROGRAM_FULLSCREEN_TEXTURED_RECT,
 
@@ -1259,7 +1262,8 @@ struct gpuViewParams_t
 	vec3_t origin;			// world space
 	int32_t time;			// backEnd.refdef.time, milliseconds
 	float identityLight;
-	uint32_t lightStyles[MAX_LIGHT_STYLES];
+	uint32_t lightsWordOffset;
+	uint32_t lightStylesWordOffset;
 };
 
 struct gpuEntityData_t

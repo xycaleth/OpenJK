@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 
 // tr_shade.c
 
+#include "qcommon/qfiles.h"
 #include "tr_local.h"
 #include "tr_quicksprite.h"
 
@@ -56,8 +57,8 @@ uint32_t RB_ShaderWordOffset(const gpuAlloc_t &alloc)
 void RB_SetViewParams(const gpuViewParams_t &params)
 {
 	gpuViewParams_t finalParams = params;
-	Com_Memcpy(finalParams.lightStyles, styleColors, sizeof(finalParams.lightStyles));
 	finalParams.identityLight = tr.identityLight;
+
 	backEnd.viewParamsOffset = RB_ShaderWordOffset(R_RingAllocCopy(&finalParams, sizeof(finalParams)));
 }
 
@@ -317,7 +318,7 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 	return bits;
 }
 
-static bool IsNonLightmapOpaqueBundle(const textureBundle_t *bundle)
+static bool IsNonLightmapBundleForLighting(const textureBundle_t *bundle)
 {
 	return (
 		bundle->image &&
@@ -392,45 +393,25 @@ static void DrawMultitextured(
 
 /*
 ===================
-ProjectDlightTexture
+RB_LightingPass
 
 Perform dynamic lighting with another rendering pass
 ===================
 */
-static void ProjectDlightTexture2() {
-	int		i, l;
-	vec3_t	origin;
-	byte	clipBits[SHADER_MAX_VERTEXES];
-	float	texCoordsArray[SHADER_MAX_VERTEXES][2];
-	float	oldTexCoordsArray[SHADER_MAX_VERTEXES][2];
-	float	vertCoordsArray[SHADER_MAX_VERTEXES][4];
-	unsigned int		colorArray[SHADER_MAX_VERTEXES];
-	int		numVertexes;
-	float	radius;
-	vec3_t	posa;
-	vec3_t	posb;
-	vec3_t	posc;
-	vec3_t	dist;
-	vec3_t	e1;
-	vec3_t	e2;
-	vec3_t	normal;
-	float	fac,modulate;
-	vec3_t	floatColor;
-	byte colorTemp[4];
-
-	if (backEnd.refdef.num_dlights == 0) {
+static void RB_LightingPass(const vertexStreams_t& surfaceStreams, const gpuAlloc_t& indexBuffer) {
+	if (backEnd.refdef.num_dlights == 0 || tess.dlightBits == 0) {
 		return;
 	}
 
 	shaderStage_t *firstOpaqueStage = NULL;
 	assert(tess.shader != nullptr && "Expected shader to be set when using dlights");
 
-	for (i = 0; i < tess.shader->numUnfoggedPasses; ++i) {
+	for (int i = 0; i < tess.shader->numUnfoggedPasses; ++i) {
 		const int blendBits = GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS;
 		shaderStage_t *stage = tess.shader->stages + i;
 
 		if ((stage->stateBits & blendBits) == 0 &&
-			(IsNonLightmapOpaqueBundle(&stage->bundle[0]) || IsNonLightmapOpaqueBundle(&stage->bundle[1])))
+			(IsNonLightmapBundleForLighting(&stage->bundle[0]) || IsNonLightmapBundleForLighting(&stage->bundle[1])))
 		{
 			//only use non-lightmap opaque stages
 			firstOpaqueStage = stage;
@@ -438,582 +419,76 @@ static void ProjectDlightTexture2() {
 		}
 	}
 
-	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ )
-	{
-		dlight_t	*dl;
+	const uint dlightBits = (uint32_t)tess.dlightBits & ~((1u << backEnd.refdef.num_dlights) - 1);
 
-		if ( !( tess.dlightBits & ( 1 << l ) ) ) {
-			continue;	// this surface definately doesn't have any of this light
+	if (firstOpaqueStage != nullptr) {
+		GL_SelectTexture(0);
+		if (IsNonLightmapBundleForLighting(&firstOpaqueStage->bundle[0])) {
+			R_BindAnimatedImage(&firstOpaqueStage->bundle[0]);
+		} else {
+			R_BindAnimatedImage(&firstOpaqueStage->bundle[1]);
 		}
 
-		dl = &backEnd.refdef.dlights[l];
-		VectorCopy( dl->transformed, origin );
-		radius = dl->radius;
+		GL_BindPipeline(PROGRAM_PASS_LIGHTING, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
 
-		int		clipall = 63;
-		for ( i = 0 ; i < tess.numVertexes ; i++)
-		{
-			int		clip;
-			VectorSubtract( origin, tess.xyz[i], dist );
+		const uint32_t drawIndex = RB_CopyDrawParams({
+			.streams = surfaceStreams,
+			.dlightBits = dlightBits,
+		});
 
-			clip = 0;
-			if (  dist[0] < -radius )
-			{
-				clip |= 1;
-			}
-			else if ( dist[0] > radius )
-			{
-				clip |= 2;
-			}
-			if (  dist[1] < -radius )
-			{
-				clip |= 4;
-			}
-			else if ( dist[1] > radius )
-			{
-				clip |= 8;
-			}
-			if (  dist[2] < -radius )
-			{
-				clip |= 16;
-			}
-			else if ( dist[2] > radius )
-			{
-				clip |= 32;
-			}
+		glDrawElementsInstancedBaseInstance(
+			GL_TRIANGLES,
+			tess.numIndexes,
+			GL_INDEX_TYPE,
+			BUFFER_OFFSET(indexBuffer.offset),
+			1,
+			drawIndex);
 
-			clipBits[i] = clip;
-			clipall &= clip;
-		}
-		if ( clipall )
-		{
-			continue;	// this surface doesn't have any of this light
-		}
-		floatColor[0] = dl->color[0] * 255.0f;
-		floatColor[1] = dl->color[1] * 255.0f;
-		floatColor[2] = dl->color[2] * 255.0f;
+		backEnd.pc.c_drawCalls++;
 
-		// build a list of triangles that need light
-		numVertexes = 0;
-		for ( i = 0 ; i < tess.numIndexes ; i += 3 )
-		{
-			int		a, b, c;
-
-			a = tess.indexes[i];
-			b = tess.indexes[i+1];
-			c = tess.indexes[i+2];
-			if ( clipBits[a] & clipBits[b] & clipBits[c] )
-			{
-				continue;	// not lighted
-			}
-
-			// copy the vertex positions
-			VectorCopy(tess.xyz[a],posa);
-			VectorCopy(tess.xyz[b],posb);
-			VectorCopy(tess.xyz[c],posc);
-
-			VectorSubtract( posa, posb,e1);
-			VectorSubtract( posc, posb,e2);
-			CrossProduct(e1,e2,normal);
-// rjr - removed for hacking 			if ( (!r_dlightBacks->integer && DotProduct(normal,origin)-DotProduct(normal,posa) <= 0.0f) || // backface
-			if ( DotProduct(normal,origin)-DotProduct(normal,posa) <= 0.0f || // backface
-				DotProduct(normal,normal) < 1E-8f) // junk triangle
-			{
-				continue;
-			}
-			VectorNormalize(normal);
-			fac=DotProduct(normal,origin)-DotProduct(normal,posa);
-			if (fac >= radius)  // out of range
-			{
-				continue;
-			}
-			modulate = 1.0f-((fac*fac) / (radius*radius));
-			fac = 0.5f/sqrtf(radius*radius - fac*fac);
-
-			// save the verts
-			VectorCopy(posa,vertCoordsArray[numVertexes]);
-			VectorCopy(posb,vertCoordsArray[numVertexes+1]);
-			VectorCopy(posc,vertCoordsArray[numVertexes+2]);
-
-			// now we need e1 and e2 to be an orthonormal basis
-			if (DotProduct(e1,e1) > DotProduct(e2,e2))
-			{
-				VectorNormalize(e1);
-				CrossProduct(e1,normal,e2);
-			}
-			else
-			{
-				VectorNormalize(e2);
-				CrossProduct(normal,e2,e1);
-			}
-			VectorScale(e1,fac,e1);
-			VectorScale(e2,fac,e2);
-
-			VectorSubtract( posa, origin,dist);
-			texCoordsArray[numVertexes][0]=DotProduct(dist,e1)+0.5f;
-			texCoordsArray[numVertexes][1]=DotProduct(dist,e2)+0.5f;
-
-			VectorSubtract( posb, origin,dist);
-			texCoordsArray[numVertexes+1][0]=DotProduct(dist,e1)+0.5f;
-			texCoordsArray[numVertexes+1][1]=DotProduct(dist,e2)+0.5f;
-
-			VectorSubtract( posc, origin,dist);
-			texCoordsArray[numVertexes+2][0]=DotProduct(dist,e1)+0.5f;
-			texCoordsArray[numVertexes+2][1]=DotProduct(dist,e2)+0.5f;
-
-			if ((texCoordsArray[numVertexes][0] < 0.0f && texCoordsArray[numVertexes+1][0] < 0.0f && texCoordsArray[numVertexes+2][0] < 0.0f) ||
-				(texCoordsArray[numVertexes][0] > 1.0f && texCoordsArray[numVertexes+1][0] > 1.0f && texCoordsArray[numVertexes+2][0] > 1.0f) ||
-				(texCoordsArray[numVertexes][1] < 0.0f && texCoordsArray[numVertexes+1][1] < 0.0f && texCoordsArray[numVertexes+2][1] < 0.0f) ||
-				(texCoordsArray[numVertexes][1] > 1.0f && texCoordsArray[numVertexes+1][1] > 1.0f && texCoordsArray[numVertexes+2][1] > 1.0f) )
-			{
-				continue; // didn't end up hitting this tri
-			}
-			/* old code, get from the svars = wrong
-			oldTexCoordsArray[numIndexes][0]=tess.svars.texcoords[0][a][0];
-			oldTexCoordsArray[numIndexes][1]=tess.svars.texcoords[0][a][1];
-			oldTexCoordsArray[numIndexes+1][0]=tess.svars.texcoords[0][b][0];
-			oldTexCoordsArray[numIndexes+1][1]=tess.svars.texcoords[0][b][1];
-			oldTexCoordsArray[numIndexes+2][0]=tess.svars.texcoords[0][c][0];
-			oldTexCoordsArray[numIndexes+2][1]=tess.svars.texcoords[0][c][1];
-			*/
-			oldTexCoordsArray[numVertexes][0]=tess.texCoords[a][0][0];
-			oldTexCoordsArray[numVertexes][1]=tess.texCoords[a][0][1];
-			oldTexCoordsArray[numVertexes+1][0]=tess.texCoords[b][0][0];
-			oldTexCoordsArray[numVertexes+1][1]=tess.texCoords[b][0][1];
-			oldTexCoordsArray[numVertexes+2][0]=tess.texCoords[c][0][0];
-			oldTexCoordsArray[numVertexes+2][1]=tess.texCoords[c][0][1];
-
-			colorTemp[0] = Q_ftol(floatColor[0] * modulate);
-			colorTemp[1] = Q_ftol(floatColor[1] * modulate);
-			colorTemp[2] = Q_ftol(floatColor[2] * modulate);
-			colorTemp[3] = 255;
-
-			byteAlias_t *ba = (byteAlias_t *)&colorTemp;
-			colorArray[numVertexes + 0] = ba->ui;
-			colorArray[numVertexes + 1] = ba->ui;
-			colorArray[numVertexes + 2] = ba->ui;
-
-			numVertexes += 3;
-
-			if (numVertexes>=SHADER_MAX_VERTEXES-3)
-			{
-				break; // we are out of space, so we are done :)
+		backEnd.pc.c_totalIndexes += tess.numIndexes;
+		backEnd.pc.c_dlightIndexes += tess.numIndexes;
+	} else {
+		uint32_t additiveMask = 0u;
+		for (int i = 0; i < backEnd.refdef.num_dlights; ++i) {
+			const dlight_t *dl = backEnd.refdef.dlights + i;
+			if (dl->additive) {
+				additiveMask |= 1u << i;
 			}
 		}
 
-		if ( !numVertexes ) {
-			continue;
-		}
+		const uint32_t additiveLights = dlightBits & additiveMask;
+		const bool isMixedLightSet = additiveLights != 0 && additiveLights != dlightBits;
 
-		gpuAlloc_t vertCoordsBuffer = R_RingAllocCopy(vertCoordsArray, numVertexes * sizeof(vertCoordsArray[0]));
-		gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(texCoordsArray, numVertexes * sizeof(texCoordsArray[0]));
-		gpuAlloc_t colorBuffer = R_RingAllocCopy(colorArray, numVertexes * sizeof(colorArray[0]));
+		if (isMixedLightSet) {
+			// draw one by one
+			assert(!"Hopefully unused");
+		} else {
+			const uint32_t stateBits = additiveLights == dlightBits
+				? GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL
+				: GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL;
 
-		if (firstOpaqueStage)
-		{
-			GL_SelectTexture( 0 );
-
-			if (IsNonLightmapOpaqueBundle(&firstOpaqueStage->bundle[0])) {
-				R_BindAnimatedImage( &firstOpaqueStage->bundle[0] );
-			} else {
-				R_BindAnimatedImage( &firstOpaqueStage->bundle[1] );
-			}
-
-			GL_SelectTexture( 1 );
-			GL_Bind( tr.dlightImage );
-
-			GL_BindPipeline(PROGRAM_DEFAULT, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
-
-			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(oldTexCoordsArray, numVertexes * sizeof(oldTexCoordsArray[0]));
+			GL_BindPipeline(PROGRAM_PASS_LIGHTING_TRANSLUCENT, stateBits);
 
 			const uint32_t drawIndex = RB_CopyDrawParams({
-				.dataBits = TEX_ENV_MODULATE,
-				.streams = {
-					.positions = RB_ShaderWordOffset(vertCoordsBuffer),
-					.texCoords0 = RB_ShaderWordOffset(oldTexCoordsBuffer),
-					.texCoords1 = RB_ShaderWordOffset(texCoordsBuffer),
-					.colors = RB_ShaderWordOffset(colorBuffer),
-				},
-			});
-
-			glDrawArraysInstancedBaseInstance(
-				GL_TRIANGLES,
-				0,
-				numVertexes,
-				1,
-				drawIndex);
-
-			backEnd.pc.c_drawCalls++;
-
-			GL_SelectTexture(0);
-        }
-		else
-		{
-			GL_Bind( tr.dlightImage );
-
-			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
-			// where they aren't rendered
-            const uint32_t stateBits =
-                dl->additive ? GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL
-                             : GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL;
-
-            GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
-
-			const uint32_t drawIndex = RB_CopyDrawParams({
-				.streams = {
-					.positions = RB_ShaderWordOffset(vertCoordsBuffer),
-					.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
-					.colors = RB_ShaderWordOffset(colorBuffer),
-				},
-			});
-
-			glDrawArraysInstancedBaseInstance(
-				GL_TRIANGLES,
-				0,
-				numVertexes,
-				1,
-				drawIndex);
-			backEnd.pc.c_drawCalls++;
-		}
-
-		backEnd.pc.c_totalIndexes += numVertexes;
-		backEnd.pc.c_dlightIndexes += numVertexes;
-	}
-}
-
-static void ProjectDlightTexture(const vertexStreams_t &surfaceStreams) {
-	int		i, l;
-	vec3_t	origin;
-	float	*texCoords;
-	byte	*colors;
-	byte	clipBits[SHADER_MAX_VERTEXES];
-	float	texCoordsArray[SHADER_MAX_VERTEXES][2];
-	byte	colorArray[SHADER_MAX_VERTEXES][4];
-	glIndex_t	hitIndexes[SHADER_MAX_INDEXES];
-	int		numIndexes;
-	float	scale;
-	float	radius;
-	vec3_t	floatColor;
-	shaderStage_t *dStage;
-
-	if ( !backEnd.refdef.num_dlights ) {
-		return;
-	}
-
-	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ ) {
-		dlight_t	*dl;
-
-		if ( !( tess.dlightBits & ( 1 << l ) ) ) {
-			continue;	// this surface definately doesn't have any of this light
-		}
-
-		texCoords = texCoordsArray[0];
-		colors = colorArray[0];
-
-		dl = &backEnd.refdef.dlights[l];
-		VectorCopy( dl->transformed, origin );
-		radius = dl->radius;
-		scale = 1.0f / radius;
-
-		floatColor[0] = dl->color[0] * 255.0f;
-		floatColor[1] = dl->color[1] * 255.0f;
-		floatColor[2] = dl->color[2] * 255.0f;
-
-		for ( i = 0 ; i < tess.numVertexes ; i++, texCoords += 2, colors += 4 ) {
-			vec3_t	dist;
-			int		clip;
-			float	modulate;
-
-			backEnd.pc.c_dlightVertexes++;
-
-			VectorSubtract( origin, tess.xyz[i], dist );
-
-			int l = 1;
-			int bestIndex = 0;
-			float greatest = tess.normal[i][0];
-			if (greatest < 0.0f)
-			{
-				greatest = -greatest;
-			}
-
-			if (VectorCompare(tess.normal[i], vec3_origin))
-			{ //damn you terrain!
-				bestIndex = 2;
-			}
-			else
-			{
-				while (l < 3)
-				{
-					if ((tess.normal[i][l] > greatest && tess.normal[i][l] > 0.0f) ||
-						(tess.normal[i][l] < -greatest && tess.normal[i][l] < 0.0f))
-					{
-						greatest = tess.normal[i][l];
-						if (greatest < 0.0f)
-						{
-							greatest = -greatest;
-						}
-						bestIndex = l;
-					}
-					l++;
-				}
-			}
-
-			float dUse = 0.0f;
-			const float maxScale = 1.5f;
-			const float maxGroundScale = 1.4f;
-			const float lightScaleTolerance = 0.1f;
-
-			if (bestIndex == 2)
-			{
-				dUse = origin[2]-tess.xyz[i][2];
-				if (dUse < 0.0f)
-				{
-					dUse = -dUse;
-				}
-				dUse = (radius*0.5f)/dUse;
-				if (dUse > maxGroundScale)
-				{
-					dUse = maxGroundScale;
-				}
-				else if (dUse < 0.1f)
-				{
-					dUse = 0.1f;
-				}
-
-				if (VectorCompare(tess.normal[i], vec3_origin) ||
-					tess.normal[i][0] > lightScaleTolerance ||
-					tess.normal[i][0] < -lightScaleTolerance ||
-					tess.normal[i][1] > lightScaleTolerance ||
-					tess.normal[i][1] < -lightScaleTolerance)
-				{ //if not perfectly flat, we must use a constant dist
-					scale = 1.0f / radius;
-				}
-				else
-				{
-					scale = 1.0f / (radius*dUse);
-				}
-
-				texCoords[0] = 0.5f + dist[0] * scale;
-				texCoords[1] = 0.5f + dist[1] * scale;
-			}
-			else if (bestIndex == 1)
-			{
-				dUse = origin[1]-tess.xyz[i][1];
-				if (dUse < 0.0f)
-				{
-					dUse = -dUse;
-				}
-				dUse = (radius*0.5f)/dUse;
-				if (dUse > maxScale)
-				{
-					dUse = maxScale;
-				}
-				else if (dUse < 0.1f)
-				{
-					dUse = 0.1f;
-				}
-				if (tess.normal[i][0] > lightScaleTolerance ||
-					tess.normal[i][0] < -lightScaleTolerance ||
-					tess.normal[i][2] > lightScaleTolerance ||
-					tess.normal[i][2] < -lightScaleTolerance)
-				{ //if not perfectly flat, we must use a constant dist
-					scale = 1.0f / radius;
-				}
-				else
-				{
-					scale = 1.0f / (radius*dUse);
-				}
-
-				texCoords[0] = 0.5f + dist[0] * scale;
-				texCoords[1] = 0.5f + dist[2] * scale;
-			}
-			else
-			{
-				dUse = origin[0]-tess.xyz[i][0];
-				if (dUse < 0.0f)
-				{
-					dUse = -dUse;
-				}
-				dUse = (radius*0.5f)/dUse;
-				if (dUse > maxScale)
-				{
-					dUse = maxScale;
-				}
-				else if (dUse < 0.1f)
-				{
-					dUse = 0.1f;
-				}
-				if (tess.normal[i][2] > lightScaleTolerance ||
-					tess.normal[i][2] < -lightScaleTolerance ||
-					tess.normal[i][1] > lightScaleTolerance ||
-					tess.normal[i][1] < -lightScaleTolerance)
-				{ //if not perfectly flat, we must use a constant dist
-					scale = 1.0f / radius;
-				}
-				else
-				{
-					scale = 1.0f / (radius*dUse);
-				}
-
-				texCoords[0] = 0.5f + dist[1] * scale;
-				texCoords[1] = 0.5f + dist[2] * scale;
-			}
-
-			clip = 0;
-			if ( texCoords[0] < 0.0f ) {
-				clip |= 1;
-			} else if ( texCoords[0] > 1.0f ) {
-				clip |= 2;
-			}
-			if ( texCoords[1] < 0.0f ) {
-				clip |= 4;
-			} else if ( texCoords[1] > 1.0f ) {
-				clip |= 8;
-			}
-			// modulate the strength based on the height and color
-			if ( dist[bestIndex] > radius ) {
-				clip |= 16;
-				modulate = 0.0f;
-			} else if ( dist[bestIndex] < -radius ) {
-				clip |= 32;
-				modulate = 0.0f;
-			} else {
-				dist[bestIndex] = Q_fabs(dist[bestIndex]);
-				if ( dist[bestIndex] < radius * 0.5f ) {
-					modulate = 1.0f;
-				} else {
-					modulate = 2.0f * (radius - dist[bestIndex]) * scale;
-				}
-			}
-			clipBits[i] = clip;
-
-			colors[0] = Q_ftol(floatColor[0] * modulate);
-			colors[1] = Q_ftol(floatColor[1] * modulate);
-			colors[2] = Q_ftol(floatColor[2] * modulate);
-			colors[3] = 255;
-		}
-
-		// build a list of triangles that need light
-		numIndexes = 0;
-		for ( i = 0 ; i < tess.numIndexes ; i += 3 ) {
-			int		a, b, c;
-
-			a = tess.indexes[i];
-			b = tess.indexes[i+1];
-			c = tess.indexes[i+2];
-			if ( clipBits[a] & clipBits[b] & clipBits[c] ) {
-				continue;	// not lighted
-			}
-			hitIndexes[numIndexes] = a;
-			hitIndexes[numIndexes+1] = b;
-			hitIndexes[numIndexes+2] = c;
-			numIndexes += 3;
-		}
-
-		if ( !numIndexes ) {
-			continue;
-		}
-
-		// No GL fog on dlight passes: it would double over the fogged surface (vanilla
-		// disabled GL_FOG here). Their draw params leave fog off.
-
-
-		dStage = NULL;
-		if (tess.shader)
-		{
-			int i = 0;
-			while (i < tess.shader->numUnfoggedPasses)
-			{
-				const int blendBits = (GLS_SRCBLEND_BITS+GLS_DSTBLEND_BITS);
-				if (((tess.shader->stages[i].bundle[0].image && !tess.shader->stages[i].bundle[0].isLightmap && !tess.shader->stages[i].bundle[0].numTexMods) ||
-					 (tess.shader->stages[i].bundle[1].image && !tess.shader->stages[i].bundle[1].isLightmap && !tess.shader->stages[i].bundle[1].numTexMods)) &&
-					(tess.shader->stages[i].stateBits & blendBits) == 0 )
-				{ //only use non-lightmap opaque stages
-                    dStage = &tess.shader->stages[i];
-					break;
-				}
-				i++;
-			}
-		}
-
-		gpuAlloc_t indexBuffer = R_RingAllocCopy(hitIndexes, numIndexes * sizeof(hitIndexes[0]));
-		gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(texCoordsArray, tess.numVertexes * sizeof(texCoordsArray[0]));
-		gpuAlloc_t colorBuffer = R_RingAllocCopy(colorArray, tess.numVertexes * sizeof(colorArray[0]));
-
-		if (dStage)
-		{
-			GL_SelectTexture( 0 );
-
-			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods)
-			{
-				R_BindAnimatedImage( &dStage->bundle[0] );
-			}
-			else
-			{
-				R_BindAnimatedImage( &dStage->bundle[1] );
-			}
-
-			GL_SelectTexture( 1 );
-			GL_Bind( tr.dlightImage );
-
-			GL_BindPipeline(PROGRAM_DEFAULT, GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL);
-
-			gpuAlloc_t oldTexCoordsBuffer = R_RingAllocCopy(tess.svars.texcoords[0], tess.numVertexes * sizeof(tess.svars.texcoords[0][0]));
-
-			const uint32_t drawIndex = RB_CopyDrawParams({
-				.dataBits = TEX_ENV_MODULATE,
-				.streams = {
-					.positions = surfaceStreams.positions,
-					.texCoords0 = RB_ShaderWordOffset(oldTexCoordsBuffer),
-					.texCoords1 = RB_ShaderWordOffset(texCoordsBuffer),
-					.colors = RB_ShaderWordOffset(colorBuffer),
-				},
+				.streams = surfaceStreams,
+				.shaderAndStageIndex = RB_PackShaderAndStageIndex(tess.shader->gpuShaderIndex, 0),
+				.dlightBits = dlightBits,
 			});
 
 			glDrawElementsInstancedBaseInstance(
 				GL_TRIANGLES,
-				numIndexes,
+				tess.numIndexes,
 				GL_INDEX_TYPE,
 				BUFFER_OFFSET(indexBuffer.offset),
 				1,
 				drawIndex);
+
 			backEnd.pc.c_drawCalls++;
 
-			GL_SelectTexture(0);
+			backEnd.pc.c_totalIndexes += tess.numIndexes;
+			backEnd.pc.c_dlightIndexes += tess.numIndexes;
 		}
-		else
-		{
-			GL_Bind( tr.dlightImage );
-
-			// include GLS_DEPTHFUNC_EQUAL so alpha tested surfaces don't add light
-			// where they aren't rendered
-            const uint32_t stateBits =
-                dl->additive ? GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL
-                             : GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE | GLS_DEPTHFUNC_EQUAL;
-
-			GL_BindPipeline(PROGRAM_DEFAULT, stateBits);
-
-			const uint32_t drawIndex = RB_CopyDrawParams({
-				.streams = {
-					.positions = surfaceStreams.positions,
-					.texCoords0 = RB_ShaderWordOffset(texCoordsBuffer),
-					.colors = RB_ShaderWordOffset(colorBuffer),
-				},
-			});
-
-			glDrawElementsInstancedBaseInstance(
-				GL_TRIANGLES,
-				numIndexes,
-				GL_INDEX_TYPE,
-				BUFFER_OFFSET(indexBuffer.offset),
-				1,
-				drawIndex);
-			backEnd.pc.c_drawCalls++;
-		}
-
-
-		backEnd.pc.c_totalIndexes += numIndexes;
-		backEnd.pc.c_dlightIndexes += numIndexes;
 	}
 }
 
@@ -1355,14 +830,7 @@ void RB_StageIteratorGeneric( void )
 	//
 	if ( tess.dlightBits && tess.shader->sort <= SS_OPAQUE
 		&& !(tess.shader->surfaceFlags & (SURF_NODLIGHT | SURF_SKY) ) ) {
-		if (r_dlightStyle->integer>0)
-		{
-			ProjectDlightTexture2();
-		}
-		else
-		{
-			ProjectDlightTexture(surfaceStreams);
-		}
+		RB_LightingPass(surfaceStreams, ib);
 	}
 
 	//

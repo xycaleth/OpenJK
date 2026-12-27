@@ -8,7 +8,8 @@ layout(location = 1) out vec2 out_TexCoord1;
 layout(location = 2) out vec4 out_Color;
 layout(location = 3) out float out_FogDepth;
 layout(location = 4) flat out uint out_DrawIndex;
-layout(location = 5) out vec3 out_PositionWS;
+layout(location = 5) out vec3 out_Position;
+layout(location = 6) out vec3 out_Normal;
 
 // Ensure different passes of this same shader will produce identical
 // position outputs. There can still be differences between say, the
@@ -544,17 +545,6 @@ Vertex MakeVertex(uint id, vec3 modelPosition, vec3 modelNormal, vec4 color, Ent
 	return v;
 }
 
-float LightFalloff(float x)
-{
-	// x = distance to light / light radius
-	//
-	// This mimics the original dlight texture, but now it's
-	// a smooth falloff instead of being pixellated (and it
-	// saves us having to read from a texture).
-	const float t = clamp((1.03012 - x) / (1.03012 - 0.20788), 0.0, 1.0);
-	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-}
-
 vec3 CalcDisintegrateDeform(Vertex v, vec3 modelNormal, DrawParams draw, Entity entity, ViewParams view)
 {
 	if (IsShadowDraw(draw) || !HasRenderFx(entity, RF_DISINTEGRATE2)) {
@@ -609,7 +599,7 @@ void main()
 	const vec4 texCoords = CalcTexCoords(draw, view, entity, shader, stage, vertex);
 	out_TexCoord0 = texCoords.st;
 	out_TexCoord1 = texCoords.pq;
-#elif defined(PASS_FOG)
+#elif defined(PASS_FOG) || defined(PASS_LIGHTING)
 	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
 	const Q3Shader shader = shaders[shaderIndex];
 
@@ -621,7 +611,15 @@ void main()
 	const Vertex vertex = MakeVertex(id, position, normal, color, entity);
 	position += CalcDisintegrateDeform(vertex, normal, draw, entity, view);
 
-	out_PositionWS = (entity.modelMatrix * vec4(position, 1.0)).xyz;
+	out_Position = (entity.modelMatrix * vec4(position, 1.0)).xyz;
+
+ #if defined(PASS_LIGHTING)
+	out_Normal = DirectionToWorld(entity.modelMatrix, normal);
+
+  #if !defined(PASS_LIGHTING_TRANSLUCENT)
+	out_TexCoord0 = texcoord;
+  #endif
+ #endif
 #else
 	out_Color = color;
 	out_TexCoord0 = LoadVec2(draw.texCoord0Offset, id);
