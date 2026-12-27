@@ -317,6 +317,17 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 	return bits;
 }
 
+static bool IsNonLightmapOpaqueBundle(const textureBundle_t *bundle)
+{
+	return (
+		bundle->image &&
+		!bundle->isLightmap &&
+		!bundle->numTexMods &&
+		bundle->tcGen != TCGEN_ENVIRONMENT_MAPPED &&
+		bundle->tcGen != TCGEN_FOG
+	);
+}
+
 /*
 ===================
 DrawMultitextured
@@ -396,7 +407,6 @@ static void ProjectDlightTexture2() {
 	unsigned int		colorArray[SHADER_MAX_VERTEXES];
 	int		numVertexes;
 	float	radius;
-	shaderStage_t *dStage;
 	vec3_t	posa;
 	vec3_t	posb;
 	vec3_t	posc;
@@ -407,6 +417,26 @@ static void ProjectDlightTexture2() {
 	float	fac,modulate;
 	vec3_t	floatColor;
 	byte colorTemp[4];
+
+	if (backEnd.refdef.num_dlights == 0) {
+		return;
+	}
+
+	shaderStage_t *firstOpaqueStage = NULL;
+	assert(tess.shader != nullptr && "Expected shader to be set when using dlights");
+
+	for (i = 0; i < tess.shader->numUnfoggedPasses; ++i) {
+		const int blendBits = GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS;
+		shaderStage_t *stage = tess.shader->stages + i;
+
+		if ((stage->stateBits & blendBits) == 0 &&
+			(IsNonLightmapOpaqueBundle(&stage->bundle[0]) || IsNonLightmapOpaqueBundle(&stage->bundle[1])))
+		{
+			//only use non-lightmap opaque stages
+			firstOpaqueStage = stage;
+			break;
+		}
+	}
 
 	for ( l = 0 ; l < backEnd.refdef.num_dlights ; l++ )
 	{
@@ -575,39 +605,18 @@ static void ProjectDlightTexture2() {
 			continue;
 		}
 
-		dStage = NULL;
-		if (tess.shader)
-		{
-			int i = 0;
-			while (i < tess.shader->numUnfoggedPasses)
-			{
-				const int blendBits = (GLS_SRCBLEND_BITS+GLS_DSTBLEND_BITS);
-				if (((tess.shader->stages[i].bundle[0].image && !tess.shader->stages[i].bundle[0].isLightmap && !tess.shader->stages[i].bundle[0].numTexMods && tess.shader->stages[i].bundle[0].tcGen != TCGEN_ENVIRONMENT_MAPPED && tess.shader->stages[i].bundle[0].tcGen != TCGEN_FOG) ||
-					 (tess.shader->stages[i].bundle[1].image && !tess.shader->stages[i].bundle[1].isLightmap && !tess.shader->stages[i].bundle[1].numTexMods && tess.shader->stages[i].bundle[1].tcGen != TCGEN_ENVIRONMENT_MAPPED && tess.shader->stages[i].bundle[1].tcGen != TCGEN_FOG)) &&
-					(tess.shader->stages[i].stateBits & blendBits) == 0 )
-				{ //only use non-lightmap opaque stages
-                    dStage = &tess.shader->stages[i];
-					break;
-				}
-				i++;
-			}
-		}
-
 		gpuAlloc_t vertCoordsBuffer = R_RingAllocCopy(vertCoordsArray, numVertexes * sizeof(vertCoordsArray[0]));
 		gpuAlloc_t texCoordsBuffer = R_RingAllocCopy(texCoordsArray, numVertexes * sizeof(texCoordsArray[0]));
 		gpuAlloc_t colorBuffer = R_RingAllocCopy(colorArray, numVertexes * sizeof(colorArray[0]));
 
-		if (dStage)
+		if (firstOpaqueStage)
 		{
 			GL_SelectTexture( 0 );
 
-			if (dStage->bundle[0].image && !dStage->bundle[0].isLightmap && !dStage->bundle[0].numTexMods && dStage->bundle[0].tcGen != TCGEN_ENVIRONMENT_MAPPED && dStage->bundle[0].tcGen != TCGEN_FOG)
-			{
-				R_BindAnimatedImage( &dStage->bundle[0] );
-			}
-			else
-			{
-				R_BindAnimatedImage( &dStage->bundle[1] );
+			if (IsNonLightmapOpaqueBundle(&firstOpaqueStage->bundle[0])) {
+				R_BindAnimatedImage( &firstOpaqueStage->bundle[0] );
+			} else {
+				R_BindAnimatedImage( &firstOpaqueStage->bundle[1] );
 			}
 
 			GL_SelectTexture( 1 );
@@ -637,7 +646,7 @@ static void ProjectDlightTexture2() {
 			backEnd.pc.c_drawCalls++;
 
 			GL_SelectTexture(0);
-		}
+        }
 		else
 		{
 			GL_Bind( tr.dlightImage );
@@ -666,7 +675,6 @@ static void ProjectDlightTexture2() {
 				drawIndex);
 			backEnd.pc.c_drawCalls++;
 		}
-
 
 		backEnd.pc.c_totalIndexes += numVertexes;
 		backEnd.pc.c_dlightIndexes += numVertexes;
