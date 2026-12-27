@@ -514,7 +514,6 @@ void DeformVertex(
 		}
 		case DEFORM_MOVE: {
 			position += d.moveVector * CalcWaveFunc(d.wave, draw.shaderTime);
-			position.z += 30.0;
 			break;
 		}
 		case DEFORM_WAVE: {

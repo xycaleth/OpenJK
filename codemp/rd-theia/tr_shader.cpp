@@ -2771,6 +2771,10 @@ static bool IsMultiStageGLSLSupported(const shader_t *shader)
 
 static uint32_t UploadVertexDeforms(const shader_t *shader)
 {
+	if (shader->numDeforms == 0) {
+		return 0;
+	}
+
 	const size_t bufSize = sizeof(deformStage_t) * shader->numDeforms;
 	gpuAlloc_t stagingAlloc = R_StagingBufferAlloc(bufSize);
 	deformStage_t *dst = (deformStage_t *)stagingAlloc.ptr;
@@ -2852,7 +2856,7 @@ static void UploadGPUShaderData(shader_t *shader)
 	}
 	#endif
 
-	shader->useGpuDeform = false; //IsDeformGLSLCompatible(shader);
+	shader->useGpuDeform = IsDeformGLSLCompatible(shader);
 
 	const size_t shaderDataSize = sizeof(gpuShaderData_t);
 	const size_t shaderStagesDataSize = sizeof(gpuShaderStageData_t) * numUncollapsedStages;

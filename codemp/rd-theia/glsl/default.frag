@@ -79,15 +79,27 @@ vec4 CalcDefaultFragColor(DrawParams draw)
 	return ApplyFog(draw, color);
 }
 
-float LightFalloff(float x)
+// Calculates light attenuation, but treats the radius as a proxy for the light
+// intensity. Two things to note:
+//
+// 1. The light has a size, so the result stays finite as dist reaches 0. It can
+//    still be well above 1 close to the light.
+// 2. Returns 0 when dist >= radius
+float LightAttenuation(float dist, float radius)
 {
-	// x = distance to light / light radius
-	//
-	// This mimics the original dlight texture, but now it's
-	// a smooth falloff instead of being pixellated (and it
-	// saves us having to read from a texture).
-	const float t = clamp((1.03012 - x) / (1.03012 - 0.20788), 0.0, 1.0);
-	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+	// Matches the original dlights at half the radius, facing the light.
+	const float INTENSITY_SCALE = 0.222;
+	const float SOURCE_SIZE_SCALE = 0.1;
+
+	const float radius2 = radius * radius;
+	const float dist2 = dist * dist;
+	const float intensity = INTENSITY_SCALE * radius2;
+	const float sourceSize2 = SOURCE_SIZE_SCALE * SOURCE_SIZE_SCALE * radius2;
+
+	const float x2 = dist2 / radius2;
+	const float window = clamp(1.0 - x2 * x2, 0.0, 1.0);
+
+	return window * window * intensity / (dist2 + sourceSize2);
 }
 
 vec4 CalcLighting(DrawParams draw)
@@ -100,12 +112,13 @@ vec4 CalcLighting(DrawParams draw)
 	for (uint dlightBits = draw.dlightBits; dlightBits != 0; dlightBits &= dlightBits - 1u) {
 		const uint lightIndex = findLSB(dlightBits);
 		const Light light = LoadLight(view, lightIndex);
+
 		const vec3 toLight = light.position - in_Position;
 		const float distToLight = length(toLight);
 		const vec3 L = toLight / max(distToLight, 1e-4);
 
 		const float NL = max(0.0, dot(N, L));
-		lighting += NL * light.color * LightFalloff(distToLight / light.radius);
+		lighting += NL * light.color * LightAttenuation(distToLight, light.radius);
 	}
 
 	return vec4(lighting, 1.0);

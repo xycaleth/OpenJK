@@ -419,7 +419,7 @@ static void RB_LightingPass(const vertexStreams_t& surfaceStreams, const gpuAllo
 		}
 	}
 
-	const uint dlightBits = (uint32_t)tess.dlightBits & ~((1u << backEnd.refdef.num_dlights) - 1);
+	const uint dlightBits = (uint32_t)tess.dlightBits & ((1u << backEnd.refdef.num_dlights) - 1);
 
 	if (firstOpaqueStage != nullptr) {
 		GL_SelectTexture(0);
@@ -433,6 +433,7 @@ static void RB_LightingPass(const vertexStreams_t& surfaceStreams, const gpuAllo
 
 		const uint32_t drawIndex = RB_CopyDrawParams({
 			.streams = surfaceStreams,
+			.shaderAndStageIndex = RB_PackShaderAndStageIndex(tess.shader->gpuShaderIndex, 0),
 			.dlightBits = dlightBits,
 		});
 
