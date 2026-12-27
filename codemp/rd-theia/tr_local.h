@@ -2027,7 +2027,6 @@ void	R_TransformClipToWindow( const vec4_t clip, const viewParms_t *view, vec4_t
 void	RB_DeformTessGeometry( void );
 
 void	RB_CalcFogTexCoords( float *dstTexCoords );
-void	RB_CalcDisintegrateVertDeform( void );
 
 /*
 =============================================================

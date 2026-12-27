@@ -108,16 +108,16 @@ float DisintegrateThresholdSq(ViewParams view, Entity entity)
 	return threshold * threshold;
 }
 
-float DisintegrateDistanceSq(Entity entity, Vertex v)
+float DisintegrateDistanceSq(Entity entity, vec3 modelPosition)
 {
-	const vec3 burnOrigin = (entity.modelMatrix * vec4(entity.oldorigin, 1.0)).xyz;
-	const vec3 vertexToOrigin = burnOrigin - v.worldPosition;
+	const vec3 burnOrigin = entity.oldorigin;
+	const vec3 vertexToOrigin = burnOrigin - modelPosition;
 	return dot(vertexToOrigin, vertexToOrigin);
 }
 
 vec4 CalcDisintegrateBodyColor(ViewParams view, Entity entity, Vertex v)
 {
-	const float d = DisintegrateDistanceSq(entity, v);
+	const float d = DisintegrateDistanceSq(entity, v.modelPosition);
 	const float thresholdSq = DisintegrateThresholdSq(view, entity);
 
 	if (d < thresholdSq) {
@@ -135,7 +135,7 @@ vec4 CalcDisintegrateBodyColor(ViewParams view, Entity entity, Vertex v)
 
 vec4 CalcDisintegrateGlowColor(ViewParams view, Entity entity, Vertex v)
 {
-	const float d = DisintegrateDistanceSq(entity, v);
+	const float d = DisintegrateDistanceSq(entity, v.modelPosition);
 	return d < DisintegrateThresholdSq(view, entity) ? vec4(0.0) : vec4(1.0);
 }
 
@@ -514,6 +514,7 @@ void DeformVertex(
 	inout vec3 normal,
 	vec2 texcoord,
 	DrawParams draw,
+	Entity entity,
 	Q3Shader shader,
 	ViewParams view)
 {
@@ -550,6 +551,17 @@ void DeformVertex(
 			}
 			break;
 		}
+		}
+	}
+
+	if (!IsDistortionDraw(draw) && HasRenderFx(entity, RF_DISINTEGRATE2)) {
+		const float d = DisintegrateDistanceSq(entity, position);
+		const float thresholdSq = DisintegrateThresholdSq(view, entity);
+
+		if (d < thresholdSq) {
+			position += normal * vec3(2.0, 2.0, 0.5);
+		} else if (d < (thresholdSq + 50)) {
+			position.xy += normal.xy;
 		}
 	}
 }
@@ -596,9 +608,9 @@ void main()
 	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
 
 	const vec2 texcoord = LoadVec2(draw.texCoord0Offset, id * shader.numTexCoordSets);
-
 	vec3 normal = LoadVec3(draw.normalOffset, id);
-	DeformVertex(position, normal, texcoord, draw, shader, view);
+
+	DeformVertex(position, normal, texcoord, draw, entity, shader, view);
 
 	const Vertex vertex = MakeVertex(id, position, normal, color, entity);
 

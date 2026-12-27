@@ -691,37 +691,3 @@ void RB_CalcFogTexCoords( float *st ) {
 		st += 2;
 	}
 }
-
-//---------------------------------------------------------
-void RB_CalcDisintegrateVertDeform( void )
-{
-	float	*xyz = ( float * ) tess.xyz;
-	float	*normal = ( float * ) tess.normal;
-	float	scale;
-	vec3_t	temp;
-
-	if ( backEnd.currentEntity->e.renderfx & RF_DISINTEGRATE2 )
-	{
-		float	threshold = (backEnd.refdef.time - backEnd.currentEntity->e.endTime) * 0.045f;
-
-		for ( int i = 0; i < tess.numVertexes; i++, xyz += 4, normal += 4 )
-		{
-			VectorSubtract( backEnd.currentEntity->e.oldorigin, xyz, temp );
-
-			scale = VectorLengthSquared( temp );
-
-			if ( scale < threshold * threshold )
-			{
-				xyz[0] += normal[0] * 2.0f;
-				xyz[1] += normal[1] * 2.0f;
-				xyz[2] += normal[2] * 0.5f;
-			}
-			else if ( scale < threshold * threshold + 50 )
-			{
-				xyz[0] += normal[0] * 1.0f;
-				xyz[1] += normal[1] * 1.0f;
-//				xyz[2] += normal[2] * 1;
-			}
-		}
-	}
-}
