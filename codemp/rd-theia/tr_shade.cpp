@@ -617,15 +617,13 @@ static fogState_t RB_IterateStagesGeneric(
 
 		uint32_t stateBits = pStage->stateBits;
 
-		if ( backEnd.currentEntity )
-		{
-			assert(backEnd.currentEntity->e.renderfx >= 0);
+		assert (backEnd.currentEntity != nullptr);
+		assert(backEnd.currentEntity->e.renderfx >= 0);
 
-			if ( backEnd.currentEntity->e.renderfx & RF_DISINTEGRATE1 )
-			{
-				// we want to be able to rip a hole in the thing being disintegrated, and by doing the depth-testing it avoids some kinds of artefacts, but will probably introduce others?
-				stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE | GLS_ATEST_GE_C0;
-			}
+		if ( backEnd.currentEntity->e.renderfx & RF_DISINTEGRATE1 )
+		{
+			// we want to be able to rip a hole in the thing being disintegrated, and by doing the depth-testing it avoids some kinds of artefacts, but will probably introduce others?
+			stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE | GLS_ATEST_GE_C0;
 		}
 
 		// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
