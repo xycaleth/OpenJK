@@ -527,26 +527,15 @@ static void RB_FogPass(const vertexStreams_t &surfaceStreams, const gpuAlloc_t &
 	backEnd.pc.c_drawCalls++;
 }
 
-/*
-** RB_IterateStagesGeneric
-*/
-extern bool tr_stencilled; //tr_backend.cpp
-// Returns the GL fog state left after the last stage, for the fog pass and surface sprites.
-static fogState_t RB_IterateStagesGeneric(
-	shaderCommands_t *input,
-	const vertexStreams_t &surfaceStreams,
-	const gpuAlloc_t &indexBuffer)
+static fogState_t CalcFogState(const shaderCommands_t *input)
 {
-	int stage;
-	bool	FogColorChange = false;
-	fog_t	*fog = NULL;
 	fogState_t fogState;
 	fogState.index = tess.fogNum;
 
 	if (tess.fogNum && tess.shader->fogPass && tess.fogNum == tr.world->globalFog
 		&& r_drawfog->value == 2)
 	{	// only gl fog global fog
-		fog = tr.world->fogs + tess.fogNum;
+		const fog_t *fog = tr.world->fogs + tess.fogNum;
 
 		if (tr.rangedFog)
 		{ //ranged fog, used for sniper scope
@@ -583,6 +572,23 @@ static fogState_t RB_IterateStagesGeneric(
 		fogState.colorOverride = g_bRenderGlowingObjects ? GLFOGOVERRIDE_BLACK : GLFOGOVERRIDE_NONE;
 	}
 
+	return fogState;
+}
+
+/*
+** RB_IterateStagesGeneric
+*/
+extern bool tr_stencilled; //tr_backend.cpp
+// Returns the GL fog state left after the last stage, for the fog pass and surface sprites.
+static fogState_t RB_IterateStagesGeneric(
+	shaderCommands_t *input,
+	const vertexStreams_t &surfaceStreams,
+	const gpuAlloc_t &indexBuffer)
+{
+	int stage;
+	bool FogColorChange = false;
+	fogState_t fogState = CalcFogState(input);
+
 	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 	{
 		shaderStage_t *pStage = &tess.xstages[stage];
@@ -603,6 +609,12 @@ static fogState_t RB_IterateStagesGeneric(
 			break;
 		}
 
+		if (pStage->ss && pStage->ss->surfaceSpriteType)
+		{
+			// We check for surfacesprites AFTER drawing everything else
+			continue;
+		}
+
 		uint32_t stateBits = pStage->stateBits;
 
 		if ( backEnd.currentEntity )
@@ -614,12 +626,6 @@ static fogState_t RB_IterateStagesGeneric(
 				// we want to be able to rip a hole in the thing being disintegrated, and by doing the depth-testing it avoids some kinds of artefacts, but will probably introduce others?
 				stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE | GLS_ATEST_GE_C0;
 			}
-		}
-
-		if (pStage->ss && pStage->ss->surfaceSpriteType)
-		{
-			// We check for surfacesprites AFTER drawing everything else
-			continue;
 		}
 
 		// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
