@@ -2,7 +2,7 @@
 
 #include "ring.glsl"
 #include "view.glsl"
-#include "q3shader.glsl"
+#include "entity.glsl"
 
 // stencilVolumeParams_t in tr_shadows.cpp: 16 bytes, so the array stride matches its size.
 struct StencilVolumeParams

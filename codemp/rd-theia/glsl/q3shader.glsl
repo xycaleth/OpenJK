@@ -4,6 +4,8 @@ layout(binding = 2) uniform sampler2D u_shaderTextures[16];
 
 struct Q3Shader
 {
+	uint glslCapabilities;
+
 	// hi 28 bits = index into shaderStages[], lo 4 bits = num stages
 	uint stagePackedData;
 
@@ -39,6 +41,10 @@ struct Q3ShaderStage
 	vec4 tc1GenVector0;
 	vec4 tc1GenVector1;
 
+	// bits 0-15 - texture 0 handle
+	// bits 16-31 - texture 1 handle
+	uint textureHandles;
+
 	uint rgbWaveWordOffset;
 	uint alphaWaveWordOffset;
 
@@ -48,6 +54,8 @@ struct Q3ShaderStage
 	// bits 4-7: alphaGen
 	// bits 8-9: adjust color for fog
 	uint colorGen;
+
+	uint pad[3];
 };
 
 layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
@@ -55,37 +63,18 @@ layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
 	Q3ShaderStage shaderStages[];
 };
 
-struct Entity
+Q3Shader LoadQ3Shader(DrawParams draw)
 {
-	mat4 modelMatrix;
-
-	uint shaderRgba;
-	uint renderfx;
-
-	// To be calculated at runtime in the future
-	uint ambientLight;
-	uint directionalLight;
-
-	// xyz = direction, w = 1 for models
-	vec4 lightDirection;
-
-	vec2 shaderTexCoord;
-
-	uint pad0[2];
-
-	vec3 oldorigin;
-	float endTime;
-};
-
-bool HasRenderFx(Entity entity, uint renderfx)
-{
-	return (entity.renderfx & renderfx) != 0;
+	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
+	return shaders[shaderIndex];
 }
 
-layout(std430, binding = 8) readonly buffer EntityData
+Q3ShaderStage LoadQ3ShaderStage(DrawParams draw, Q3Shader shader)
 {
-	Entity entities[];
-};
+	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
+	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
+	return shaderStages[firstStageIndex + stageIndex];
+}
 
 layout(std430, binding = 3) readonly buffer StaticBufferData
 {
@@ -199,6 +188,9 @@ VertexDeform LoadVertexDeform(uint baseWordOffset, uint index)
 
 	return deform;
 }
+
+#define GLSL_CAP_VERTEX_DEFORM		0x001
+#define GLSL_CAP_TEXTURE_HANDLES	0x002
 
 #define TCGEN_BAD					0
 #define TCGEN_IDENTITY				1

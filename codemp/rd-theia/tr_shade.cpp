@@ -360,17 +360,19 @@ static void DrawMultitextured(
 		glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 	}
 
-	//
-	// base
-	//
-	GL_SelectTexture( 0 );
-	R_BindAnimatedImage( &pStage->bundle[0] );
+	if ((input->shader->glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) == 0) {
+		//
+		// base
+		//
+		GL_SelectTexture( 0 );
+		R_BindAnimatedImage( &pStage->bundle[0] );
 
-	//
-	// lightmap/secondary pass
-	//
-	GL_SelectTexture( 1 );
-	R_BindAnimatedImage( &pStage->bundle[1] );
+		//
+		// lightmap/secondary pass
+		//
+		GL_SelectTexture( 1 );
+		R_BindAnimatedImage( &pStage->bundle[1] );
+	}
 
 	const uint32_t drawIndex = RB_CopyDrawParams({
 		.dataBits = CalcEntityDataBits(input, pStage),
@@ -588,6 +590,33 @@ static fogState_t RB_IterateStagesGeneric(
 	int stage;
 	bool FogColorChange = false;
 	fogState_t fogState = CalcFogState(input);
+	const bool useTextureHandles = (input->shader->glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) != 0;
+
+	if (useTextureHandles) {
+		GLuint textures[16] = {};
+		for (int i = 0; i < input->shader->numUnfoggedPasses; ++i) {
+			const shaderStage_t *stage = input->shader->stages + i;
+			if (!stage->active) {
+				continue;
+			}
+
+			if (stage->ss != nullptr) {
+				continue;
+			}
+
+			if (stage->bundle[1].image != nullptr) {
+				textures[stage->bundle[0].glslTextureHandle] = stage->bundle[0].image->texnum;
+				textures[stage->bundle[1].glslTextureHandle] = stage->bundle[1].image->texnum;
+			} else if (stage->bundle[0].image != nullptr) {
+				if (stage->bundle[0].vertexLightmap && r_vertexLight->integer && !r_uiFullScreen->integer && r_lightmap->integer) {
+					textures[stage->bundle[0].glslTextureHandle] = tr.whiteImage->texnum;
+				} else {
+					textures[stage->bundle[0].glslTextureHandle] = stage->bundle[0].image->texnum;
+				}
+			}
+		}
+		glBindTextures(2, input->shader->numTextureHandles, textures);
+	}
 
 	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 	{
@@ -667,12 +696,15 @@ static fogState_t RB_IterateStagesGeneric(
 				GL_Bind( tr.screenImage );
 				GL_Cull(CT_TWO_SIDED);
 			}
-			else if ( pStage->bundle[0].vertexLightmap && ( r_vertexLight->integer && !r_uiFullScreen->integer ) && r_lightmap->integer )
+			else if ((input->shader->glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) == 0)
 			{
-				GL_Bind( tr.whiteImage );
+				if ( pStage->bundle[0].vertexLightmap && ( r_vertexLight->integer && !r_uiFullScreen->integer ) && r_lightmap->integer )
+				{
+					GL_Bind( tr.whiteImage );
+				}
+				else
+					R_BindAnimatedImage( &pStage->bundle[0] );
 			}
-			else
-				R_BindAnimatedImage( &pStage->bundle[0] );
 
 			bool lStencilled = false;
 
@@ -777,7 +809,9 @@ void RB_StageIteratorGeneric( void )
 
 	input = &tess;
 
-	if (!input->shader->useGpuDeform) {
+	const bool useGpuDeform = (input->shader->glslCapabilities & GLSL_CAP_VERTEX_DEFORM) != 0;
+
+	if (!useGpuDeform) {
 		RB_DeformTessGeometry();
 	}
 
@@ -825,7 +859,7 @@ void RB_StageIteratorGeneric( void )
 		surfaceStreams,
 		ib);
 
-	if (input->shader->useGpuDeform) {
+	if (useGpuDeform) {
 		// THEIA: temporary while the below passes use cpu positions
 		RB_DeformTessGeometry();
 	}

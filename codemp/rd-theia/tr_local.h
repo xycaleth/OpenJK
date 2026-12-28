@@ -398,6 +398,7 @@ typedef struct textureBundle_s {
 	bool			isVideoMap;
 
 	int				videoMapHandle;
+	uint32_t		glslTextureHandle;
 } textureBundle_t;
 
 
@@ -517,13 +518,18 @@ typedef struct shader_s {
 
 	// True if this shader has a stage with glow in it (just an optimization).
 	bool hasGlow;
+
 	size_t gpuShaderIndex;
 	int numTexCoordSets;
-	bool useGpuDeform;
+	uint32_t glslCapabilities;
+	int numTextureHandles;
 
 	struct shader_s *remappedShader;                  // current shader this one is remapped too
 	struct	shader_s	*next;
 } shader_t;
+
+#define GLSL_CAP_VERTEX_DEFORM		0x001
+#define GLSL_CAP_TEXTURE_HANDLES	0x002
 
 /*
 Ghoul2 Insert Start
@@ -1256,11 +1262,11 @@ struct gpuAlloc_t
 // Mirrors ViewParams in view.glsl.
 struct gpuViewParams_t
 {
-	float projection[16];	// column-major
-	float view[16];			// column-major, world to GL eye space
+	float projection[16];
+	float view[16];
 	float clipPlane[4];
-	vec3_t origin;			// world space
-	int32_t time;			// backEnd.refdef.time, milliseconds
+	vec3_t origin;
+	int32_t time; // backEnd.refdef.time
 	float identityLight;
 	uint32_t lightsWordOffset;
 	uint32_t lightStylesWordOffset;
@@ -1268,7 +1274,7 @@ struct gpuViewParams_t
 
 struct gpuEntityData_t
 {
-	float modelMatrix[16];	// column-major, model to world
+	float modelMatrix[16];
 	uint32_t shaderRgba;
 	uint32_t renderfx;
 	uint32_t ambientLightRgba8;

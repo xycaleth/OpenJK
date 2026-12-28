@@ -1,6 +1,7 @@
 #version 460 core
 
 #include "common.glsl"
+#include "entity.glsl"
 #include "q3shader.glsl"
 
 layout(location = 0) out vec2 out_TexCoord0;
@@ -552,8 +553,8 @@ void main()
 	vec3 position = LoadVec3(draw.positionOffset, id);
 
 #if defined(PASS_SHADER_STAGES) || defined(PASS_FOG) || defined(PASS_LIGHTING)
-	const uint shaderIndex = bitfieldExtract(draw.shaderAndStageIndex, 4, 28);
-	const DrawContext ctx = DrawContext(draw, view, entity, shaders[shaderIndex]);
+	const Q3Shader shader = LoadQ3Shader(draw);
+	const DrawContext ctx = DrawContext(draw, view, entity, shader);
 
 	const vec2 texcoord = LoadTexCoord(draw.texCoordsOffset, ctx.shader.numTexCoordSets, id, 0);
 	vec3 normal = LoadVec3(draw.normalOffset, id);
@@ -562,9 +563,7 @@ void main()
 	Vertex vertex = MakeVertex(id, position, normal, color, entity);
 
  #if defined(PASS_SHADER_STAGES)
-	const uint firstStageIndex = bitfieldExtract(ctx.shader.stagePackedData, 4, 28);
-	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
-	const Q3ShaderStage stage = shaderStages[firstStageIndex + stageIndex];
+	const Q3ShaderStage stage = LoadQ3ShaderStage(draw, shader);
 
 	out_Color = CalcColor(ctx, stage, vertex);
  #endif

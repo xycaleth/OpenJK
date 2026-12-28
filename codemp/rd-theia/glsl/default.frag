@@ -1,6 +1,7 @@
 #version 460 core
 
 #include "common.glsl"
+#include "q3shader.glsl"
 
 layout(binding = 0) uniform sampler2D u_texture0;
 layout(binding = 1) uniform sampler2D u_texture1;
@@ -41,25 +42,44 @@ vec4 ApplyFog(DrawParams draw, vec4 color)
 	return vec4(mix(fogColor, color.rgb, f), color.a);
 }
 
+vec4 SampleTextureBundle(Q3Shader shader, Q3ShaderStage stage, int index)
+{
+	if ((shader.glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) != 0) {
+		const uint handle = bitfieldExtract(stage.textureHandles, 16 * index, 16);
+		const vec2 tc = index == 1 ? in_TexCoord1 : in_TexCoord0;
+
+		return texture(u_shaderTextures[handle], tc);
+	} else {
+		switch (index) {
+		default:
+		case 0:
+			return texture(u_texture0, in_TexCoord0);
+		case 1:
+			return texture(u_texture1, in_TexCoord1);
+		}
+	}
+}
+
 vec4 SampleStageTextures(DrawParams draw)
 {
+	const Q3Shader shader = LoadQ3Shader(draw);
+	const Q3ShaderStage stage = LoadQ3ShaderStage(draw, shader);
 	const uint multitextureEnv = bitfieldExtract(draw.dataBits, 0, 2);
 
 	switch (multitextureEnv) {
-		case TEX_ENV_NONE:
-			return texture(u_texture0, in_TexCoord0);
-		case TEX_ENV_ADD: {
-			vec4 c0 = texture(u_texture0, in_TexCoord0);
-			vec4 c1 = texture(u_texture1, in_TexCoord1);
-			return vec4(c0.rgb + c1.rgb, c0.a * c1.a);
-		}
-		case TEX_ENV_REPLACE:
-			return texture(u_texture1, in_TexCoord1);
-		case TEX_ENV_MODULATE:
-			return texture(u_texture0, in_TexCoord0) * texture(u_texture1, in_TexCoord1);
+	default:
+	case TEX_ENV_NONE:
+		return SampleTextureBundle(shader, stage, 0);
+	case TEX_ENV_ADD: {
+		vec4 c0 = SampleTextureBundle(shader, stage, 0);
+		vec4 c1 = SampleTextureBundle(shader, stage, 1);
+		return vec4(c0.rgb + c1.rgb, c0.a * c1.a);
 	}
-
-	return vec4(0.0);
+	case TEX_ENV_REPLACE:
+		return SampleTextureBundle(shader, stage, 1);
+	case TEX_ENV_MODULATE:
+		return SampleTextureBundle(shader, stage, 0) * SampleTextureBundle(shader, stage, 1);
+	}
 }
 
 vec4 CalcSurfaceColor(DrawParams draw)

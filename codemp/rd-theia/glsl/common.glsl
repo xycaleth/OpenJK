@@ -65,6 +65,11 @@ bool IsG2SurfaceFadingOut(DrawParams draw)
 	return bitfieldExtract(draw.dataBits, 4, 1) != 0;
 }
 
+bool IsGlowDraw(DrawParams draw)
+{
+	return bitfieldExtract(draw.dataBits, 5, 1) != 0;
+}
+
 float SignedDistanceToPlane(vec3 point, vec4 plane)
 {
 	return dot(point, plane.xyz) - plane.w;

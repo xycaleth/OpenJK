@@ -2655,6 +2655,8 @@ static void SortNewShader( void ) {
 
 struct gpuShaderData_t
 {
+	uint32_t glslCapabilities;
+
 	// hi 28 bits = first stage index
 	// lo 4 bits = num stages
 	uint32_t stagePackedData;
@@ -2675,10 +2677,12 @@ struct gpuShaderStageData_t
 	vec4_t tc0GenVector1;
 	vec4_t tc1GenVector0;
 	vec4_t tc1GenVector1;
+	uint32_t textureHandles; // lo-16 bits - tex0, hi-16 bits - tex 1
 	uint32_t rgbWaveWordOffset;
 	uint32_t alphaWaveWordOffset;
 	uint32_t lightmapStyle;
 	uint32_t colorGen;
+	uint32_t pad[3];
 };
 static_assert((sizeof(gpuShaderStageData_t) & 0xf) == 0, "sizeof(gpuShaderStageData_t) must be multiple of 16");
 
@@ -2839,6 +2843,41 @@ static bool IsDeformGLSLCompatible(const shader_t *shader)
 	return true;
 }
 
+static bool CanUseTextureHandles(const shader_t *shader)
+{
+	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
+		const shaderStage_t *stage = shader->stages + i;
+
+		for (int j = 0; j < 2; ++j) {
+			const textureBundle_t *bundle = stage->bundle + j;
+			if (bundle->isVideoMap) {
+				return false;
+			}
+
+			if (bundle->numImageAnimations > 1) {
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+static uint32_t CalcGLSLShaderCapabilities(const shader_t *shader)
+{
+	uint32_t caps = 0;
+
+	if (IsDeformGLSLCompatible(shader)) {
+		caps |= GLSL_CAP_VERTEX_DEFORM;
+	}
+
+	if (CanUseTextureHandles(shader)) {
+		caps |= GLSL_CAP_TEXTURE_HANDLES;
+	}
+
+	return caps;
+}
+
 static void UploadGPUShaderData(shader_t *shader)
 {
 	#if 0
@@ -2848,15 +2887,9 @@ static void UploadGPUShaderData(shader_t *shader)
 	}
 	#endif
 
-	size_t numUncollapsedStages = shader->numUnfoggedPasses;
-	#if 0
-	if (shader->multitextureEnv != TEX_ENV_NONE) {
-		// Stages 0 and 1 were collapsed
-		numUncollapsedStages++;
-	}
-	#endif
+	const size_t numUncollapsedStages = shader->numUnfoggedPasses;
 
-	shader->useGpuDeform = IsDeformGLSLCompatible(shader);
+	shader->glslCapabilities = CalcGLSLShaderCapabilities(shader);
 
 	const size_t shaderDataSize = sizeof(gpuShaderData_t);
 	const size_t shaderStagesDataSize = sizeof(gpuShaderStageData_t) * numUncollapsedStages;
@@ -2868,13 +2901,14 @@ static void UploadGPUShaderData(shader_t *shader)
 	size_t shaderAllocOffset = R_StaticBufferAlloc(shaderDataSize, sizeof(gpuShaderData_t));
 	size_t stagesAllocOffset = R_StaticBufferAlloc(shaderStagesDataSize, sizeof(gpuShaderStageData_t));
 
+	shaderData->glslCapabilities = shader->glslCapabilities;
 	shaderData->stagePackedData =
 		(((stagesAllocOffset / sizeof(gpuShaderStageData_t)) & 0x0FFFFFFFu) << 4) |
 		(numUncollapsedStages & 0xF);
 	shaderData->numTexCoordSets = shader->numTexCoordSets;
 	shaderData->portalRange = shader->portalRange;
 
-	if (shader->useGpuDeform) {
+	if ((shader->glslCapabilities & GLSL_CAP_VERTEX_DEFORM) != 0) {
 		shaderData->numVertexDeforms = shader->numDeforms;
 		shaderData->vertexDeformWordOffset = UploadVertexDeforms(shader);
 	} else {
@@ -2883,9 +2917,18 @@ static void UploadGPUShaderData(shader_t *shader)
 	}
 
 	int gpuStageIndex = 0;
+	uint32_t nextTextureHandle = 0;
 	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
 		shaderStage_t *stage = shader->stages + i;
 		gpuShaderStageData_t *data = stagesData + gpuStageIndex++;
+
+		if (!stage->active) {
+			continue;
+		}
+
+		if (stage->ss != nullptr) {
+			continue;
+		}
 
 		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
 		data->packedTcGenModData =
@@ -2914,6 +2957,23 @@ static void UploadGPUShaderData(shader_t *shader)
 			VectorCopy(stage->bundle[1].tcGenVectors[0], data->tc1GenVector0);
 			VectorCopy(stage->bundle[1].tcGenVectors[1], data->tc1GenVector1);
 		}
+
+		uint32_t textureHandles = 0;
+		if ((shader->glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) != 0) {
+			if (stage->bundle[0].image != nullptr) {
+				textureHandles |= nextTextureHandle;
+				stage->bundle[0].glslTextureHandle = nextTextureHandle;
+				++nextTextureHandle;
+			}
+
+			if (stage->bundle[1].image != nullptr) {
+				textureHandles |= nextTextureHandle << 16;
+				stage->bundle[1].glslTextureHandle = nextTextureHandle;
+				++nextTextureHandle;
+			}
+		}
+		shader->numTextureHandles = nextTextureHandle;
+		data->textureHandles = textureHandles;
 
 		if (stage->rgbGen == CGEN_WAVEFORM) {
 			gpuAlloc_t waveAlloc = R_StagingBufferAllocCopy(&stage->rgbWave, sizeof(stage->rgbWave));
