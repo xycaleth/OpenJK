@@ -6,13 +6,12 @@
 layout(binding = 0) uniform sampler2D u_texture0;
 layout(binding = 1) uniform sampler2D u_texture1;
 
-layout(location = 0) in vec2 in_TexCoord0;
-layout(location = 1) in vec2 in_TexCoord1;
-layout(location = 2) in vec4 in_Color;
-layout(location = 3) in float in_FogDepth;
-layout(location = 4) flat in uint in_DrawIndex;
-layout(location = 5) in vec3 in_Position;
-layout(location = 6) in vec3 in_Normal;
+layout(location = 0) in vec4 in_TexCoords[8];
+layout(location = 8) in vec4 in_Color;
+layout(location = 9) in float in_FogDepth;
+layout(location = 10) flat in uint in_DrawIndex;
+layout(location = 11) in vec3 in_Position;
+layout(location = 12) in vec3 in_Normal;
 
 layout(location = 0) out vec4 out_Color;
 
@@ -46,16 +45,16 @@ vec4 SampleTextureBundle(Q3Shader shader, Q3ShaderStage stage, int index)
 {
 	if ((shader.glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) != 0) {
 		const uint handle = bitfieldExtract(stage.textureHandles, 16 * index, 16);
-		const vec2 tc = index == 1 ? in_TexCoord1 : in_TexCoord0;
+		const vec2 tc = index == 1 ? in_TexCoords[0].pq : in_TexCoords[0].st;
 
 		return texture(u_shaderTextures[handle], tc);
 	} else {
 		switch (index) {
 		default:
 		case 0:
-			return texture(u_texture0, in_TexCoord0);
+			return texture(u_texture0, in_TexCoords[0].st);
 		case 1:
-			return texture(u_texture1, in_TexCoord1);
+			return texture(u_texture1, in_TexCoords[0].pq);
 		}
 	}
 }
@@ -87,7 +86,7 @@ vec4 CalcSurfaceColor(DrawParams draw)
 #if defined(PASS_SHADER_STAGES)
 	vec4 color = SampleStageTextures(draw);
 #else
-	vec4 color = texture(u_texture0, in_TexCoord0);
+	vec4 color = texture(u_texture0, in_TexCoords[0].st);
 #endif
 
 	color *= in_Color;
@@ -157,7 +156,7 @@ vec4 CalcLightingPassColorTranslucent(DrawParams draw)
 
 vec4 CalcLightingPassColor(DrawParams draw)
 {
-	const vec4 albedo = texture(u_texture0, in_TexCoord0);
+	const vec4 albedo = texture(u_texture0, in_TexCoords[0].st);
 	const vec4 lighting = CalcLighting(draw);
 
 	return albedo * lighting;

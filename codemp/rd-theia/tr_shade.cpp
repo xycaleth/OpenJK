@@ -24,6 +24,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // tr_shade.c
 
 #include "qcommon/qfiles.h"
+#include "rd-common/tr_types.h"
 #include "tr_local.h"
 #include "tr_quicksprite.h"
 
@@ -292,6 +293,7 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 	const uint32_t SHADOW_DRAW = 1u << 2;
 	const uint32_t DISTORTION_DRAW = 1u << 3;
 	const uint32_t G2SURFACE_FADING = 1u << 4;
+	const uint32_t GLOW_DRAW = 1u << 5;
 
 	uint32_t bits = 0;
 
@@ -313,6 +315,10 @@ static uint32_t CalcEntityDataBits(const shaderCommands_t *input, const shaderSt
 
 	if (input->fading) {
 		bits |= G2SURFACE_FADING;
+	}
+
+	if (g_bRenderGlowingObjects) {
+		bits |= GLOW_DRAW;
 	}
 
 	return bits;
@@ -577,6 +583,29 @@ static fogState_t CalcFogState(const shaderCommands_t *input)
 	return fogState;
 }
 
+static bool CanRenderSinglePass(const shaderCommands_t *input)
+{
+	return false;
+	if (input->fogNum > 0) {
+		return false;
+	}
+
+	if ((backEnd.currentEntity->e.renderfx & (RF_DISTORTION | RF_DISINTEGRATE1 | RF_FORCE_ENT_ALPHA)) != 0) {
+		return false;
+	}
+
+	if (input->shader == tr.distortionShader && glConfig.stencilBits >= 4) {
+		return false;
+	}
+
+	if (input->shader == tr.distortionShader) {
+		// I think technically we can, but don't want to deal with this right now.
+		return false;
+	}
+
+	return (input->shader->glslCapabilities & GLSL_CAP_SINGLE_PASS) != 0;
+}
+
 /*
 ** RB_IterateStagesGeneric
 */
@@ -604,6 +633,13 @@ static fogState_t RB_IterateStagesGeneric(
 				continue;
 			}
 
+			if ( (tess.shader == tr.distortionShader) ||
+				 (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DISTORTION)) )
+			{ //special distortion effect -rww
+				//tr.screenImage should have been set for this specific entity before we got in here.
+				GL_Bind( tr.screenImage );
+				GL_Cull(CT_TWO_SIDED);
+			}
 			if (stage->bundle[1].image != nullptr) {
 				textures[stage->bundle[0].glslTextureHandle] = stage->bundle[0].image->texnum;
 				textures[stage->bundle[1].glslTextureHandle] = stage->bundle[1].image->texnum;
@@ -618,164 +654,194 @@ static fogState_t RB_IterateStagesGeneric(
 		glBindTextures(2, input->shader->numTextureHandles, textures);
 	}
 
-	for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
-	{
-		shaderStage_t *pStage = &tess.xstages[stage];
+	if (CanRenderSinglePass(input)) {
+		const uint32_t stateBits = input->shader->stages[0].stateBits & ~(GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
+		GL_BindPipeline(PROGRAM_PASS_SHADER_STAGES_ALL, stateBits);
 
-		if ( !pStage->active )
+		const uint32_t drawIndex = RB_CopyDrawParams({
+			.dataBits = CalcEntityDataBits(input, input->shader->stages),
+			.streams = surfaceStreams,
+			.fog = fogState,
+			.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, 0),
+
+			// This looks a bit weird for now, but the fade value for g2 surfaces is in all
+			// alpha channels of the current surface. We can always fetch the alpha value
+			// for any surface because this field is only read in GLSL when input->fading
+			// is true.
+			.g2SurfaceFade = tess.svars.colors[0][3] / 255.0f,
+		});
+
+		//
+		// draw
+		//
+		glDrawElementsInstancedBaseInstance(
+			GL_TRIANGLES,
+			input->numIndexes,
+			GL_INDEX_TYPE,
+			BUFFER_OFFSET(indexBuffer.offset),
+			1,
+			drawIndex);
+		backEnd.pc.c_drawCalls++;
+	} else {
+		for ( stage = 0; stage < input->shader->numUnfoggedPasses; stage++ )
 		{
-			break;
+			shaderStage_t *pStage = &tess.xstages[stage];
+
+			if ( !pStage->active )
+			{
+				break;
+			}
+
+			// Reject this stage if it's not a glow stage but we are doing a glow pass.
+			if ( g_bRenderGlowingObjects && !pStage->glow )
+			{
+				continue;
+			}
+
+			if ( stage && r_lightmap->integer && !( pStage->bundle[0].isLightmap || pStage->bundle[1].isLightmap || pStage->bundle[0].vertexLightmap ) )
+			{
+				break;
+			}
+
+			if (pStage->ss && pStage->ss->surfaceSpriteType)
+			{
+				// We check for surfacesprites AFTER drawing everything else
+				continue;
+			}
+
+			uint32_t stateBits = pStage->stateBits;
+
+			assert (backEnd.currentEntity != nullptr);
+			assert(backEnd.currentEntity->e.renderfx >= 0);
+
+			if ( backEnd.currentEntity->e.renderfx & RF_DISINTEGRATE1 )
+			{
+				// we want to be able to rip a hole in the thing being disintegrated, and by doing the depth-testing it avoids some kinds of artefacts, but will probably introduce others?
+				stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE | GLS_ATEST_GE_C0;
+			}
+
+			// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
+			// The colour override only matters when fogState.mode is on: the shader ignores it
+			// otherwise. FogColorChange tracks a stage having changed the colour, so the next stage
+			// without an override (and surface sprites, after the loop) get the fog's own
+			// colour back. Quirk kept for parity: in the glow pass that restore is to the fog's colour,
+			// not black, so glow stages after an override stage fog to the map colour.
+			if (pStage->mGLFogColorOverride)
+			{
+				fogState.colorOverride = pStage->mGLFogColorOverride;
+				FogColorChange = true;
+			}
+			else if (FogColorChange)
+			{
+				FogColorChange = false;
+				fogState.colorOverride = GLFOGOVERRIDE_NONE;
+			}
+
+			//
+			// do multitexture
+			//
+			if ( pStage->bundle[1].image != 0 )
+			{
+				DrawMultitextured(
+					input,
+					stage,
+					surfaceStreams,
+					indexBuffer,
+					fogState);
+			}
+			else
+			{
+				//
+				// set state
+				//
+				if ( (tess.shader == tr.distortionShader) ||
+					(backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DISTORTION)) )
+				{ //special distortion effect -rww
+					//tr.screenImage should have been set for this specific entity before we got in here.
+					GL_Bind( tr.screenImage );
+					GL_Cull(CT_TWO_SIDED);
+				}
+				else if ((input->shader->glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) == 0)
+				{
+					if ( pStage->bundle[0].vertexLightmap && ( r_vertexLight->integer && !r_uiFullScreen->integer ) && r_lightmap->integer )
+					{
+						GL_Bind( tr.whiteImage );
+					}
+					else
+						R_BindAnimatedImage( &pStage->bundle[0] );
+				}
+
+				bool lStencilled = false;
+
+				if (tess.shader == tr.distortionShader && glConfig.stencilBits >= 4)
+				{ //draw it to the stencil buffer!
+					tr_stencilled = true;
+					lStencilled = true;
+					glEnable(GL_STENCIL_TEST);
+					glStencilFunc(GL_ALWAYS, 1, 0xFFFFFFFF);
+					glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+					glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+
+					//don't depthmask, don't blend.. don't do anything
+					stateBits = 0;
+				}
+				else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
+				{
+					// alpha is overriden in GLSL
+
+					if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
+					{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
+						//we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.
+						stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE;
+					}
+					else
+					{
+						stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
+					}
+				}
+
+				GL_BindPipeline(PROGRAM_PASS_SHADER_STAGES, stateBits);
+
+				const uint32_t drawIndex = RB_CopyDrawParams({
+					.dataBits = CalcEntityDataBits(input, pStage),
+					.streams = surfaceStreams,
+					.fog = fogState,
+					.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
+
+					// This looks a bit weird for now, but the fade value for g2 surfaces is in all
+					// alpha channels of the current surface. We can always fetch the alpha value
+					// for any surface because this field is only read in GLSL when input->fading
+					// is true.
+					.g2SurfaceFade = tess.svars.colors[0][3] / 255.0f,
+				});
+
+				//
+				// draw
+				//
+				glDrawElementsInstancedBaseInstance(
+					GL_TRIANGLES,
+					input->numIndexes,
+					GL_INDEX_TYPE,
+					BUFFER_OFFSET(indexBuffer.offset),
+					1,
+					drawIndex);
+				backEnd.pc.c_drawCalls++;
+
+				if (lStencilled)
+				{ //re-enable the color buffer, disable stencil test
+					lStencilled = false;
+					glDisable(GL_STENCIL_TEST);
+					glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+				}
+			}
+
 		}
 
-		// Reject this stage if it's not a glow stage but we are doing a glow pass.
-		if ( g_bRenderGlowingObjects && !pStage->glow )
+		if (FogColorChange)
 		{
-			continue;
-		}
-
-		if ( stage && r_lightmap->integer && !( pStage->bundle[0].isLightmap || pStage->bundle[1].isLightmap || pStage->bundle[0].vertexLightmap ) )
-		{
-			break;
-		}
-
-		if (pStage->ss && pStage->ss->surfaceSpriteType)
-		{
-			// We check for surfacesprites AFTER drawing everything else
-			continue;
-		}
-
-		uint32_t stateBits = pStage->stateBits;
-
-		assert (backEnd.currentEntity != nullptr);
-		assert(backEnd.currentEntity->e.renderfx >= 0);
-
-		if ( backEnd.currentEntity->e.renderfx & RF_DISINTEGRATE1 )
-		{
-			// we want to be able to rip a hole in the thing being disintegrated, and by doing the depth-testing it avoids some kinds of artefacts, but will probably introduce others?
-			stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE | GLS_ATEST_GE_C0;
-		}
-
-		// Per-stage fog colour, kept exactly as vanilla's sticky glFogfv(GL_FOG_COLOR) behaved.
-		// The colour override only matters when fogState.mode is on: the shader ignores it
-		// otherwise. FogColorChange tracks a stage having changed the colour, so the next stage
-		// without an override (and surface sprites, after the loop) get the fog's own
-		// colour back. Quirk kept for parity: in the glow pass that restore is to the fog's colour,
-		// not black, so glow stages after an override stage fog to the map colour.
-		if (pStage->mGLFogColorOverride)
-		{
-			fogState.colorOverride = pStage->mGLFogColorOverride;
-			FogColorChange = true;
-		}
-		else if (FogColorChange)
-		{
-			FogColorChange = false;
 			fogState.colorOverride = GLFOGOVERRIDE_NONE;
 		}
 
-		//
-		// do multitexture
-		//
-		if ( pStage->bundle[1].image != 0 )
-		{
-			DrawMultitextured(
-				input,
-				stage,
-				surfaceStreams,
-				indexBuffer,
-				fogState);
-		}
-		else
-		{
-			//
-			// set state
-			//
-			if ( (tess.shader == tr.distortionShader) ||
-				 (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DISTORTION)) )
-			{ //special distortion effect -rww
-				//tr.screenImage should have been set for this specific entity before we got in here.
-				GL_Bind( tr.screenImage );
-				GL_Cull(CT_TWO_SIDED);
-			}
-			else if ((input->shader->glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) == 0)
-			{
-				if ( pStage->bundle[0].vertexLightmap && ( r_vertexLight->integer && !r_uiFullScreen->integer ) && r_lightmap->integer )
-				{
-					GL_Bind( tr.whiteImage );
-				}
-				else
-					R_BindAnimatedImage( &pStage->bundle[0] );
-			}
-
-			bool lStencilled = false;
-
-			if (tess.shader == tr.distortionShader &&
-				glConfig.stencilBits >= 4)
-			{ //draw it to the stencil buffer!
-				tr_stencilled = true;
-				lStencilled = true;
-				glEnable(GL_STENCIL_TEST);
-				glStencilFunc(GL_ALWAYS, 1, 0xFFFFFFFF);
-				glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
-				glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-
-				//don't depthmask, don't blend.. don't do anything
-				stateBits = 0;
-			}
-			else if (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_FORCE_ENT_ALPHA))
-			{
-				// alpha is overriden in GLSL
-
-				if (backEnd.currentEntity->e.renderfx & RF_ALPHA_DEPTH)
-				{ //depth write, so faces through the model will be stomped over by nearer ones. this works because
-					//we draw RF_FORCE_ENT_ALPHA stuff after everything else, including standard alpha surfs.
-					stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHMASK_TRUE;
-				}
-				else
-				{
-					stateBits = GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA;
-				}
-			}
-
-			GL_BindPipeline(PROGRAM_PASS_SHADER_STAGES, stateBits);
-
-			const uint32_t drawIndex = RB_CopyDrawParams({
-				.dataBits = CalcEntityDataBits(input, pStage),
-				.streams = surfaceStreams,
-				.fog = fogState,
-				.shaderAndStageIndex = RB_PackShaderAndStageIndex(input->shader->gpuShaderIndex, stage),
-
-				// This looks a bit weird for now, but the fade value for g2 surfaces is in all
-				// alpha channels of the current surface. We can always fetch the alpha value
-				// for any surface because this field is only read in GLSL when input->fading
-				// is true.
-				.g2SurfaceFade = tess.svars.colors[0][3] / 255.0f,
-			});
-
-			//
-			// draw
-			//
-			glDrawElementsInstancedBaseInstance(
-				GL_TRIANGLES,
-				input->numIndexes,
-				GL_INDEX_TYPE,
-				BUFFER_OFFSET(indexBuffer.offset),
-				1,
-				drawIndex);
-			backEnd.pc.c_drawCalls++;
-
-			if (lStencilled)
-			{ //re-enable the color buffer, disable stencil test
-				lStencilled = false;
-				glDisable(GL_STENCIL_TEST);
-				glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-			}
-		}
-
-	}
-
-	if (FogColorChange)
-	{
-		fogState.colorOverride = GLFOGOVERRIDE_NONE;
 	}
 
 	return fogState;

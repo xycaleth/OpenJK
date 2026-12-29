@@ -4,13 +4,12 @@
 #include "entity.glsl"
 #include "q3shader.glsl"
 
-layout(location = 0) out vec2 out_TexCoord0;
-layout(location = 1) out vec2 out_TexCoord1;
-layout(location = 2) out vec4 out_Color;
-layout(location = 3) out float out_FogDepth;
-layout(location = 4) flat out uint out_DrawIndex;
-layout(location = 5) out vec3 out_Position;
-layout(location = 6) out vec3 out_Normal;
+layout(location = 0) out vec4 out_TexCoords[8];
+layout(location = 8) out vec4 out_Color;
+layout(location = 9) out float out_FogDepth;
+layout(location = 10) flat out uint out_DrawIndex;
+layout(location = 11) out vec3 out_Position;
+layout(location = 12) out vec3 out_Normal;
 
 // Ensure different passes of this same shader will produce identical
 // position outputs. There can still be differences between say, the
@@ -574,9 +573,7 @@ void main()
 	vertex = MakeVertex(id, position, normal, color, entity);
 
  #if defined(PASS_SHADER_STAGES)
-	const vec4 texCoords = CalcTexCoords(ctx, stage, vertex);
-	out_TexCoord0 = texCoords.st;
-	out_TexCoord1 = texCoords.pq;
+	out_TexCoords[0] = CalcTexCoords(ctx, stage, vertex);
  #else
 	out_Position = vertex.worldPosition;
 
@@ -584,13 +581,13 @@ void main()
 	out_Normal = vertex.worldNormal;
 
    #if !defined(PASS_LIGHTING_TRANSLUCENT)
-	out_TexCoord0 = texcoord;
+	out_TexCoords[0].st = texcoord;
    #endif
   #endif
  #endif
 #else
 	out_Color = color;
-	out_TexCoord0 = LoadTexCoord(draw.texCoordsOffset, 1, id, 0);
+	out_TexCoords[0].st = LoadTexCoord(draw.texCoordsOffset, 1, id, 0);
 #endif
 
 	const vec4 eyePos = ModelToViewSpace(view, entity.modelMatrix, position);

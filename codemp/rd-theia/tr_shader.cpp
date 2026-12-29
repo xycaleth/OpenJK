@@ -2863,6 +2863,70 @@ static bool CanUseTextureHandles(const shader_t *shader)
 	return true;
 }
 
+static bool CanRenderSinglePass(const shader_t *shader)
+{
+	const uint32_t NO_STATE_SET = 0xFFFFFFFFu;
+
+	uint32_t opaqueStateBits = NO_STATE_SET;
+	bool hasOpaqueStage = false;
+
+	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
+		const shaderStage_t *stage = shader->stages + i;
+		if (!stage->active) {
+			continue;
+		}
+
+		if (stage->ss != nullptr && stage->ss->surfaceSpriteType != SURFSPRITE_NONE) {
+			continue;
+		}
+
+		const uint32_t stateBits = stage->stateBits;
+		const uint32_t stateBitsNoBlend = stateBits & ~(GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
+		const uint32_t stateBitsNoDepthMaskNoBlend = stateBitsNoBlend & ~GLS_DEPTHMASK_TRUE;
+
+		if (!hasOpaqueStage) {
+			const uint32_t srcBlend = stateBits & GLS_SRCBLEND_BITS;
+			const uint32_t dstBlend = stateBits & GLS_DSTBLEND_BITS;
+
+			if (srcBlend == 0 && dstBlend == 0) {
+				opaqueStateBits = stateBitsNoDepthMaskNoBlend;
+				hasOpaqueStage = true;
+			} else {
+				if (dstBlend == GLS_DSTBLEND_ZERO &&
+					(srcBlend == GLS_SRCBLEND_ZERO ||
+					srcBlend == GLS_SRCBLEND_ONE ||
+					srcBlend == GLS_SRCBLEND_SRC_ALPHA ||
+					srcBlend == GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA)) {
+					opaqueStateBits = stateBitsNoDepthMaskNoBlend;
+					hasOpaqueStage = true;
+				}
+			}
+
+			if (!hasOpaqueStage) {
+				return false;
+			}
+
+			if ((opaqueStateBits & GLS_ATEST_BITS) != 0) {
+				// Don't deal with this for now
+				return false;
+			}
+
+			if ((stateBitsNoBlend & GLS_DEPTHMASK_TRUE) == 0) {
+				// Require first stage to write to depth
+				return false;
+			}
+
+			continue;
+		}
+
+		if (opaqueStateBits != stateBitsNoDepthMaskNoBlend) {
+			return false;
+		}
+	}
+
+	return hasOpaqueStage;
+}
+
 static uint32_t CalcGLSLShaderCapabilities(const shader_t *shader)
 {
 	uint32_t caps = 0;
@@ -2873,6 +2937,10 @@ static uint32_t CalcGLSLShaderCapabilities(const shader_t *shader)
 
 	if (CanUseTextureHandles(shader)) {
 		caps |= GLSL_CAP_TEXTURE_HANDLES;
+	}
+
+	if (CanRenderSinglePass(shader)) {
+		caps |= GLSL_CAP_SINGLE_PASS;
 	}
 
 	return caps;

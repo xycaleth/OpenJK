@@ -67,6 +67,7 @@ static const glslProgramDesc_t programDescs[] = {
     {"pass_shader_stages_atest_lt128", "default.vert", "default.frag", "#define PASS_SHADER_STAGES\n#define ALPHA_TEST_LT128\n"},
     {"pass_shader_stages_atest_ge128", "default.vert", "default.frag", "#define PASS_SHADER_STAGES\n#define ALPHA_TEST_GE128\n"},
     {"pass_shader_stages_atest_ge192", "default.vert", "default.frag", "#define PASS_SHADER_STAGES\n#define ALPHA_TEST_GE192\n"},
+    {"pass_shader_stages_all", "default.vert", "default.frag", "#define PASS_SHADER_STAGES_ALL\n"},
     {"pass_fog", "default.vert", "default.frag", "#define PASS_FOG\n"},
     {"pass_lighting", "default.vert", "default.frag", "#define PASS_LIGHTING\n"},
     {"pass_lighting_translucent", "default.vert", "default.frag", "#define PASS_LIGHTING\n#define PASS_LIGHTING_TRANSLUCENT\n"},
