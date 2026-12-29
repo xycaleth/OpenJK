@@ -633,13 +633,6 @@ static fogState_t RB_IterateStagesGeneric(
 				continue;
 			}
 
-			if ( (tess.shader == tr.distortionShader) ||
-				 (backEnd.currentEntity && (backEnd.currentEntity->e.renderfx & RF_DISTORTION)) )
-			{ //special distortion effect -rww
-				//tr.screenImage should have been set for this specific entity before we got in here.
-				GL_Bind( tr.screenImage );
-				GL_Cull(CT_TWO_SIDED);
-			}
 			if (stage->bundle[1].image != nullptr) {
 				textures[stage->bundle[0].glslTextureHandle] = stage->bundle[0].image->texnum;
 				textures[stage->bundle[1].glslTextureHandle] = stage->bundle[1].image->texnum;
