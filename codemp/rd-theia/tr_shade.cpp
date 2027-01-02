@@ -585,7 +585,14 @@ static fogState_t CalcFogState(const shaderCommands_t *input)
 
 static bool CanRenderSinglePass(const shaderCommands_t *input)
 {
-	return false;
+	if (!r_singleDrawShaders->integer) {
+		return false;
+	}
+
+	if (g_bRenderGlowingObjects) {
+		return false;
+	}
+
 	if (input->fogNum > 0) {
 		return false;
 	}

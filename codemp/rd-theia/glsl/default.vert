@@ -5,11 +5,11 @@
 #include "q3shader.glsl"
 
 layout(location = 0) out vec4 out_TexCoords[8];
-layout(location = 8) out vec4 out_Color;
-layout(location = 9) out float out_FogDepth;
-layout(location = 10) flat out uint out_DrawIndex;
-layout(location = 11) out vec3 out_Position;
-layout(location = 12) out vec3 out_Normal;
+layout(location = 8) out vec4 out_Colors[8];
+layout(location = 16) out float out_FogDepth;
+layout(location = 17) flat out uint out_DrawIndex;
+layout(location = 18) out vec3 out_Position;
+layout(location = 19) out vec3 out_Normal;
 
 // Ensure different passes of this same shader will produce identical
 // position outputs. There can still be differences between say, the
@@ -551,7 +551,7 @@ void main()
 	const vec4 color = UnpackColor(dwords[draw.colorOffset + id * draw.colorStride]);
 	vec3 position = LoadVec3(draw.positionOffset, id);
 
-#if defined(PASS_SHADER_STAGES) || defined(PASS_FOG) || defined(PASS_LIGHTING)
+#if defined(PASS_SHADER_STAGES) || defined(PASS_SHADER_STAGES_ALL) || defined(PASS_FOG) || defined(PASS_LIGHTING)
 	const Q3Shader shader = LoadQ3Shader(draw);
 	const DrawContext ctx = DrawContext(draw, view, entity, shader);
 
@@ -561,10 +561,18 @@ void main()
 
 	Vertex vertex = MakeVertex(id, position, normal, color, entity);
 
- #if defined(PASS_SHADER_STAGES)
-	const Q3ShaderStage stage = LoadQ3ShaderStage(draw, shader);
+ #if defined(PASS_SHADER_STAGES_ALL)
+	const Q3ShaderStage stage = LoadQ3ShaderStage(shader, draw);
+    const uint numStages = bitfieldExtract(shader.stagePackedData, 0, 4);
+	for (int i = 0; i < numStages; ++i) {
+		const Q3ShaderStage stage = LoadQ3ShaderStageByIndex(shader, i);
+		if (stage.used == 0) continue;
 
-	out_Color = CalcColor(ctx, stage, vertex);
+		out_Colors[i] = CalcColor(ctx, stage, vertex);
+	}
+ #elif defined(PASS_SHADER_STAGES)
+	const Q3ShaderStage stage = LoadQ3ShaderStage(shader, draw);
+	out_Colors[0] = CalcColor(ctx, stage, vertex);
  #endif
 
 	// This is unfortunate that this can't go in DeformVertex. The
@@ -572,7 +580,14 @@ void main()
 	position += CalcDisintegrateDeform(vertex, normal, draw, entity, view);
 	vertex = MakeVertex(id, position, normal, color, entity);
 
- #if defined(PASS_SHADER_STAGES)
+ #if defined(PASS_SHADER_STAGES_ALL)
+    for (int i = 0; i < numStages; ++i) {
+		const Q3ShaderStage stage = LoadQ3ShaderStageByIndex(shader, i);
+		if (stage.used == 0) continue;
+
+		out_TexCoords[i] = CalcTexCoords(ctx, stage, vertex);
+	}
+ #elif defined(PASS_SHADER_STAGES)
 	out_TexCoords[0] = CalcTexCoords(ctx, stage, vertex);
  #else
 	out_Position = vertex.worldPosition;
@@ -586,7 +601,7 @@ void main()
   #endif
  #endif
 #else
-	out_Color = color;
+	out_Colors[0] = color;
 	out_TexCoords[0].st = LoadTexCoord(draw.texCoordsOffset, 1, id, 0);
 #endif
 

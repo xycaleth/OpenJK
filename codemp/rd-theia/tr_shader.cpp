@@ -2669,109 +2669,24 @@ struct gpuShaderData_t
 
 struct gpuShaderStageData_t
 {
+	uint32_t active;
+	uint32_t blendFunc;
 	uint32_t packedConstantColor;
 	uint32_t packedTcGenModData;
-	uint32_t tc0TexModBaseOffset;
-	uint32_t tc1TexModBaseOffset;
 	vec4_t tc0GenVector0;
 	vec4_t tc0GenVector1;
 	vec4_t tc1GenVector0;
 	vec4_t tc1GenVector1;
+	uint32_t tc0TexModBaseOffset;
+	uint32_t tc1TexModBaseOffset;
 	uint32_t textureHandles; // lo-16 bits - tex0, hi-16 bits - tex 1
 	uint32_t rgbWaveWordOffset;
 	uint32_t alphaWaveWordOffset;
 	uint32_t lightmapStyle;
 	uint32_t colorGen;
-	uint32_t pad[3];
+	uint32_t pad0[1];
 };
 static_assert((sizeof(gpuShaderStageData_t) & 0xf) == 0, "sizeof(gpuShaderStageData_t) must be multiple of 16");
-
-static bool IsMultiStageGLSLSupported(const shader_t *shader)
-{
-	if (shader->numDeforms > 0) {
-		return false;
-	}
-
-	switch (shader->multitextureEnv) {
-	case TEX_ENV_REPLACE:
-		return false;
-	default:
-		break;
-	}
-
-	for (int i = 0; i < shader->numUnfoggedPasses; ++i) {
-		shaderStage_t *stage = shader->stages + i;
-		switch (stage->alphaGen) {
-		case AGEN_ENTITY:
-		case AGEN_ONE_MINUS_ENTITY:
-		case AGEN_LIGHTING_SPECULAR:
-		case AGEN_WAVEFORM:
-		case AGEN_PORTAL:
-		case AGEN_BLEND:
-		case AGEN_CONST:
-			return false;
-		default:
-			break;
-		}
-
-		switch (stage->rgbGen) {
-		case CGEN_ENTITY:
-		case CGEN_ONE_MINUS_ENTITY:
-		case CGEN_WAVEFORM:
-		case CGEN_LIGHTING_DIFFUSE:
-		case CGEN_LIGHTING_DIFFUSE_ENTITY:
-		case CGEN_FOG:
-		case CGEN_LIGHTMAPSTYLE:
-			return false;
-		default:
-			break;
-		}
-
-		if (stage->adjustColorsForFog != ACFF_NONE) {
-			return false;
-		}
-
-		if (stage->mGLFogColorOverride != GLFOGOVERRIDE_NONE) {
-			return false;
-		}
-
-		for (int j = 0; j < 2; ++j) {
-			const textureBundle_t *bundle = stage->bundle + j;
-			if (bundle->image == nullptr) {
-				continue;
-			}
-
-			if (bundle->isVideoMap) {
-				return false;
-			}
-
-			if (bundle->numImageAnimations > 1) {
-				return false;
-			}
-
-			if (bundle->numTexMods > 0) {
-				return false;
-			}
-
-			switch (bundle->tcGen) {
-			case TCGEN_BAD:
-			case TCGEN_ENVIRONMENT_MAPPED:
-			case TCGEN_FOG:
-			case TCGEN_VECTOR:
-			case TCGEN_IDENTITY:
-				return false;
-			case TCGEN_LIGHTMAP:
-			case TCGEN_LIGHTMAP1:
-			case TCGEN_LIGHTMAP2:
-			case TCGEN_LIGHTMAP3:
-			case TCGEN_TEXTURE:
-				break;
-			}
-		}
-	}
-
-	return true;
-}
 
 static uint32_t UploadVertexDeforms(const shader_t *shader)
 {
@@ -2937,10 +2852,9 @@ static uint32_t CalcGLSLShaderCapabilities(const shader_t *shader)
 
 	if (CanUseTextureHandles(shader)) {
 		caps |= GLSL_CAP_TEXTURE_HANDLES;
-	}
-
-	if (CanRenderSinglePass(shader)) {
-		caps |= GLSL_CAP_SINGLE_PASS;
+		if (CanRenderSinglePass(shader)) {
+			caps |= GLSL_CAP_SINGLE_PASS;
+		}
 	}
 
 	return caps;
@@ -2990,6 +2904,7 @@ static void UploadGPUShaderData(shader_t *shader)
 		shaderStage_t *stage = shader->stages + i;
 		gpuShaderStageData_t *data = stagesData + gpuStageIndex++;
 
+		data->active = stage->active ? 1 : 0;
 		if (!stage->active) {
 			continue;
 		}
@@ -2998,6 +2913,7 @@ static void UploadGPUShaderData(shader_t *shader)
 			continue;
 		}
 
+		data->blendFunc = (uint32_t)stage->stateBits & (GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS);
 		Com_Memcpy(&data->packedConstantColor, stage->constantColor, sizeof(data->packedConstantColor));
 		data->packedTcGenModData =
 			(stage->bundle[1].image != nullptr ? 1 : 0) |

@@ -52,6 +52,7 @@ cvar_t	*r_stagingBufferMbSize;
 cvar_t	*r_staticBufferMbSize;
 cvar_t	*r_debugContext;
 cvar_t	*r_glslPath;
+cvar_t	*r_singleDrawShaders;
 
 gpuGlobals_t gpu;
 
@@ -504,6 +505,8 @@ static void R_InitGPUResources()
 	GLint64 maxSsboBlockSize = 0;
 	glGetInteger64v(GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &maxSsboBlockSize);
 	gpu.maxSsboBlockSize = (size_t)maxSsboBlockSize;
+
+	glGetIntegerv(GL_MAX_VARYING_VECTORS, &gpu.maxVaryingVectors);
 
 	glCreateVertexArrays(1, &gpu.globalVao);
 	glObjectLabel(GL_VERTEX_ARRAY, gpu.globalVao, -1, "global vao");
@@ -1187,6 +1190,7 @@ void GfxInfo_f( void )
 	ri.Printf( PRINT_ALL, "\n");
 	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_SIZE: %d\n", glConfig.maxTextureSize );
 	ri.Printf( PRINT_ALL, "GL_MAX_TEXTURE_IMAGE_UNITS: %d\n", glConfig.maxActiveTextures );
+	ri.Printf( PRINT_ALL, "GL_MAX_VARYING_VECTORS: %d\n", gpu.maxVaryingVectors );
 	ri.Printf( PRINT_ALL, "\nPIXELFORMAT: color(%d-bits) Z(%d-bit) stencil(%d-bits)\n", glConfig.colorBits, glConfig.depthBits, glConfig.stencilBits );
 	ri.Printf( PRINT_ALL, "MODE: %d, %d x %d %s%s hz:",
 				ri.Cvar_VariableIntegerValue("r_mode"),
@@ -1298,6 +1302,7 @@ void R_Register( void )
 	ri.Cvar_CheckRange( r_staticBufferMbSize, 1, 2047, qtrue );	// NVIDIA's SSBO limit is 2 GB - 1
 	r_debugContext					= ri.Cvar_Get( "r_debugContext",					"0",						CVAR_ARCHIVE_ND|CVAR_LATCH, "1: GL debug context, log driver errors and warnings. 2: also break into the debugger on errors" );
 	ri.Cvar_CheckRange( r_debugContext, 0, 2, qtrue );
+	r_singleDrawShaders				= ri.Cvar_Get( "r_singleDrawShaders",				"0",						CVAR_ARCHIVE_ND, "Draw all stages of a shader in one draw call where possible" );
 #if defined(_DEBUG) && defined(THEIA_GLSL_SOURCE_DIR)
 	r_glslPath						= ri.Cvar_Get( "r_glslPath",						THEIA_GLSL_SOURCE_DIR,		CVAR_NONE, "Directory to load GLSL sources from (glsl_reload). Empty: use the sources embedded at build time" );
 #else

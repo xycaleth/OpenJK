@@ -7,11 +7,11 @@ layout(binding = 0) uniform sampler2D u_texture0;
 layout(binding = 1) uniform sampler2D u_texture1;
 
 layout(location = 0) in vec4 in_TexCoords[8];
-layout(location = 8) in vec4 in_Color;
-layout(location = 9) in float in_FogDepth;
-layout(location = 10) flat in uint in_DrawIndex;
-layout(location = 11) in vec3 in_Position;
-layout(location = 12) in vec3 in_Normal;
+layout(location = 8) in vec4 in_Colors[8];
+layout(location = 16) in float in_FogDepth;
+layout(location = 17) flat in uint in_DrawIndex;
+layout(location = 18) in vec3 in_Position;
+layout(location = 19) in vec3 in_Normal;
 
 layout(location = 0) out vec4 out_Color;
 
@@ -41,11 +41,11 @@ vec4 ApplyFog(DrawParams draw, vec4 color)
 	return vec4(mix(fogColor, color.rgb, f), color.a);
 }
 
-vec4 SampleTextureBundle(Q3Shader shader, Q3ShaderStage stage, int index)
+vec4 SampleTextureBundle(Q3Shader shader, Q3ShaderStage stage, uint texCoordIndex, int index)
 {
 	if ((shader.glslCapabilities & GLSL_CAP_TEXTURE_HANDLES) != 0) {
 		const uint handle = bitfieldExtract(stage.textureHandles, 16 * index, 16);
-		const vec2 tc = index == 1 ? in_TexCoords[0].pq : in_TexCoords[0].st;
+		const vec2 tc = index == 1 ? in_TexCoords[texCoordIndex].pq : in_TexCoords[texCoordIndex].st;
 
 		return texture(u_shaderTextures[handle], tc);
 	} else {
@@ -59,37 +59,88 @@ vec4 SampleTextureBundle(Q3Shader shader, Q3ShaderStage stage, int index)
 	}
 }
 
-vec4 SampleStageTextures(DrawParams draw)
+vec4 SampleStageTextures(DrawParams draw, Q3Shader shader, Q3ShaderStage stage, uint texCoordIndex)
 {
-	const Q3Shader shader = LoadQ3Shader(draw);
-	const Q3ShaderStage stage = LoadQ3ShaderStage(draw, shader);
-	const uint multitextureEnv = bitfieldExtract(draw.dataBits, 0, 2);
+	const uint multitextureEnv = texCoordIndex == 0 ? bitfieldExtract(draw.dataBits, 0, 2) : TEX_ENV_NONE;
 
 	switch (multitextureEnv) {
 	default:
 	case TEX_ENV_NONE:
-		return SampleTextureBundle(shader, stage, 0);
+		return SampleTextureBundle(shader, stage, texCoordIndex, 0);
 	case TEX_ENV_ADD: {
-		vec4 c0 = SampleTextureBundle(shader, stage, 0);
-		vec4 c1 = SampleTextureBundle(shader, stage, 1);
+		vec4 c0 = SampleTextureBundle(shader, stage, texCoordIndex, 0);
+		vec4 c1 = SampleTextureBundle(shader, stage, texCoordIndex, 1);
 		return vec4(c0.rgb + c1.rgb, c0.a * c1.a);
 	}
 	case TEX_ENV_REPLACE:
-		return SampleTextureBundle(shader, stage, 1);
+		return SampleTextureBundle(shader, stage, texCoordIndex, 1);
 	case TEX_ENV_MODULATE:
-		return SampleTextureBundle(shader, stage, 0) * SampleTextureBundle(shader, stage, 1);
+		return SampleTextureBundle(shader, stage, texCoordIndex, 0) * SampleTextureBundle(shader, stage, texCoordIndex, 1);
 	}
+}
+
+vec4 Blend(vec4 src, vec4 dst, Q3ShaderStage stage)
+{
+	const uint srcBlend = bitfieldExtract(stage.blendFunc, 0, 4);
+	const uint dstBlend = bitfieldExtract(stage.blendFunc, 4, 4);
+
+	if (stage.blendFunc == 0) {
+		return src;
+	}
+
+	vec4 srcFactor = vec4(1.0);
+	switch (srcBlend) {
+	case GLS_SRCBLEND_ZERO:					srcFactor = vec4(0.0);									break;
+	case GLS_SRCBLEND_ONE:					srcFactor = vec4(1.0);									break;
+	case GLS_SRCBLEND_DST_COLOR:			srcFactor = dst;										break;
+	case GLS_SRCBLEND_ONE_MINUS_DST_COLOR:	srcFactor = vec4(1.0) - dst;							break;
+	case GLS_SRCBLEND_SRC_ALPHA:			srcFactor = vec4(src.a);								break;
+	case GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA:	srcFactor = vec4(1.0 - src.a);							break;
+	case GLS_SRCBLEND_DST_ALPHA:			srcFactor = vec4(dst.a);								break;
+	case GLS_SRCBLEND_ONE_MINUS_DST_ALPHA:	srcFactor = vec4(1.0 - dst.a);							break;
+	case GLS_SRCBLEND_ALPHA_SATURATE:		srcFactor = vec4(vec3(min(src.a, 1.0 - dst.a)), 1.0);	break;
+	}
+
+	vec4 dstFactor = vec4(0.0);
+	switch (dstBlend) {
+	case GLS_DSTBLEND_ZERO:					dstFactor = vec4(0.0);			break;
+	case GLS_DSTBLEND_ONE:					dstFactor = vec4(1.0);			break;
+	case GLS_DSTBLEND_SRC_COLOR:			dstFactor = src;				break;
+	case GLS_DSTBLEND_ONE_MINUS_SRC_COLOR:	dstFactor = vec4(1.0) - src;	break;
+	case GLS_DSTBLEND_SRC_ALPHA:			dstFactor = vec4(src.a);		break;
+	case GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA:	dstFactor = vec4(1.0 - src.a);	break;
+	case GLS_DSTBLEND_DST_ALPHA:			dstFactor = vec4(dst.a);		break;
+	case GLS_DSTBLEND_ONE_MINUS_DST_ALPHA:	dstFactor = vec4(1.0 - dst.a);	break;
+	}
+
+	return clamp(src * srcFactor + dst * dstFactor, 0.0, 1.0);
 }
 
 vec4 CalcSurfaceColor(DrawParams draw)
 {
-#if defined(PASS_SHADER_STAGES)
-	vec4 color = SampleStageTextures(draw);
+#if defined(PASS_SHADER_STAGES_ALL)
+	const Q3Shader shader = LoadQ3Shader(draw);
+    const uint numStages = bitfieldExtract(shader.stagePackedData, 0, 4);
+
+	vec4 dst = vec4(0.0);
+    for (int i = 0; i < numStages; ++i) {
+		const Q3ShaderStage stage = LoadQ3ShaderStageByIndex(shader, i);
+		if (stage.used == 0) continue;
+
+		const vec4 src = SampleStageTextures(draw, shader, stage, i) * in_Colors[i];
+		dst = Blend(src, dst, stage);
+	}
+
+	vec4 color = dst;
+#elif defined(PASS_SHADER_STAGES)
+	const Q3Shader shader = LoadQ3Shader(draw);
+	const Q3ShaderStage stage = LoadQ3ShaderStage(shader, draw);
+	vec4 color = SampleStageTextures(draw, shader, stage, 0);
+	color *= in_Colors[0];
 #else
 	vec4 color = texture(u_texture0, in_TexCoords[0].st);
+	color *= in_Colors[0];
 #endif
-
-	color *= in_Color;
 
 #if defined(ALPHA_TEST_GT0)
 	if (color.a <= 0.0) { discard; }

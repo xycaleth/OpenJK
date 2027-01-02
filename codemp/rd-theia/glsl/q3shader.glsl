@@ -24,6 +24,9 @@ layout(std430, binding = 6) readonly buffer ShaderDataBuffer
 
 struct Q3ShaderStage
 {
+	uint used;
+
+	uint blendFunc;
 	uint packedConstantColor;
 
 	// bit 0: on - multitexture; off - single texture
@@ -33,13 +36,13 @@ struct Q3ShaderStage
 	// bit 12-14: tex1 num tex mods;
 	uint packedTcGenModData;
 
-	uint tc0TexModBaseWordOffset;
-	uint tc1TexModBaseWordOffset;
-
 	vec4 tc0GenVector0;
 	vec4 tc0GenVector1;
 	vec4 tc1GenVector0;
 	vec4 tc1GenVector1;
+
+	uint tc0TexModBaseWordOffset;
+	uint tc1TexModBaseWordOffset;
 
 	// bits 0-15 - texture 0 handle
 	// bits 16-31 - texture 1 handle
@@ -55,7 +58,7 @@ struct Q3ShaderStage
 	// bits 8-9: adjust color for fog
 	uint colorGen;
 
-	uint pad[3];
+	uint pad0[1];
 };
 
 layout(std430, binding = 7) readonly buffer ShaderStageDataBuffer
@@ -69,11 +72,16 @@ Q3Shader LoadQ3Shader(DrawParams draw)
 	return shaders[shaderIndex];
 }
 
-Q3ShaderStage LoadQ3ShaderStage(DrawParams draw, Q3Shader shader)
+Q3ShaderStage LoadQ3ShaderStageByIndex(Q3Shader shader, uint stageIndex)
 {
 	const uint firstStageIndex = bitfieldExtract(shader.stagePackedData, 4, 28);
-	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
 	return shaderStages[firstStageIndex + stageIndex];
+}
+
+Q3ShaderStage LoadQ3ShaderStage(Q3Shader shader, DrawParams draw)
+{
+	const uint stageIndex = bitfieldExtract(draw.shaderAndStageIndex, 0, 4);
+	return LoadQ3ShaderStageByIndex(shader, stageIndex);
 }
 
 layout(std430, binding = 3) readonly buffer StaticBufferData
@@ -191,6 +199,25 @@ VertexDeform LoadVertexDeform(uint baseWordOffset, uint index)
 
 #define GLSL_CAP_VERTEX_DEFORM		0x001
 #define GLSL_CAP_TEXTURE_HANDLES	0x002
+
+#define GLS_SRCBLEND_ZERO						1
+#define GLS_SRCBLEND_ONE						2
+#define GLS_SRCBLEND_DST_COLOR					3
+#define GLS_SRCBLEND_ONE_MINUS_DST_COLOR		4
+#define GLS_SRCBLEND_SRC_ALPHA					5
+#define GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA		6
+#define GLS_SRCBLEND_DST_ALPHA					7
+#define GLS_SRCBLEND_ONE_MINUS_DST_ALPHA		8
+#define GLS_SRCBLEND_ALPHA_SATURATE				9
+
+#define GLS_DSTBLEND_ZERO						1
+#define GLS_DSTBLEND_ONE						2
+#define GLS_DSTBLEND_SRC_COLOR					3
+#define GLS_DSTBLEND_ONE_MINUS_SRC_COLOR		4
+#define GLS_DSTBLEND_SRC_ALPHA					5
+#define GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA		6
+#define GLS_DSTBLEND_DST_ALPHA					7
+#define GLS_DSTBLEND_ONE_MINUS_DST_ALPHA		8
 
 #define TCGEN_BAD					0
 #define TCGEN_IDENTITY				1

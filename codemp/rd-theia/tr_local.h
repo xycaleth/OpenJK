@@ -1212,6 +1212,7 @@ struct gpuGlobals_t
 
 	size_t	ssboAlignment;			// GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT
 	size_t	maxSsboBlockSize;		// GL_MAX_SHADER_STORAGE_BLOCK_SIZE
+	int		maxVaryingVectors;		// GL_MAX_VARYING_VECTORS: vec4s passed between shader stages
 
 	GLuint	programs[PROGRAM_COUNT];
 	GLuint	computePrograms[COMPUTE_PROGRAM_COUNT];
@@ -1419,6 +1420,7 @@ extern cvar_t	*r_stagingBufferMbSize;		// MB of the staging buffer
 extern cvar_t	*r_staticBufferMbSize;		// MB of the GPU-only static buffer
 extern cvar_t	*r_debugContext;			// 1: debug context + message log, 2: also break on errors
 extern cvar_t	*r_glslPath;				// directory to load GLSL from; empty = embedded sources
+extern cvar_t	*r_singleDrawShaders;		// 1: draw all stages of a shader in one draw call where possible
 
 extern cvar_t	*r_stencilbits;			// number of desired stencil bits
 extern cvar_t	*r_depthbits;			// number of desired depth bits
